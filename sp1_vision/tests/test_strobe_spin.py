@@ -1,0 +1,188 @@
+"""strobe_spin: rendered shots from frames to trajectory and spin.
+
+Both cameras are rendered at their own flash times and poses on a dark
+background (15), so each image is its own positive. The chip follows
+controller ruling R2: it starts near X = -0.15 m, Z = 0.42 m and travels +X
+(about 240 mm over the 7 periods), in view of both cameras throughout.
+"""
+import json
+import math
+import os
+import tempfile
+import unittest
+
+import numpy as np
+
+from sp1_vision import ball_track as bt
+from sp1_vision import mark_map, shot_times, spin_fit, stereo_geometry, strobe_shot
+from sp1_vision import strobe_spin
+from sp1_vision.tests.render_ball import render_ball
+
+PERIOD = 0.010
+RPM = 2.0 * math.pi / 60.0
+R_INIT = spin_fit.exp_so3(np.array([0.4, -1.1, 0.7]))
+
+
+def _on_roll_plane(floor, x, z):
+    """Ball centre resting on the floor at camera-1 X, Z."""
+    c = floor.roll_plane_point()
+    up = floor.up
+    y = (float(up @ c) - up[0] * x - up[2] * z) / up[1]
+    return np.array([x, y, z])
+
+
+class RenderedShots(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = stereo_geometry.load_rig()
+        cls.mmap = mark_map.load_map()
+        cls.floor = bt.Floor.default()
+
+    def render(self, path, rot, info, n):
+        """frames, grid for n periods; path(t) the centre and rot(t) the pose
+        (map -> camera 1) at time t."""
+        rig = self.rig
+        f1, f2 = shot_times.flash_times_s(info)
+        frames = {"cam1": [], "cam2": []}
+        for k in range(n):
+            t1, t2 = k * PERIOD + f1, k * PERIOD + f2
+            img1 = render_ball(self.mmap, rig.k1, rig.d1, path(t1), rot(t1))
+            p2 = rig.r @ path(t2) + rig.t_m
+            img2 = render_ball(self.mmap, rig.k2, rig.d2, p2, rig.r @ rot(t2))
+            frames["cam1"].append((img1, img1))
+            frames["cam2"].append((img2, img2))
+        return frames, [(k, k, k) for k in range(n)]
+
+    def test_rendered_offset_chip(self):
+        floor = self.floor
+        up, e1 = floor.up, floor.basis()[:, 0]
+        rest = _on_roll_plane(floor, -0.15, 0.42)
+        t_l = -0.002
+        speed, angle = 4.5, math.radians(30.0)
+        v0 = speed * (math.cos(angle) * e1 + math.sin(angle) * up)
+        s = np.cross(v0 / speed, up)
+        s /= np.linalg.norm(s)
+        omega = 2500.0 * RPM * s
+
+        def path(t):
+            tau = t - t_l
+            return rest + v0 * tau - 0.5 * bt.G_MPS2 * up * tau * tau
+
+        def rot(t):
+            return spin_fit.exp_so3(omega * (t - t_l)) @ R_INIT
+
+        info = strobe_shot.trigger_info(10, 900, 100, 5, 1000)
+        frames, grid = self.render(path, rot, info, 7)
+        res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, info,
+                                       rest, 0.004, floor)
+        self.assertIsNotNone(res["track"], res.get("status"))
+        self.assertEqual(res["info"]["model"], "flight")
+        la = res["launch"]
+        # the reported launch instant: where the path leaves the rest ball
+        self.assertAlmostEqual(la["t_s"], t_l + bt.BALL_RADIUS_M / speed, delta=0.002)
+        v_true = v0 - bt.G_MPS2 * up * (la["t_s"] - t_l)
+        self.assertLess(abs(la["speed_mps"] / np.linalg.norm(v_true) - 1.0), 0.02)
+        true_angle = math.degrees(math.asin(float(v_true @ up) / np.linalg.norm(v_true)))
+        self.assertLess(abs(la["launch_deg"] - true_angle), 1.0)
+        self.assertLess(abs(la["launch_deg"] - 30.0), 1.0)
+
+        spin = res["spin"]
+        self.assertIsNone(spin.refusal, spin.refusal)
+        comp = res["components"]
+        self.assertGreater(comp["backspin_rpm"], 0.0)
+        self.assertLess(abs(comp["backspin_rpm"] / 2500.0 - 1.0), 0.05)
+        self.assertLess(abs(comp["sidespin_rpm"]), 150.0)
+
+        statuses = [im["status"] for im in res["images"]]
+        self.assertEqual(len(res["images"]), 14)
+        self.assertGreaterEqual(statuses.count("oriented"), spin_fit.MIN_SPIN_POSES)
+        for im in res["images"]:
+            self.assertLess(im["loo_mm"], 0.8)
+
+        # acceptance 1's comparison: stereo positions on the true path at the
+        # cam1 instants agree with the ray fit
+        f1 = shot_times.flash_times_s(info)[0]
+        stereo = [(k * PERIOD + f1, k, path(k * PERIOD + f1)) for k in range(7)]
+        cmp = strobe_spin.compare_stereo(res, stereo, floor)
+        self.assertIsNone(cmp["refusal"])
+        self.assertEqual(cmp["n_used"], 7)
+        self.assertLess(abs(cmp["rays"]["speed_mps"] / cmp["stereo"]["speed_mps"] - 1), 0.01)
+        self.assertLess(abs(cmp["rays"]["launch_deg"] - cmp["stereo"]["launch_deg"]), 0.3)
+        self.assertLess(cmp["stereo_across_rms_mm"], 0.3)
+        self.assertLess(max(p["from_rays_mm"] for p in cmp["points"]), 1.0)
+        res["compare"] = cmp
+
+        # the results file and the sheet are written from this dict
+        text = json.dumps(strobe_spin.result_json(res))
+        self.assertIn("backspin_rpm", text)
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "sheet.jpg")
+            self.assertTrue(strobe_spin.write_sheet(res, self.mmap, p))
+            self.assertTrue(os.path.isfile(p))
+
+    def test_rendered_simultaneous_putt_needs_max_rpm(self):
+        floor = self.floor
+        up, e1 = floor.up, floor.basis()[:, 0]
+        rest = _on_roll_plane(floor, -0.12, 0.45)
+        t_l = -0.003
+        s0, decel = 1.2, 0.4
+        axis = np.cross(up, e1)
+        axis /= np.linalg.norm(axis)
+
+        def dist(t):
+            tau = t - t_l
+            return s0 * tau - 0.5 * decel * tau * tau
+
+        def path(t):
+            return rest + dist(t) * e1
+
+        def rot(t):
+            return spin_fit.exp_so3(axis * dist(t) / bt.BALL_RADIUS_M) @ R_INIT
+
+        frames, grid = self.render(path, rot, None, 10)
+        res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, None,
+                                       rest, 0.0, floor)
+        self.assertEqual(res["info"]["model"], "rolling")
+        self.assertIsNotNone(res["spin"].refusal)
+        self.assertIsNone(res["components"])
+
+        res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, None,
+                                       rest, 0.0, floor, max_rpm=3000)
+        spin = res["spin"]
+        self.assertIsNone(spin.refusal, spin.refusal)
+        self.assertIsNotNone(spin.assumption)
+        true_rate = (s0 - decel * (spin.t0 - t_l)) / bt.BALL_RADIUS_M
+        self.assertLess(abs(np.linalg.norm(spin.omega) / true_rate - 1.0), 0.10)
+
+    def test_shot_window_puts_frames_on_the_grid(self):
+        blank = np.full((800, 1280), 15, np.uint8)
+        a1 = [0.30 + 0.02 * i + (0.008 if j else 0.0) for i in range(60) for j in (0, 1)]
+        got = {1: [(t, blank) for t in a1], 2: [(t + 0.001, blank) for t in a1]}
+        info = strobe_shot.trigger_info(10, 900, 100, 5, 1000)
+        t_imp = 0.70
+        w = strobe_spin.shot_window(got, info, t_imp)
+        first = [t for t in a1 if t >= t_imp - strobe_spin.FLIGHT_FROM_S][0]
+        self.assertAlmostEqual(w["base"], first - 0.00095, places=9)
+        n = len(w["frames"]["cam1"])
+        self.assertEqual(n, len([t for t in a1 if t_imp - 0.02 <= t < t_imp + 0.6]))
+        self.assertEqual(w["grid"], [(k, k, k) for k in range(n)])
+        gray, positive = w["frames"]["cam2"][0]
+        self.assertEqual(gray.shape, (800, 1280))
+        self.assertEqual(positive.shape, (800, 1280))
+
+    def test_no_ball_is_no_track(self):
+        blank = np.full((800, 1280), 15, np.uint8)
+        frames = {"cam1": [(blank, blank)] * 3, "cam2": [(blank, blank)] * 3}
+        grid = [(k, k, k) for k in range(3)]
+        rest = _on_roll_plane(self.floor, -0.15, 0.42)
+        res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, None,
+                                       rest, 0.0, self.floor)
+        self.assertIsNone(res["track"])
+        self.assertTrue(res["status"].startswith("no track: "), res["status"])
+        self.assertEqual(res["images"], [])
+        self.assertIsNone(res["spin"])
+        json.dumps(strobe_spin.result_json(res))
+
+
+if __name__ == "__main__":
+    unittest.main()
