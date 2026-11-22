@@ -39,6 +39,34 @@ class TestFloor(SyntheticBase):
         self.assertAlmostEqual(float(np.linalg.norm(f.up)), 1.0, places=12)
 
 
+class TestObsFromPixel(SyntheticBase):
+    def test_round_trip_through_both_cameras(self):
+        import cv2
+        rig = self.rig
+        # a few degrees off both optical axes
+        p1 = np.array([0.05, -0.03, 0.55])
+        p2 = np.asarray(rig.r, float) @ p1 + np.asarray(rig.t_m,
+                                                         float).reshape(3)
+        for cam, p_cam, K, d, origin in (
+                (1, p1, rig.k1, rig.d1, np.zeros(3)),
+                (2, p2, rig.k2, rig.d2, self.c2)):
+            K = np.asarray(K, float)
+            uv = cv2.projectPoints(p_cam.reshape(1, 1, 3), np.zeros(3),
+                                   np.zeros(3), K,
+                                   np.asarray(d, float))[0].reshape(2)
+            radius_px = K[0, 0] * bt.BALL_RADIUS_M / p_cam[2]
+            o = bt.obs_from_pixel(rig, cam, uv, radius_px, 0.123, k=4,
+                                  ref="x")
+            self.assertEqual((o.cam, o.k, o.ref), (cam, 4, "x"))
+            self.assertAlmostEqual(o.t, 0.123)
+            self.assertLess(np.abs(o.origin - origin).max(), 1e-12)
+            self.assertAlmostEqual(o.range_m, p_cam[2], places=9)
+            r = p1 - o.origin
+            across = r - (r @ o.direction) * o.direction
+            self.assertLess(np.linalg.norm(across), 1e-6)
+            self.assertGreater(r @ o.direction, 0)
+
+
 class TestModels(SyntheticBase):
     def test_flight_is_recovered_from_offset_rays(self):
         f = self.floor
