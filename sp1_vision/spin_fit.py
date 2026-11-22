@@ -39,7 +39,7 @@ so the first pose a seed adds is not tested by its refit - a wrong pose
 next to the seed can get in and then block every right one. So a seed's
 first addition must be confirmed by the rest of its grown set (refit
 without it, predicted within tol_deg); if not, the seed grows again
-without it (up to FIRST_POSE_TRIES growths, the best kept). Seeds already
+without it (up to FIRST_POSE_RETRIES retries, the best kept). Seeds already
 inside a grown set are not grown again. Largest set wins, ties the lower
 rms; a last refit over it is the fine omega.
 
@@ -57,7 +57,12 @@ STATIC_AGREE_DEG are both dropped first. The result names the assumption.
 
 Refusals, checked in this order: no pair pins the rate; fewer than
 MIN_SPIN_POSES corroborated poses; poses from one period only; a time span
-under MIN_SPIN_SPAN_S. A refused result has omega None and says why.
+under MIN_SPIN_SPAN_S; an ambiguous rate (_alias: residuals are wrapped to
+at most half a turn, so across a long gap a rate whole turns per gap away
+can fit as well - two 1 ms pairs 80 ms apart leave 750 rpm aliases open
+against a pair's ~270 rpm); with max_rpm, a fitted rate above it anywhere
+in the span (the seeds alone were filtered). A refused result has omega
+None and says why.
 
 spin_components splits omega against the flight direction (spec 6):
 backspin, sidespin, axis tilt as GSPro's SpinAxis, rifle spin.
@@ -74,7 +79,8 @@ MIN_SPIN_SPAN_S = 0.010
 MAX_RPM_LIMIT = 3000
 STATIC_AGREE_DEG = 3.0       # simultaneous cam1 / cam2 poses (spec 5.4)
 MAX_ITER = 20
-FIRST_POSE_TRIES = 3         # growths per seed, see _grow_seed
+FIRST_POSE_RETRIES = 3       # regrowths per seed (4 growths at most), see _grow_seed
+ALIAS_SHIFTS = (-2, -1, 1, 2)  # whole turns across the largest gap, see _alias
 JAC_STEP = 1e-6
 LSTSQ_RCOND = 1e-7           # directions the poses do not fix get no step
 RAD_S_PER_RPM = 2.0 * math.pi / 60.0
@@ -403,15 +409,15 @@ def _confirmed(p, members, state, tol_deg):
 
 
 def _grow_seed(seed, pool, model, tol_deg):
-    """Best of up to FIRST_POSE_TRIES growths of one seed, each without the
-    first poses the earlier ones added. The first addition is the one pose
+    """Best of one growth of the seed and up to FIRST_POSE_RETRIES regrowths,
+    each without the first poses the earlier ones added. The first addition is the one pose
     growth cannot test: a pair plus one pose is nearly an exact fit (the 1 ms
     pair leaves omega loose by ~470 rpm), so a symmetry-wrong pose next to
     the seed can get in, and then every right pose after it misses. A
     first addition the rest of the set confirms (_confirmed) ends the
     retries."""
     best, exclude = None, set()
-    for _ in range(FIRST_POSE_TRIES):
+    for _ in range(1 + FIRST_POSE_RETRIES):
         members, state, rms, first = _grow(seed, pool, model, tol_deg, exclude)
         if best is None or (-len(members), rms) < (-len(best[0]), best[2]):
             best = (members, state, rms)
@@ -419,6 +425,48 @@ def _grow_seed(seed, pool, model, tol_deg):
             break
         exclude.add(id(first))
     return best
+
+
+def _shifted(state, dw):
+    """state with its rate changed by dw (rad/s) along its own axis."""
+    if state.model == "flight":
+        w = float(np.linalg.norm(state.omega))
+        axis = state.omega / w if w > 1e-9 else np.array([1.0, 0.0, 0.0])
+        return _State("flight", state.t0, state.R0, omega=state.omega + dw * axis)
+    return _State("rolling", state.t0, state.R0, axis=state.axis.copy(),
+                  w0=state.w0 + dw, alpha=state.alpha)
+
+
+def _alias(state, members, tol_deg, limit=None):
+    """Another rate that fits the whole set, or None. Across the largest gap
+    G between consecutive poses, rates 2 pi / G apart predict the poses on
+    either side alike; only the poses within each side tell them apart. So
+    the fit is restarted from the rate shifted by ALIAS_SHIFTS whole turns
+    per G along its axis; an alternative that converges elsewhere with every
+    pose within tol_deg makes the rate ambiguous. limit (rad/s, the
+    --max-rpm assumption of a simultaneous recording) excludes alternatives
+    faster than it anywhere in the span: on an exact 10 ms grid the 6000 rpm
+    aliases always fit, and ruling them out is what that assumption is."""
+    ts = sorted(p.t for p in members)
+    gap = max(b - a for a, b in zip(ts, ts[1:]))
+    turn = 2.0 * math.pi / gap
+    rs, tt = _arrays(members)
+    own = state.omega_vec()
+    for n in ALIAS_SHIFTS:
+        st = _gauss_newton(_shifted(state, n * turn), members)
+        if (float(np.linalg.norm(st.omega_vec() - own)) > 0.5 * turn
+                and (limit is None or _max_rate(st, members) <= limit)
+                and float(np.max(_residual_deg(st, rs, tt))) <= tol_deg):
+            return st
+    return None
+
+
+def _max_rate(state, members):
+    """Largest rate (rad/s) over the set's span."""
+    if state.model == "flight":
+        return float(np.linalg.norm(state.omega))
+    span = members[-1].t - members[0].t
+    return max(abs(state.w0), abs(state.w0 - state.alpha * span))
 
 
 def fit_spin(poses, model="flight", dt_pair_s=0.001, max_rpm=None, tol_deg=SPIN_TOL_DEG):
@@ -479,6 +527,17 @@ def fit_spin(poses, model="flight", dt_pair_s=0.001, max_rpm=None, tol_deg=SPIN_
         result.refusal = "poses from one period only"
     elif span < MIN_SPIN_SPAN_S - 1e-9:
         result.refusal = "span %.1f ms < %.0f ms" % (span * 1e3, MIN_SPIN_SPAN_S * 1e3)
+    else:
+        limit = max_rpm * RAD_S_PER_RPM if dt_pair_s == 0 else None
+        alt = _alias(state, members, tol_deg, limit)
+        if alt is not None:
+            result.refusal = "ambiguous rate: %.0f and %.0f rpm both fit" % (
+                np.linalg.norm(state.omega_vec()) / RAD_S_PER_RPM,
+                np.linalg.norm(alt.omega_vec()) / RAD_S_PER_RPM)
+        elif max_rpm is not None and dt_pair_s == 0:
+            top = _max_rate(state, members) / RAD_S_PER_RPM
+            if top > max_rpm:
+                result.refusal = "rate %.0f rpm exceeds --max-rpm %g" % (top, max_rpm)
     if result.refusal:
         return result
 
