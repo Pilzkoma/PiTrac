@@ -24,7 +24,8 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
    depth for its time - across from the image, along from the fit (10 mm
    along ~0.8 deg). The leave-one-out across residual gates it: above
    orientation_check.CENTRE_FLAG_MM the image is listed, not oriented (1 mm
-   across ~3.7 deg of pose).
+   across ~3.7 deg of pose), and the track is refitted without it (R21) -
+   orientation, launch and the gate below use that track and its rays.
    A track is a shot only with at least MIN_TRACK_OBS images, an across-ray
    rms of its cone rays of at most MAX_TRACK_RMS_MM, a launch faster than
    strobe_event.MIN_SPEED_MPS and a launch not at the edge of the window
@@ -70,6 +71,7 @@ SYMMETRY_TOL_DEG = 6.0
 MIN_TRACK_OBS = strobe_event.MIN_INLIERS
 LAUNCH_EDGE_S = ball_track.LAUNCH_WINDOW_S - 0.001
 MAX_TRACK_RMS_MM = 0.8      # R20: kept rays' across rms, the scale of CENTRE_FLAG_MM
+MAX_FLAGGED_SHARE = 0.25    # R21: share of a track's images its fit may leave out
 
 
 # ---- analysis ---------------------------------------------------------------
@@ -117,10 +119,10 @@ def _in_camera(rig, cam, x1):
     return x1 if cam == 1 else rig.r @ x1 + rig.t_m
 
 
-def _fine_fit(rig, frames, kept, track, floor):
-    """Cone rays of the kept images and the track fitted to them.
-    Returns (images, rays, fine track, LOO list or None); images in the
-    order of kept, each with "_ray" (its cone Obs or None)."""
+def _cone_rays(rig, frames, kept):
+    """The kept images with their cone rays: (images, rays); images in time
+    order, each with "_ray" (its cone Obs, or None and status "cone
+    refused")."""
     images, rays = [], []
     for o in sorted(kept, key=lambda o: (o.t, o.cam)):
         cam, idx, circle = o.ref
@@ -138,25 +140,60 @@ def _fine_fit(rig, frames, kept, track, floor):
             im["_ray"] = ray
             rays.append(ray)
         images.append(im)
-    fine, loo = track, None
-    if len(rays) >= ball_track.MIN_KEPT:
-        try:
-            # R5's rule for the size term, as associate applies it
-            fine = ball_track.fit_track(rays, track.model, track.t0, floor,
-                                        ball_track._size_weight(rays))
-        except ValueError:
-            return images, rays, track, None
-        try:
-            loo = ball_track.loo_across_m(rays, track.model, track.t0, floor)
-        except ValueError:      # a leave-one-out set rank-deficient
-            loo = None
-    return images, rays, fine, loo
+    return images, rays
 
 
-def _status_of_ray(images, rays, fine, loo):
-    """Fill loo_mm / across_mm, and status "centre flagged" / "centre
-    unchecked" (no leave-one-out residual: too few cone rays)."""
-    loo_of = {} if loo is None else dict(zip((id(r) for r in rays), loo))
+def _fit(rays, model, t0, floor):
+    # R5's rule for the size term, as associate applies it
+    return ball_track.fit_track(rays, model, t0, floor, ball_track._size_weight(rays))
+
+
+def trajectory(images, rays, track, floor):
+    """The fine track and the rays it rests on (controller ruling R21).
+
+    All cone rays are fitted, each one's leave-one-out across residual is
+    taken, and the track is refitted without the rays whose residual
+    exceeds CENTRE_FLAG_MM. Why: one bad image (a wrong centre within
+    associate's 4 mm) otherwise pulls the fit and the shot's rms, and a
+    good shot would be lost to an image the leave-one-out check already
+    flags.
+
+    Worst first: while a bad ray is in every other ray's leave-one-out fit
+    it pulls them too (a clean neighbour of a 3 mm miss read 0.87 mm on a
+    synthetic chip), so only the worst ray above the flag goes per pass and
+    the rest are measured again without it. At most MAX_FLAGGED_SHARE of the
+    rays may go: peeled without a limit, a set scattered 1.6 mm throughout
+    (clutter) shrank to 18 of 98 rays at 0.36 mm rms and passed R20. When
+    the limit is reached, or fewer than MIN_KEPT would remain, passing is
+    empty and the shot fails the gate.
+
+    The flagged images stay listed ("centre flagged"); images without a
+    residual are "centre unchecked" (too few cone rays, or a rank-deficient
+    refit); neither is in the fit. Fills loo_mm, across_mm (about the
+    returned track) and those statuses in images. Returns (track, passing
+    rays, their across rms in mm about it or None, number of rays flagged);
+    the track is the association's when there are fewer than MIN_KEPT cone
+    rays."""
+    fine, passing, loo_of = track, [], {}
+    flag_m = orientation_check.CENTRE_FLAG_MM / 1000.0
+    budget = int(MAX_FLAGGED_SHARE * len(rays))
+    current = list(rays)
+    while len(current) >= ball_track.MIN_KEPT:
+        try:
+            fit = _fit(current, track.model, track.t0, floor)
+            loo = ball_track.loo_across_m(current, track.model, track.t0, floor)
+        except ValueError:      # a fit or a leave-one-out set rank-deficient
+            break
+        fine = fit
+        loo_of.update(zip((id(r) for r in current), loo))
+        worst = int(np.argmax(loo))
+        if loo[worst] <= flag_m:
+            passing = current
+            break
+        if len(rays) - len(current) >= budget:
+            break               # the limit: not one track with a bad image
+        current = current[:worst] + current[worst + 1:]
+    n_flagged = 0
     for im in images:
         ray = im["_ray"]
         if ray is None:
@@ -168,6 +205,12 @@ def _status_of_ray(images, rays, fine, loo):
         im["loo_mm"] = 1000.0 * float(loo_of[id(ray)])
         if im["loo_mm"] > orientation_check.CENTRE_FLAG_MM:
             im["status"] = "centre flagged"
+            n_flagged += 1
+    rms = None
+    if passing:
+        rms = 1000.0 * float(np.sqrt(np.mean(
+            ball_track.across_residuals_m(fine, passing) ** 2)))
+    return fine, passing, rms, n_flagged
 
 
 def _orient(rig, mmap, frames, images, fine):
@@ -204,17 +247,22 @@ def symmetry_label(miss_deg):
     return ""
 
 
-def shot_rejection(n_kept, launch, t_imp, across_rms_mm):
+def shot_rejection(n_kept, launch, t_imp, across_rms_mm, n_flagged=0, n_rays=None):
     """Why a ray track is not a shot (controller rulings R16, R20), or None:
-    fewer than MIN_TRACK_OBS kept images, the kept cone rays' across rms
-    about the track above MAX_TRACK_RMS_MM (or no cone ray to measure it:
-    None), a launch speed not above strobe_event.MIN_SPEED_MPS, or a launch
+    fewer than MIN_TRACK_OBS images whose cone rays pass the centre check
+    (trajectory, R21), those rays' across rms about the track refitted on
+    them above MAX_TRACK_RMS_MM (or none to measure it: None), a launch speed not above strobe_event.MIN_SPEED_MPS, or a launch
     at the edge of the window associate scans (a clutter path pinned to the
     window's end, 2026-11-12 chips impact 5). The rms is what told the
     clutter "rolling" tracks of that recording (1.1-1.6 mm) from its chips
-    (0.2-0.35 mm)."""
+    (0.2-0.35 mm). Checked first: more than MAX_FLAGGED_SHARE of the n_rays
+    cone rays flagged by the centre check (trajectory's limit)."""
+    if n_rays and n_flagged > MAX_FLAGGED_SHARE * n_rays:
+        return "%d of %d images fail the centre check (at most %.0f %%)" % (
+            n_flagged, n_rays, 100 * MAX_FLAGGED_SHARE)
     if n_kept < MIN_TRACK_OBS:
-        return "%d images on the track (need %d)" % (n_kept, MIN_TRACK_OBS)
+        return "%d images on the track pass the centre check (need %d)" % (
+            n_kept, MIN_TRACK_OBS)
     if across_rms_mm is None:
         return "no cone-fitted image to measure the track's across rms"
     if across_rms_mm > MAX_TRACK_RMS_MM:
@@ -249,15 +297,12 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     except ValueError as e:
         out["status"] = "no track: %s" % e
         return out
-    images, rays, fine, loo = _fine_fit(rig, frames, kept, track, floor)
-    _status_of_ray(images, rays, fine, loo)
-    out.update(track=fine, info=ainfo, images=images, _rays=rays,
-               launch=ball_track.launch(fine, rest_xyz),
-               fine_fit=fine is not track)
-    if rays:
-        out["across_rms_mm"] = 1000.0 * float(np.sqrt(np.mean(
-            ball_track.across_residuals_m(fine, rays) ** 2)))
-    why = shot_rejection(len(kept), out["launch"], t_imp, out["across_rms_mm"])
+    images, rays = _cone_rays(rig, frames, kept)
+    fine, passing, rms, n_flagged = trajectory(images, rays, track, floor)
+    out.update(track=fine, info=ainfo, images=images, _rays=passing,
+               launch=ball_track.launch(fine, rest_xyz), across_rms_mm=rms,
+               fine_fit=fine is not track, n_track_rays=len(passing))
+    why = shot_rejection(len(passing), out["launch"], t_imp, rms, n_flagged, len(rays))
     if why:
         out["status"] = "rejected: %s" % why
         for im in images:
@@ -442,8 +487,9 @@ def print_shot(n, res):
         print("  %s" % res["status"])
         return
     tr, info = res["track"], res["info"]
-    print("  trajectory: %s, %s, %d images, across-ray rms %s mm%s%s" % (
+    print("  trajectory: %s, %s, %d images (%d in the fit), across-ray rms %s mm%s%s" % (
         tr.model, " + ".join(sorted(info["cameras"])), len(res["images"]),
+        res["n_track_rays"],
         "-" if res["across_rms_mm"] is None else "%.2f" % res["across_rms_mm"],
         "" if res.get("fine_fit") else " (association fit: too few cone rays)",
         "" if info["landed_at"] is None else ", landed at %+.1f ms" % (

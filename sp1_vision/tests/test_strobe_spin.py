@@ -212,15 +212,17 @@ class RenderedShots(unittest.TestCase):
         self.assertIn("images", strobe_spin.shot_rejection(5, la, 0.0, 0.3))
         self.assertIn("across rms", strobe_spin.shot_rejection(9, la, 0.0, 0.9))
         self.assertIn("cone", strobe_spin.shot_rejection(9, la, 0.0, None))
+        self.assertIn("centre check", strobe_spin.shot_rejection(9, la, 0.0, 0.3, 4, 12))
+        self.assertIsNone(strobe_spin.shot_rejection(9, la, 0.0, 0.3, 3, 12))
         self.assertIn("speed", strobe_spin.shot_rejection(
             9, {"speed_mps": 0.25, "t_s": 0.003}, 0.0, 0.3))
         self.assertIn("edge", strobe_spin.shot_rejection(
             9, {"speed_mps": 0.9, "t_s": -0.030}, 0.0, 0.3))
 
-    def scattered_track(self, scatter_m, seed=3):
+    def chip_rays(self, scatter_m, seed=3):
         """A chip's rays from both cameras (cam2 1 ms later, 7 periods), each
-        moved scatter_m across at the ball in a random direction, fitted as
-        strobe_spin fits them: (track, launch, across rms mm)."""
+        moved scatter_m across at the ball in a random direction:
+        (obs, rest, velocity of the true path at t)."""
         floor, rig = self.floor, self.rig
         up, e1 = floor.up, floor.basis()[:, 0]
         rest = _on_roll_plane(floor, -0.15, 0.42)
@@ -237,23 +239,66 @@ class RenderedShots(unittest.TestCase):
                 a = np.cross(d, rng.normal(size=3))
                 q = p + scatter_m * a / np.linalg.norm(a)
                 obs.append(bt.Obs(t, cam, origin, q - origin, k=k))
-        tr = bt.fit_track(obs, "flight", 0.0, floor, 0.0)
-        rms = 1000.0 * float(np.sqrt(np.mean(bt.across_residuals_m(tr, obs) ** 2)))
-        return tr, bt.launch(tr, rest), rms
+        return obs, rest, lambda t: v0 - bt.G_MPS2 * up * (t + 0.002)
+
+    def through_trajectory(self, obs, rest):
+        """obs through strobe_spin.trajectory and the gate, started from a
+        plain fit as associate would hand it over: (images, track, passing,
+        rms, launch, rejection)."""
+        start = bt.fit_track(obs, "flight", 0.0, self.floor, 0.0)
+        images = [{"_ray": o, "status": None, "loo_mm": None, "across_mm": None}
+                  for o in obs]
+        fine, passing, rms, n_flagged = strobe_spin.trajectory(images, obs, start, self.floor)
+        la = bt.launch(fine, rest)
+        return (images, fine, passing, rms, la,
+                strobe_spin.shot_rejection(len(passing), la, 0.0, rms, n_flagged, len(obs)))
 
     def test_shot_gate_on_ray_scatter(self):
         # R20: rays scattering ~1.5 mm across (clutter-like) are no shot,
         # ~0.3 mm (a real chip on the 2026-11-12 recording) is
-        _tr, la, rms = self.scattered_track(0.0017)
+        obs, rest, _v = self.chip_rays(0.0017)
+        tr = bt.fit_track(obs, "flight", 0.0, self.floor, 0.0)
+        rms = 1000.0 * float(np.sqrt(np.mean(bt.across_residuals_m(tr, obs) ** 2)))
         self.assertGreater(rms, 1.2)
         self.assertLess(rms, 1.8)
-        why = strobe_spin.shot_rejection(14, la, 0.0, rms)
+        why = strobe_spin.shot_rejection(14, bt.launch(tr, rest), 0.0, rms)
         self.assertIsNotNone(why)
         self.assertTrue(why.startswith("across rms"), why)
-        _tr, la, rms = self.scattered_track(0.00035)
+        # through trajectory: scattered throughout, it is not one track with
+        # a bad image - peeling stops at MAX_FLAGGED_SHARE and the gate says so
+        why = self.through_trajectory(obs, rest)[5]
+        self.assertIsNotNone(why)
+        self.assertIn("fail the centre check", why)
+        obs, rest, _v = self.chip_rays(0.00035)
+        _im, _tr, passing, rms, _la, why = self.through_trajectory(obs, rest)
         self.assertGreater(rms, 0.2)
         self.assertLess(rms, 0.4)
-        self.assertIsNone(strobe_spin.shot_rejection(14, la, 0.0, rms))
+        self.assertEqual(len(passing), 14)
+        self.assertIsNone(why)
+
+    def test_one_bad_image_does_not_cost_the_shot(self):
+        # R21, the reviewer's case: a clean chip (0.25 mm scatter) with one
+        # cam1 image's ray moved 3 or 4 mm across - inside associate's 4 mm,
+        # enough to push the whole fit's rms over 0.8 mm. The leave-one-out
+        # check flags it, the track is refitted without it, the shot stays.
+        for move in (0.003, 0.004):
+            obs, rest, v_true = self.chip_rays(0.00025)
+            bad = 6
+            o = obs[bad]
+            self.assertEqual(o.cam, 1)
+            p = o.origin + o.direction * 0.45
+            a = np.cross(o.direction, [0.0, 0.0, 1.0])
+            obs[bad] = bt.Obs(o.t, o.cam, o.origin, p + move * a / np.linalg.norm(a) - o.origin,
+                              k=o.k)
+            images, fine, passing, rms, la, why = self.through_trajectory(obs, rest)
+            self.assertIsNone(why, "moved %.0f mm: %s" % (move * 1000, why))
+            self.assertEqual(images[bad]["status"], "centre flagged")
+            self.assertEqual([im["status"] for k, im in enumerate(images) if k != bad],
+                             [None] * 13)
+            self.assertEqual(len(passing), 13)
+            self.assertLess(rms, 0.4)
+            true = float(np.linalg.norm(v_true(la["t_s"])))
+            self.assertLess(abs(la["speed_mps"] / true - 1.0), 0.01)
 
     def test_one_failing_shot_does_not_end_the_run(self):
         # R19: shot 1 raises, shot 2 is still analysed
