@@ -25,10 +25,11 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
    along ~0.8 deg). The leave-one-out across residual gates it: above
    orientation_check.CENTRE_FLAG_MM the image is listed, not oriented (1 mm
    across ~3.7 deg of pose).
-   A track is a shot only with at least MIN_TRACK_OBS images, a launch
-   faster than strobe_event.MIN_SPEED_MPS and a launch not at the edge of
-   the window associate scans (ruling R16: on the 2026-11-12 chips, clutter
-   near the rest ball made "rolling" tracks); otherwise it is listed as
+   A track is a shot only with at least MIN_TRACK_OBS images, an across-ray
+   rms of its cone rays of at most MAX_TRACK_RMS_MM, a launch faster than
+   strobe_event.MIN_SPEED_MPS and a launch not at the edge of the window
+   associate scans (rulings R16, R20: on the 2026-11-12 chips, clutter near
+   the rest ball made "rolling" tracks); otherwise it is listed as
    rejected, with no orientation and no spin.
 5. orient_image per gated image, poses into camera 1's frame, spin_fit over
    them with dt_pair_s = cam2's flash minus cam1's (0 without trigger.json
@@ -68,6 +69,7 @@ SYMMETRY_TOL_DEG = 6.0
 # Shot gate (controller ruling R16), today's strobe_event thresholds.
 MIN_TRACK_OBS = strobe_event.MIN_INLIERS
 LAUNCH_EDGE_S = ball_track.LAUNCH_WINDOW_S - 0.001
+MAX_TRACK_RMS_MM = 0.8      # R20: kept rays' across rms, the scale of CENTRE_FLAG_MM
 
 
 # ---- analysis ---------------------------------------------------------------
@@ -202,14 +204,21 @@ def symmetry_label(miss_deg):
     return ""
 
 
-def shot_rejection(n_kept, launch, t_imp):
-    """Why a ray track is not a shot (controller ruling R16), or None: fewer
-    than MIN_TRACK_OBS kept images, a launch speed not above
-    strobe_event.MIN_SPEED_MPS, or a launch at the edge of the window
-    associate scans (a clutter path pinned to the window's end, 2026-11-12
-    chips impact 5)."""
+def shot_rejection(n_kept, launch, t_imp, across_rms_mm):
+    """Why a ray track is not a shot (controller rulings R16, R20), or None:
+    fewer than MIN_TRACK_OBS kept images, the kept cone rays' across rms
+    about the track above MAX_TRACK_RMS_MM (or no cone ray to measure it:
+    None), a launch speed not above strobe_event.MIN_SPEED_MPS, or a launch
+    at the edge of the window associate scans (a clutter path pinned to the
+    window's end, 2026-11-12 chips impact 5). The rms is what told the
+    clutter "rolling" tracks of that recording (1.1-1.6 mm) from its chips
+    (0.2-0.35 mm)."""
     if n_kept < MIN_TRACK_OBS:
         return "%d images on the track (need %d)" % (n_kept, MIN_TRACK_OBS)
+    if across_rms_mm is None:
+        return "no cone-fitted image to measure the track's across rms"
+    if across_rms_mm > MAX_TRACK_RMS_MM:
+        return "across rms %.2f mm > %.1f" % (across_rms_mm, MAX_TRACK_RMS_MM)
     if launch["speed_mps"] <= strobe_event.MIN_SPEED_MPS:
         return "launch speed %.2f m/s (need > %.2f)" % (launch["speed_mps"],
                                                         strobe_event.MIN_SPEED_MPS)
@@ -248,7 +257,7 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     if rays:
         out["across_rms_mm"] = 1000.0 * float(np.sqrt(np.mean(
             ball_track.across_residuals_m(fine, rays) ** 2)))
-    why = shot_rejection(len(kept), out["launch"], t_imp)
+    why = shot_rejection(len(kept), out["launch"], t_imp, out["across_rms_mm"])
     if why:
         out["status"] = "rejected: %s" % why
         for im in images:

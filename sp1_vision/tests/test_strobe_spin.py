@@ -208,12 +208,52 @@ class RenderedShots(unittest.TestCase):
 
     def test_shot_gate(self):
         la = {"speed_mps": 4.0, "t_s": 0.003}
-        self.assertIsNone(strobe_spin.shot_rejection(6, la, 0.0))
-        self.assertIn("images", strobe_spin.shot_rejection(5, la, 0.0))
+        self.assertIsNone(strobe_spin.shot_rejection(6, la, 0.0, 0.3))
+        self.assertIn("images", strobe_spin.shot_rejection(5, la, 0.0, 0.3))
+        self.assertIn("across rms", strobe_spin.shot_rejection(9, la, 0.0, 0.9))
+        self.assertIn("cone", strobe_spin.shot_rejection(9, la, 0.0, None))
         self.assertIn("speed", strobe_spin.shot_rejection(
-            9, {"speed_mps": 0.25, "t_s": 0.003}, 0.0))
+            9, {"speed_mps": 0.25, "t_s": 0.003}, 0.0, 0.3))
         self.assertIn("edge", strobe_spin.shot_rejection(
-            9, {"speed_mps": 0.9, "t_s": -0.030}, 0.0))
+            9, {"speed_mps": 0.9, "t_s": -0.030}, 0.0, 0.3))
+
+    def scattered_track(self, scatter_m, seed=3):
+        """A chip's rays from both cameras (cam2 1 ms later, 7 periods), each
+        moved scatter_m across at the ball in a random direction, fitted as
+        strobe_spin fits them: (track, launch, across rms mm)."""
+        floor, rig = self.floor, self.rig
+        up, e1 = floor.up, floor.basis()[:, 0]
+        rest = _on_roll_plane(floor, -0.15, 0.42)
+        v0 = 4.5 * (math.cos(math.radians(30)) * e1 + math.sin(math.radians(30)) * up)
+        c2 = stereo_geometry.camera2_centre_in_camera1(rig)
+        rng = np.random.RandomState(seed)
+        obs = []
+        for k in range(7):
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, c2, 0.001)):
+                t = k * PERIOD + 0.00095 + dt
+                tau = t + 0.002
+                p = rest + v0 * tau - 0.5 * bt.G_MPS2 * up * tau * tau
+                d = (p - origin) / np.linalg.norm(p - origin)
+                a = np.cross(d, rng.normal(size=3))
+                q = p + scatter_m * a / np.linalg.norm(a)
+                obs.append(bt.Obs(t, cam, origin, q - origin, k=k))
+        tr = bt.fit_track(obs, "flight", 0.0, floor, 0.0)
+        rms = 1000.0 * float(np.sqrt(np.mean(bt.across_residuals_m(tr, obs) ** 2)))
+        return tr, bt.launch(tr, rest), rms
+
+    def test_shot_gate_on_ray_scatter(self):
+        # R20: rays scattering ~1.5 mm across (clutter-like) are no shot,
+        # ~0.3 mm (a real chip on the 2026-11-12 recording) is
+        _tr, la, rms = self.scattered_track(0.0017)
+        self.assertGreater(rms, 1.2)
+        self.assertLess(rms, 1.8)
+        why = strobe_spin.shot_rejection(14, la, 0.0, rms)
+        self.assertIsNotNone(why)
+        self.assertTrue(why.startswith("across rms"), why)
+        _tr, la, rms = self.scattered_track(0.00035)
+        self.assertGreater(rms, 0.2)
+        self.assertLess(rms, 0.4)
+        self.assertIsNone(strobe_spin.shot_rejection(14, la, 0.0, rms))
 
     def test_one_failing_shot_does_not_end_the_run(self):
         # R19: shot 1 raises, shot 2 is still analysed
