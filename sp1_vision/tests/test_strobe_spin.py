@@ -8,13 +8,17 @@ controller ruling R2: it starts near X = -0.15 m, Z = 0.42 m and travels +X
 import json
 import math
 import os
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from unittest import mock
 
 import numpy as np
 
 from sp1_vision import ball_track as bt
-from sp1_vision import mark_map, shot_times, spin_fit, stereo_geometry, strobe_shot
+from sp1_vision import ball_orientation, mark_map, shot_times, spin_fit, stereo_geometry
+from sp1_vision import strobe_shot
 from sp1_vision import strobe_spin
 from sp1_vision.tests.render_ball import render_ball
 
@@ -92,6 +96,13 @@ class RenderedShots(unittest.TestCase):
         self.assertGreater(comp["backspin_rpm"], 0.0)
         self.assertLess(abs(comp["backspin_rpm"] / 2500.0 - 1.0), 0.05)
         self.assertLess(abs(comp["sidespin_rpm"]), 150.0)
+        # every pose that went into the spin is the rendered truth in camera
+        # 1's frame - this is what catches a missing cam2 conversion (the
+        # rig's ~0.8 deg would otherwise vanish into the fine fit)
+        for p in spin.used:
+            self.assertLess(ball_orientation.rotation_angle_deg(p.R, rot(p.t)), 0.5,
+                            "pose %r" % p)
+        self.assertEqual(set(p.cam for p in spin.used), {1, 2})
 
         statuses = [im["status"] for im in res["images"]]
         self.assertEqual(len(res["images"]), 14)
@@ -103,8 +114,11 @@ class RenderedShots(unittest.TestCase):
         # cam1 instants agree with the ray fit
         f1 = shot_times.flash_times_s(info)[0]
         stereo = [(k * PERIOD + f1, k, path(k * PERIOD + f1)) for k in range(7)]
+        # one wrong find_ball_pair hit in a kept period: fit_motion drops it (R18)
+        stereo.insert(3, (3 * PERIOD + f1, 3, path(3 * PERIOD + f1) + [0.0, 0.04, 0.0]))
         cmp = strobe_spin.compare_stereo(res, stereo, floor)
         self.assertIsNone(cmp["refusal"])
+        self.assertEqual(cmp["n_outliers"], 1)
         self.assertEqual(cmp["n_used"], 7)
         self.assertLess(abs(cmp["rays"]["speed_mps"] / cmp["stereo"]["speed_mps"] - 1), 0.01)
         self.assertLess(abs(cmp["rays"]["launch_deg"] - cmp["stereo"]["launch_deg"]), 0.3)
@@ -169,6 +183,60 @@ class RenderedShots(unittest.TestCase):
         gray, positive = w["frames"]["cam2"][0]
         self.assertEqual(gray.shape, (800, 1280))
         self.assertEqual(positive.shape, (800, 1280))
+
+    def test_clutter_only_is_never_a_shot(self):
+        # R16: static highlights near the rest ball, in every frame of both
+        # cameras, and no ball in flight: "no track" or "rejected", no spin
+        floor, rig = self.floor, self.rig
+        rest = _on_roll_plane(floor, -0.15, 0.42)
+        spots = [rest + np.array([0.06, -0.01, 0.0]), rest + np.array([0.03, -0.05, 0.05]),
+                 _on_roll_plane(floor, -0.05, 0.40)]
+        img1 = np.full((800, 1280), 15, np.uint8)
+        img2 = img1.copy()
+        for q in spots:
+            img1 = np.maximum(img1, render_ball(self.mmap, rig.k1, rig.d1, q, R_INIT))
+            img2 = np.maximum(img2, render_ball(self.mmap, rig.k2, rig.d2,
+                                                rig.r @ q + rig.t_m, rig.r @ R_INIT))
+        n = 8
+        frames = {"cam1": [(img1, img1)] * n, "cam2": [(img2, img2)] * n}
+        res = strobe_spin.analyse_shot(rig, self.mmap, frames, [(k, k, k) for k in range(n)],
+                                       None, rest, 0.0, floor, max_rpm=3000)
+        self.assertTrue(res["status"].startswith(("no track: ", "rejected: ")), res["status"])
+        self.assertIsNone(res["spin"])
+        self.assertFalse(any(im["status"] == "oriented" for im in res["images"]))
+        json.dumps(strobe_spin.result_json(res))
+
+    def test_shot_gate(self):
+        la = {"speed_mps": 4.0, "t_s": 0.003}
+        self.assertIsNone(strobe_spin.shot_rejection(6, la, 0.0))
+        self.assertIn("images", strobe_spin.shot_rejection(5, la, 0.0))
+        self.assertIn("speed", strobe_spin.shot_rejection(
+            9, {"speed_mps": 0.25, "t_s": 0.003}, 0.0))
+        self.assertIn("edge", strobe_spin.shot_rejection(
+            9, {"speed_mps": 0.9, "t_s": -0.030}, 0.0))
+
+    def test_one_failing_shot_does_not_end_the_run(self):
+        # R19: shot 1 raises, shot 2 is still analysed
+        calls = []
+
+        def one(args, rec, rig, mmap, floor, info, got, n, t_imp, ball0):
+            calls.append(n)
+            if n == 1:
+                raise RuntimeError("boom")
+
+        out = io.StringIO()
+        ev = strobe_spin.strobe_event
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(strobe_spin.strobe_shot, "load_raw", return_value={}):
+                with mock.patch.object(ev, "find_rest_balls", return_value=[]):
+                    with mock.patch.object(ev, "find_impacts",
+                                           return_value=[(1.0, None), (2.0, None)]):
+                        with mock.patch.object(strobe_spin, "analyse_recorded_shot",
+                                               side_effect=one):
+                            with redirect_stdout(out):
+                                self.assertEqual(strobe_spin.main([d]), 0)
+        self.assertEqual(calls, [1, 2])
+        self.assertIn("shot 1 failed: RuntimeError: boom", out.getvalue())
 
     def test_no_ball_is_no_track(self):
         blank = np.full((800, 1280), 15, np.uint8)

@@ -196,10 +196,14 @@ def across_residuals_m(track, obs):
 
 
 def loo_across_m(obs, model, t0, floor):
+    """Across residual of each obs about the track fitted without it. Each
+    refit follows R5 as every other fit does (_size_weight of its own obs):
+    the size term only when those come from one camera (ruling R17)."""
     obs = list(obs)
     out = []
     for i, o in enumerate(obs):
-        tr = fit_track(obs[:i] + obs[i + 1:], model, t0, floor)
+        rest = obs[:i] + obs[i + 1:]
+        tr = fit_track(rest, model, t0, floor, _size_weight(rest))
         out.append(across_residuals_m(tr, [o])[0])
     return np.array(out)
 

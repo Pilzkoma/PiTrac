@@ -153,6 +153,17 @@ class TestModels(SyntheticBase):
         # 4x gap to the flagged one
         self.assertLess(others.max(), 3e-4)
 
+    def test_loo_follows_r5_on_the_size_term(self):
+        # R17: with both cameras the size term stays out of each refit, so
+        # ranges 15 % long (Hough radii read small) cannot move the LOO
+        # residuals of exact rays; with one camera it is in, as in the fit.
+        f = self.floor
+        path = self._rolling(np.array([0.3, 1.2]), np.array([0.1, -0.5]))
+        obs = self.rays(path, ranges=1.15)
+        self.assertLess(bt.loo_across_m(obs, "rolling", 0.0, f).max(), 1e-7)
+        cam1 = [o for o in obs if o.cam == 1]
+        self.assertGreater(bt.loo_across_m(cam1, "rolling", 0.0, f).max(), 1e-6)
+
 
 class TestRankGuard(SyntheticBase):
     def test_too_few_independent_rows_raise(self):

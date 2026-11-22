@@ -25,6 +25,11 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
    along ~0.8 deg). The leave-one-out across residual gates it: above
    orientation_check.CENTRE_FLAG_MM the image is listed, not oriented (1 mm
    across ~3.7 deg of pose).
+   A track is a shot only with at least MIN_TRACK_OBS images, a launch
+   faster than strobe_event.MIN_SPEED_MPS and a launch not at the edge of
+   the window associate scans (ruling R16: on the 2026-11-12 chips, clutter
+   near the rest ball made "rolling" tracks); otherwise it is listed as
+   rejected, with no orientation and no spin.
 5. orient_image per gated image, poses into camera 1's frame, spin_fit over
    them with dt_pair_s = cam2's flash minus cam1's (0 without trigger.json
    or without an offset: then only --max-rpm gives a rate, and the result
@@ -34,9 +39,11 @@ Prints per shot the trajectory table, the image table, launch and spin
 (coarse and fine side by side, or the refusal) and writes
 RECDIR/spin_shotK.json; --sheet adds RECDIR/spin_shotK_sheet.jpg, the
 unwrapped caps of the oriented images. --compare-stereo (acceptance 1) also
-runs strobe_event.flight on the same impact, fits its positions at the same
-instants with the same model (fit_points) and prints both velocities at the
-window midpoint and both across-ray residuals against the same rays.
+runs strobe_event.flight on the same impact, keeps fit_motion's inliers
+(today's method, R18), fits those at the ray fit's instants with the same
+model (fit_points) and prints both velocities at the window midpoint and
+each method's across residual about its own track. A shot that fails with
+an unexpected error is reported and the run goes on (R19).
 
 Direction zero is provisional: camera 1's X axis on the floor, positive to
 the right seen from behind the ball (spec section 3).
@@ -58,6 +65,9 @@ from sp1_vision import strobe_event, strobe_shot  # noqa: E402
 FLIGHT_FROM_S = 0.02        # window starts this long before impact (as flight)
 SYMMETRY_DEG = (72.0, 120.0, 144.0, 180.0)   # the mark set's symmetry misses
 SYMMETRY_TOL_DEG = 6.0
+# Shot gate (controller ruling R16), today's strobe_event thresholds.
+MIN_TRACK_OBS = strobe_event.MIN_INLIERS
+LAUNCH_EDGE_S = ball_track.LAUNCH_WINDOW_S - 0.001
 
 
 # ---- analysis ---------------------------------------------------------------
@@ -192,6 +202,23 @@ def symmetry_label(miss_deg):
     return ""
 
 
+def shot_rejection(n_kept, launch, t_imp):
+    """Why a ray track is not a shot (controller ruling R16), or None: fewer
+    than MIN_TRACK_OBS kept images, a launch speed not above
+    strobe_event.MIN_SPEED_MPS, or a launch at the edge of the window
+    associate scans (a clutter path pinned to the window's end, 2026-11-12
+    chips impact 5)."""
+    if n_kept < MIN_TRACK_OBS:
+        return "%d images on the track (need %d)" % (n_kept, MIN_TRACK_OBS)
+    if launch["speed_mps"] <= strobe_event.MIN_SPEED_MPS:
+        return "launch speed %.2f m/s (need > %.2f)" % (launch["speed_mps"],
+                                                        strobe_event.MIN_SPEED_MPS)
+    if abs(launch["t_s"] - t_imp) > LAUNCH_EDGE_S:
+        return "launch %+.1f ms from the impact, at the edge of the +-%.0f ms window" % (
+            (launch["t_s"] - t_imp) * 1000, ball_track.LAUNCH_WINDOW_S * 1000)
+    return None
+
+
 def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=None):
     """One shot from its frames to trajectory and spin (module docstring).
 
@@ -199,7 +226,9 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     [(k, i1, i2)] refers to them; times are grid times (shot_times), t_imp in
     the same base. Returns {"track", "info", "launch", "images", "spin",
     "components", "status", ...}; track None and status "no track: ..." when
-    no path through the rest ball is supported."""
+    no path through the rest ball is supported; status "rejected: ..." (track
+    and launch kept for the report, nothing oriented, spin None) when the
+    track fails shot_rejection."""
     out = {"t_imp": float(t_imp), "rest_xyz": np.asarray(rest_xyz, float).reshape(3),
            "track": None, "info": None, "launch": None, "images": [], "spin": None,
            "components": None, "coarse_components": None, "status": None,
@@ -219,6 +248,12 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     if rays:
         out["across_rms_mm"] = 1000.0 * float(np.sqrt(np.mean(
             ball_track.across_residuals_m(fine, rays) ** 2)))
+    why = shot_rejection(len(kept), out["launch"], t_imp)
+    if why:
+        out["status"] = "rejected: %s" % why
+        for im in images:
+            im["status"] = im["status"] or "shot rejected"
+        return out
 
     posed = _orient(rig, mmap, frames, images, fine)
     f1, f2 = shot_times.flash_times_s(info)
@@ -256,17 +291,39 @@ def heading(v, floor):
                                                       float(f @ vh)))}
 
 
+class _Stereo(object):
+    """What strobe_event.fit_motion reads of a BallPair."""
+
+    def __init__(self, xyz):
+        self.xyz_m = xyz
+
+
 def compare_stereo(res, stereo, floor):
-    """Acceptance 1: stereo positions [(t, xyz)] at the ray fit's instants,
-    fitted with the ray fit's model; both velocities at the window midpoint,
-    across-ray rms of both tracks against the same cone rays, and per point
-    the distance of the stereo position from either track."""
+    """Acceptance 1. stereo = [(t, k, xyz)]: strobe_event.flight's positions at
+    their cam1 frames' grid times. Today's method first: only the inliers of
+    strobe_event.fit_motion count (controller ruling R18; one wrong
+    find_ball_pair hit would otherwise pull the stereo velocity); of those,
+    the ones at the ray fit's periods are fitted with the ray fit's model
+    (fit_points, same t0). Returns both velocities at the midpoint of the
+    ray fit's image times, and each method's residual about its OWN track,
+    as rms: rays - the kept cone rays' across distance from the ray track;
+    stereo - the part of each stereo point's offset from the stereo track
+    across camera 1's line of sight to that point. Per point the distance
+    from either track."""
     track, rays = res["track"], res["_rays"]
+    out = {"n_stereo": len(stereo), "n_outliers": 0, "n_used": 0, "refusal": None}
+    if len(stereo) < ball_track.MIN_KEPT or not rays:
+        out["refusal"] = "too few stereo positions (%d)" % len(stereo)
+        return out
+    inl, _v, _rms = strobe_event.fit_motion([(t, _Stereo(np.asarray(x, float)))
+                                             for t, _k, x in stereo])
+    out["n_outliers"] = int(len(stereo) - inl.sum())
     periods = set(im["k"] for im in res["images"])
-    pts = [(t, k, np.asarray(x, float)) for t, k, x in stereo if k in periods]
-    out = {"n_stereo": len(stereo), "n_used": len(pts), "refusal": None}
-    if len(pts) < ball_track.MIN_KEPT or not rays:
-        out["refusal"] = "too few stereo points at the ray fit's periods (%d)" % len(pts)
+    pts = [(t, k, np.asarray(x, float)) for (t, k, x), ok in zip(stereo, inl)
+           if ok and k in periods]
+    out["n_used"] = len(pts)
+    if len(pts) < ball_track.MIN_KEPT:
+        out["refusal"] = "too few stereo inliers at the ray fit's periods (%d)" % len(pts)
         return out
     try:
         st = ball_track.fit_points([t for t, _, _ in pts], [x for _, _, x in pts],
@@ -276,13 +333,16 @@ def compare_stereo(res, stereo, floor):
         return out
     ts = [im["t"] for im in res["images"]]
     t_mid = 0.5 * (min(ts) + max(ts))
-
-    def rms_mm(tr):
-        return 1000.0 * float(np.sqrt(np.mean(ball_track.across_residuals_m(tr, rays) ** 2)))
-
+    across = []
+    for t, _k, x in pts:
+        d = x - st.position(t)
+        los = x / np.linalg.norm(x)
+        across.append(float(np.linalg.norm(d - (d @ los) * los)))
+    ray_res = ball_track.across_residuals_m(track, rays)
     out.update(t_mid=t_mid, rays=heading(track.velocity(t_mid), floor),
                stereo=heading(st.velocity(t_mid), floor),
-               rays_across_rms_mm=rms_mm(track), stereo_across_rms_mm=rms_mm(st),
+               rays_across_rms_mm=1000.0 * float(np.sqrt(np.mean(ray_res ** 2))),
+               stereo_across_rms_mm=1000.0 * float(np.sqrt(np.mean(np.square(across)))),
                points=[{"t": t, "k": k, "xyz_m": x,
                         "from_rays_mm": 1000.0 * float(np.linalg.norm(track.position(t) - x)),
                         "from_stereo_fit_mm": 1000.0 * float(np.linalg.norm(st.position(t) - x))}
@@ -341,7 +401,7 @@ def write_sheet(res, mmap, path):
     when no image was oriented (nothing written)."""
     recs = {}
     for im in res["images"]:
-        if "_unwrapped" not in im:
+        if im["status"] != "oriented":
             continue
         cam = "cam%d" % im["cam"]
         r = recs.setdefault(im["k"], {"t": im["t"] - res["t_imp"], "detail": {},
@@ -401,6 +461,9 @@ def print_shot(n, res):
     n_flag = sum(1 for im in res["images"] if im["status"] == "centre flagged")
     print("  %d of %d images oriented, %d not oriented for their centre (LOO > %.1f mm)" % (
         n_or, len(res["images"]), n_flag, orientation_check.CENTRE_FLAG_MM))
+    if res["status"].startswith("rejected"):
+        print("  REJECTED: %s - not oriented, no spin" % res["status"][len("rejected: "):])
+        return
     spin = res["spin"]
     if spin.assumption:
         print("  assumption: %s" % spin.assumption)
@@ -414,17 +477,20 @@ def print_shot(n, res):
 
 
 def print_compare(cmp, t_imp):
-    print("  compare with stereo (strobe_event.flight): %d positions, %d at the ray fit's periods"
-          % (cmp["n_stereo"], cmp["n_used"]))
+    print("  compare with stereo (strobe_event.flight): %d positions, %d dropped by fit_motion, "
+          "%d inliers at the ray fit's periods" % (cmp["n_stereo"], cmp["n_outliers"],
+                                                   cmp["n_used"]))
     if cmp["refusal"]:
         print("    %s" % cmp["refusal"])
         return
     print("    at the window midpoint %+.1f ms:" % ((cmp["t_mid"] - t_imp) * 1000))
     for name in ("rays", "stereo"):
         h = cmp[name]
-        print("    %-6s %.3f m/s  angle %+.2f deg  direction %+.2f deg  across-ray rms %.2f mm"
+        print("    %-6s %.3f m/s  angle %+.2f deg  direction %+.2f deg  across rms %.2f mm"
               % (name, h["speed_mps"], h["launch_deg"], h["direction_deg"],
                  cmp["%s_across_rms_mm" % name]))
+    print("    (across rms: rays about the ray track; stereo points about their own track, "
+          "across camera 1's line of sight)")
     r, s = cmp["rays"], cmp["stereo"]
     print("    difference: speed %+.2f %%, angle %+.2f deg, direction %+.2f deg" % (
         100.0 * (r["speed_mps"] / s["speed_mps"] - 1.0), r["launch_deg"] - s["launch_deg"],
@@ -480,6 +546,31 @@ def stereo_points(rig, got, t_imp, window, info):
     return out
 
 
+def analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball0):
+    """One impact of main: window, analysis, printing, results file, sheet."""
+    window = shot_window(got, info, t_imp)
+    if window is None:
+        print("\nshot %d at %.3f s: no cam1 frames in the flight window" % (n, t_imp))
+        return
+    t_grid = t_imp - window["base"]
+    res = analyse_shot(rig, mmap, window["frames"], window["grid"], info,
+                       ball0.xyz_m, t_grid, floor, max_rpm=args.max_rpm)
+    res["t_impact_recording_s"] = t_imp
+    res["grid_base_s"] = window["base"]
+    print_shot(n, res)
+    if (args.compare_stereo and res["track"] is not None
+            and not res["status"].startswith("rejected")):
+        res["compare"] = compare_stereo(
+            res, stereo_points(rig, got, t_imp, window, info), floor)
+        print_compare(res["compare"], t_grid)
+    with open(os.path.join(rec, "spin_shot%d.json" % n), "w") as fh:
+        json.dump(result_json(res), fh, indent=1)
+    if args.sheet:
+        path = os.path.join(rec, "spin_shot%d_sheet.jpg" % n)
+        print("  sheet: %s" % (path if write_sheet(res, mmap, path)
+                               else "nothing oriented, not written"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="python -m sp1_vision.strobe_spin",
@@ -514,26 +605,10 @@ def main(argv=None):
     for n, (t_imp, ball0) in enumerate(impacts, 1):
         if args.shot is not None and n != args.shot:
             continue
-        window = shot_window(got, info, t_imp)
-        if window is None:
-            print("\nshot %d at %.3f s: no cam1 frames in the flight window" % (n, t_imp))
-            continue
-        t_grid = t_imp - window["base"]
-        res = analyse_shot(rig, mmap, window["frames"], window["grid"], info,
-                           ball0.xyz_m, t_grid, floor, max_rpm=args.max_rpm)
-        res["t_impact_recording_s"] = t_imp
-        res["grid_base_s"] = window["base"]
-        print_shot(n, res)
-        if args.compare_stereo and res["track"] is not None:
-            res["compare"] = compare_stereo(
-                res, stereo_points(rig, got, t_imp, window, info), floor)
-            print_compare(res["compare"], t_grid)
-        with open(os.path.join(rec, "spin_shot%d.json" % n), "w") as fh:
-            json.dump(result_json(res), fh, indent=1)
-        if args.sheet:
-            path = os.path.join(rec, "spin_shot%d_sheet.jpg" % n)
-            print("  sheet: %s" % (path if write_sheet(res, mmap, path)
-                                   else "nothing oriented, not written"))
+        try:
+            analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball0)
+        except Exception as e:      # R19: one shot's failure does not end the run
+            print("\nshot %d failed: %s: %s" % (n, type(e).__name__, e))
     return 0
 
 
