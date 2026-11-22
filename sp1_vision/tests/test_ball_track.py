@@ -250,6 +250,27 @@ class TestAssociate(AssocBase):
         vt = v - bt.G_MPS2 * f.up * L["t_s"]
         self.assertLess(abs(L["speed_mps"] / np.linalg.norm(vt) - 1), 0.03)
 
+    def test_a_uniform_range_bias_does_not_matter(self):
+        f = self.floor
+        e1 = self.B[:, 0]
+        v = 0.8 * e1 + 0.5 * self.B[:, 1] + 2.0 * f.up
+        ks = range(1, 9)
+        obs = self.ball_obs(self.chip(v), ks)
+        obs += self.clutter([self.rest + np.array([-0.15, 0.0, 0.2]),
+                             self.rest + np.array([0.2, -0.05, 0.1])], ks)
+        for bias in (1.05, 1.15):
+            for o in obs:
+                o.range_m *= bias
+            tr, kept, info = bt.associate(obs, self.rest, 0.0, f)
+            for o in obs:
+                o.range_m /= bias
+            self.assertEqual(sorted(set(o.ref for o in kept)), ["ball"])
+            self.assertEqual(len(kept), 16)
+            L = bt.launch(tr, self.rest)
+            vt = v - bt.G_MPS2 * f.up * L["t_s"]
+            self.assertLess(abs(L["speed_mps"] / np.linalg.norm(vt) - 1),
+                            0.01)
+
     def test_a_landing_chip_is_cut_at_the_floor(self):
         f = self.floor
         vz = 1.2

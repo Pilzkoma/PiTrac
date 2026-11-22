@@ -207,11 +207,12 @@ def loo_across_m(obs, model, t0, floor):
 # ---- association: which observations belong to the shot ------------------
 
 ACROSS_TOL_M = 0.004
-ALONG_TOL_M = 0.040
+ALONG_TOL_FRAC = 0.25
 LAUNCH_WINDOW_S = 0.03
 ROLL_HEIGHT_MM = 8.0
 ROLL_VZ_MPS = 0.2
-MAX_HYPOTHESES = 4000
+MAX_PAIRS = 600
+LAUNCH_STEP_S = 0.0005
 TOP_SEEDS = 5
 MIN_KEPT = 3
 MIN_TRAVEL_M = 0.03
@@ -229,18 +230,37 @@ def _positions(model, floor, params, taus):
     return floor.roll_plane_point() + q @ B.T
 
 
-def _hypothesis(model, floor, t0, pi, ti, pj, tj):
-    taui, tauj = ti - t0, tj - t0
-    if model == "flight":
-        bi = -0.5 * G_MPS2 * floor.up * taui * taui
-        bj = -0.5 * G_MPS2 * floor.up * tauj * tauj
-        v = ((pj - bj) - (pi - bi)) / (tauj - taui)
-        return np.concatenate([(pi - bi) - v * taui, v])
+def _anchored(model, floor, rest, t_imp, rays, i, j, tls):
+    """Paths through the rest ball at each launch time tl in tls, fitted to
+    the two rays i and j (least squares in the velocity). Returns params
+    (L, 6) in the parametrisation of the models, with t0 = t_imp. Ranges
+    play no part."""
+    L = len(tls)
+    ata = 0.0
+    atb = 0.0
     B = floor.basis()
     c = floor.roll_plane_point()
-    qi, qj = B.T @ (pi - c), B.T @ (pj - c)
-    u = (qj - qi) / (tauj - taui)
-    return np.concatenate([qi - u * taui, u, np.zeros(2)])
+    qr = B.T @ (rest - c)
+    for o in (i, j):
+        d = rays.D[o]
+        P = np.eye(3) - np.outer(d, d)
+        sv = (rays.T[o] - tls)
+        if model == "flight":
+            w = (rest - rays.O[o])[None, :]                 - 0.5 * G_MPS2 * floor.up[None, :] * (sv * sv)[:, None]
+            M = P
+        else:
+            w = np.tile(c + B @ qr - rays.O[o], (L, 1))
+            M = P @ B
+        A = sv[:, None, None] * M[None, :, :]
+        b = -(w @ P)
+        ata = ata + np.einsum("lki,lkj->lij", A, A)
+        atb = atb + np.einsum("lki,lk->li", A, b)
+    v = np.einsum("lij,lj->li", np.linalg.pinv(ata, rcond=1e-9), atb)
+    taul = tls - t_imp
+    if model == "flight":
+        p0 = rest[None, :] - v * taul[:, None]             - 0.5 * G_MPS2 * floor.up[None, :] * (taul * taul)[:, None]
+        return np.hstack([p0, v + G_MPS2 * floor.up[None, :] * taul[:, None]])
+    return np.hstack([qr[None, :] - v * taul[:, None], v, np.zeros((L, 2))])
 
 
 class _Rays(object):
@@ -265,9 +285,8 @@ class _Rays(object):
         across = np.linalg.norm(r - s[:, None] * self.D, axis=1)
         ok = (across < ACROSS_TOL_M) & (s > 0)
         has = ~np.isnan(self.R)
-        along_ok = np.where(has, np.abs(s - np.where(has, self.R, 0.0))
-                            < ALONG_TOL_M, True)
-        ok &= along_ok
+        R = np.where(has, self.R, 1.0)
+        ok &= ~has | (np.abs(s - R) <= ALONG_TOL_FRAC * R)
         best = {}
         for i in np.nonzero(ok)[0]:
             key = self.keys[i]
@@ -314,30 +333,41 @@ def _travel(model, floor, params, times, t0):
 
 
 def _consensus(rays, model, rest, t_imp, floor, rng):
-    pts = np.array([o.origin + o.range_m * o.direction
-                    if o.range_m is not None else [np.nan] * 3
-                    for o in rays.obs])
-    valid = np.nonzero(~np.isnan(pts[:, 0]))[0]
-    pairs = [(i, j) for a, i in enumerate(valid) for j in valid[a + 1:]
+    """Hypotheses: two rays in different periods plus a launch time; the path
+    runs through the rest ball at that time. Ranges are not used (they carry
+    a 10-15 % bias that would move the path off the ball)."""
+    pairs = [(i, j) for i in range(len(rays.obs))
+             for j in range(i + 1, len(rays.obs))
              if rays.period[i] != rays.period[j]]
-    if len(pairs) > MAX_HYPOTHESES:
-        sel = rng.choice(len(pairs), MAX_HYPOTHESES, replace=False)
+    if len(pairs) > MAX_PAIRS:
+        sel = rng.choice(len(pairs), MAX_PAIRS, replace=False)
         pairs = [pairs[s] for s in sorted(sel)]
-    grid = t_imp + np.linspace(-LAUNCH_WINDOW_S, LAUNCH_WINDOW_S, 61)
+    tls = t_imp + np.arange(-LAUNCH_WINDOW_S,
+                            LAUNCH_WINDOW_S + 1e-9, LAUNCH_STEP_S)
     cands = []
     for i, j in pairs:
-        if rays.T[i] > rays.T[j]:
-            i, j = j, i
-        params = _hypothesis(model, floor, t_imp, pts[i], rays.T[i],
-                             pts[j], rays.T[j])
-        reach = np.linalg.norm(_positions(model, floor, params, grid - t_imp)
-                               - rest, axis=1).min()
-        if reach > 2 * BALL_RADIUS_M:
-            continue
-        idx, across = rays.agree(model, floor, params, t_imp)
-        if len(idx) >= 2 and _travel(model, floor, params, rays.T[idx],
-                                     t_imp) >= MIN_TRAVEL_M:
-            cands.append((len(idx), -float(across[idx].sum()), params))
+        allp = _anchored(model, floor, rest, t_imp, rays, i, j, tls)
+        # best launch time of this pair by a cheap vectorised vote
+        taus = rays.T - t_imp
+        if model == "flight":
+            P = allp[:, None, :3] + allp[:, None, 3:] * taus[None, :, None]                 - 0.5 * G_MPS2 * floor.up * (taus * taus)[None, :, None]
+        else:
+            B = floor.basis()
+            q = allp[:, None, :2] + allp[:, None, 2:4] * taus[None, :, None]
+            P = floor.roll_plane_point() + q @ B.T
+        r = P - rays.O[None]
+        sc = np.einsum("lnj,nj->ln", r, rays.D)
+        across = np.linalg.norm(r - sc[..., None] * rays.D[None], axis=2)
+        has = ~np.isnan(rays.R)
+        R = np.where(has, rays.R, 1.0)
+        ok = (across < ACROSS_TOL_M) & (sc > 0)             & (~has | (np.abs(sc - R) <= ALONG_TOL_FRAC * R))
+        vote = ok.sum(axis=1) - 1e-3 * np.where(ok, across, 0).sum(axis=1)
+        for l in np.argsort(-vote)[:1]:
+            params = allp[l]
+            idx, across1 = rays.agree(model, floor, params, t_imp)
+            if len(idx) >= 2 and _travel(model, floor, params, rays.T[idx],
+                                         t_imp) >= MIN_TRAVEL_M:
+                cands.append((len(idx), -float(across1[idx].sum()), params))
     cands.sort(key=lambda c: (c[0], c[1]), reverse=True)
     best = None
     for _n, _s, params in cands[:TOP_SEEDS]:
