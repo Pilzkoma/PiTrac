@@ -145,5 +145,62 @@ class RestSearchOnDarkFrames(unittest.TestCase):
         self.assertEqual(set(self.seen_maxima(100)), {150})
 
 
+class RestBallBesideAFoot(unittest.TestCase):
+    """2026-11-18: before every putt the slipper stood next to the ball and the
+    rest search said "ambiguous" - no rest ball, no impact for putts 1 and 2."""
+
+    def samples(self, spots_per_sample, ambiguous=True):
+        return [(0.25 * i, [ball(u, v) for u, v in spots], ambiguous)
+                for i, spots in enumerate(spots_per_sample)]
+
+    def test_the_object_lying_still_is_the_ball(self):
+        # the ball at (100, 100) throughout, the foot moving past it
+        s = self.samples([[(100, 100), (300, 200 + 40 * i)] for i in range(5)])
+        got = se.resolve_rest(s)
+        self.assertEqual(len(got), 5)
+        self.assertTrue(all(b.uv1 == (100, 100) for _, b in got))
+
+    def test_a_short_stillness_is_not_enough(self):
+        s = self.samples([[(100, 100), (300, 200 + 40 * i)] for i in range(2)])
+        self.assertEqual(se.resolve_rest(s), [])
+
+    def test_two_objects_lying_equally_long_stay_unresolved(self):
+        s = self.samples([[(100, 100), (300, 300)] for _ in range(5)])
+        self.assertEqual(se.resolve_rest(s), [])
+
+    def test_unambiguous_neighbours_count_towards_the_stillness(self):
+        s = self.samples([[(100, 100)]], ambiguous=False) \
+            + [(0.25, [ball(100, 100), ball(300, 220)], True)] \
+            + self.samples([[(100, 100)]], ambiguous=False)
+        s[2] = (0.5,) + s[2][1:]
+        got = se.resolve_rest(s)
+        self.assertEqual([round(t, 2) for t, _ in got], [0.0, 0.25, 0.5])
+
+    def test_unambiguous_detections_are_kept_as_before(self):
+        s = [(0.0, [ball(100, 100)], False), (0.25, [], False),
+             (0.5, [ball(400, 100)], False)]
+        self.assertEqual([b.uv1 for _, b in se.resolve_rest(s)],
+                         [(100, 100), (400, 100)])
+
+    def test_find_rest_balls_lists_the_objects_of_an_ambiguous_sample(self):
+        frame = np.full((80, 80), 100, np.uint8)
+        got = {1: [(0.25 * i, frame) for i in range(4)],
+               2: [(0.25 * i, frame) for i in range(4)]}
+        listed = []
+
+        def fake_objects(rig, f1, f2):
+            listed.append(1)
+            return [ball(100, 100), ball(300, 100 + 50 * len(listed))]
+
+        with mock.patch.object(se.ball_pair, "find_ball_pair",
+                               lambda rig, f1, f2: (None, "ambiguous: two ...")), \
+             mock.patch.object(se.ball_pair, "find_ball_objects", fake_objects), \
+             mock.patch.object(se.ss, "REFERENCE_SKIP_S", 0.0):
+            rest = se.find_rest_balls(None, got)
+        # samples at 0, 0.25, 0.5 (the search stops before the last frame)
+        self.assertEqual(len(listed), 3)
+        self.assertEqual([b.uv1 for _, b in rest], [(100, 100)] * 3)
+
+
 if __name__ == "__main__":
     unittest.main()

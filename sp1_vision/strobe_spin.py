@@ -144,8 +144,12 @@ def _cone_rays(rig, frames, kept):
 
 
 def _fit(rays, model, t0, floor):
-    # R5's rule for the size term, as associate applies it
-    return ball_track.fit_track(rays, model, t0, floor, ball_track._size_weight(rays))
+    # R5's rule for the size term, as associate applies it; a putt slides,
+    # then rolls (ball_track.fit_rolling, 2026-11-23)
+    w = ball_track._size_weight(rays)
+    if model == "rolling":
+        return ball_track.fit_rolling(rays, t0, floor, w)
+    return ball_track.fit_track(rays, model, t0, floor, w)
 
 
 def trajectory(images, rays, track, floor):
@@ -181,7 +185,8 @@ def trajectory(images, rays, track, floor):
     while len(current) >= ball_track.MIN_KEPT:
         try:
             fit = _fit(current, track.model, track.t0, floor)
-            loo = ball_track.loo_across_m(current, track.model, track.t0, floor)
+            loo = ball_track.loo_across_m(current, track.model, track.t0, floor,
+                                          fit.t_switch)
         except ValueError:      # a fit or a leave-one-out set rank-deficient
             break
         fine = fit
@@ -298,7 +303,7 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
         out["status"] = "no track: %s" % e
         return out
     images, rays = _cone_rays(rig, frames, kept)
-    fine, passing, rms, n_flagged = trajectory(images, rays, track, floor)
+    fine, passing, rms, n_flagged = trajectory(images, rays, track, track.floor)
     out.update(track=fine, info=ainfo, images=images, _rays=passing,
                launch=ball_track.launch(fine, rest_xyz), across_rms_mm=rms,
                fine_fit=fine is not track, n_track_rays=len(passing))
@@ -381,7 +386,7 @@ def compare_stereo(res, stereo, floor):
         return out
     try:
         st = ball_track.fit_points([t for t, _, _ in pts], [x for _, _, x in pts],
-                                   track.model, track.t0, floor)
+                                   track.model, track.t0, track.floor, track.t_switch)
     except ValueError as e:
         out["refusal"] = "stereo fit: %s" % e
         return out
@@ -444,7 +449,8 @@ def result_json(res):
     out = _plain(dict((k, v) for k, v in res.items() if k not in ("track", "spin")))
     tr = res["track"]
     out["track"] = None if tr is None else {"model": tr.model, "t0": tr.t0,
-                                            "params": tr.params.tolist()}
+                                            "params": tr.params.tolist(),
+                                            "t_switch": tr.t_switch}
     out["spin"] = _plain(_spin_json(res["spin"]))
     return out
 
@@ -494,6 +500,8 @@ def print_shot(n, res):
         "" if res.get("fine_fit") else " (association fit: too few cone rays)",
         "" if info["landed_at"] is None else ", landed at %+.1f ms" % (
             (info["landed_at"] - t0) * 1000)))
+    if tr.t_switch is not None:
+        print("  sliding until %+.1f ms, rolling after" % ((tr.t_switch - t0) * 1000))
     print("     t ms  cam   k     X mm     Y mm     Z mm   across mm")
     for im in res["images"]:
         p = tr.position(im["t"]) * 1000

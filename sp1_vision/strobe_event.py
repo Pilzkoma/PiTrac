@@ -44,6 +44,7 @@ from sp1_vision import strobe_capture as sc  # noqa: E402
 from sp1_vision import strobe_shot as ss  # noqa: E402
 
 REST_STEP_S = 0.25          # rest-ball search interval
+REST_STILL_SAMPLES = 3      # an ambiguous sample's ball lies still this many samples (0.75 s)
 GONE_FRACTION = 0.5         # presence below this share of the rest value = gone
 GONE_HOLD_S = 0.15          # ...for at least this long
 REF_FROM_S, REF_TO_S = 0.25, 0.08   # reference window before impact
@@ -103,20 +104,69 @@ def presence(buf, u, v, r):
 
 
 def find_rest_balls(rig, got):
-    """[(t, BallPair)] for the rest ball found on plain strobe frames."""
-    found = []
+    """[(t, BallPair)] for the rest ball found on plain strobe frames.
+
+    A sample that find_ball_pair calls ambiguous lists its objects instead
+    (ball_pair.find_ball_objects); resolve_rest keeps the one lying still."""
+    samples = []
     t_end = got[1][-1][0]
     t = ss.REFERENCE_SKIP_S
     while t < t_end:
         t1, b1 = nearest(got[1], t)
         t2, b2 = nearest(got[2], t1)
+        objs, ambiguous = [], False
         if abs(t2 - t1) <= PAIR_MAX_DT_S:
-            f1, f2 = brightened(sc.decode(b1)), brightened(sc.decode(b2))
-            ball, _ = ball_pair.find_ball_pair(rig, bgr(f1), bgr(f2))
+            f1, f2 = bgr(brightened(sc.decode(b1))), bgr(brightened(sc.decode(b2)))
+            ball, why = ball_pair.find_ball_pair(rig, f1, f2)
             if ball is not None:
-                found.append((t1, ball))
+                objs = [ball]
+            elif why.startswith("ambiguous"):
+                objs, ambiguous = ball_pair.find_ball_objects(rig, f1, f2), True
+        samples.append((t1, objs, ambiguous))
         t += REST_STEP_S
-    return found
+    return resolve_rest(samples)
+
+
+def _same_spot(a, b):
+    return ((a.uv1[0] - b.uv1[0]) ** 2 + (a.uv1[1] - b.uv1[1]) ** 2
+            <= a.radius1_px ** 2)
+
+
+def _still_run(samples, i, obj):
+    """How many consecutive samples round i hold an object at obj's spot."""
+    n = 1
+    for step in (-1, 1):
+        j = i + step
+        while 0 <= j < len(samples) and any(_same_spot(obj, o) for o in samples[j][1]):
+            n += 1
+            j += step
+    return n
+
+
+def resolve_rest(samples):
+    """[(t, BallPair)] from [(t, objects, ambiguous)], one entry per sampled
+    moment in time order (objects empty where nothing was found).
+
+    Unambiguous detections are kept as they are. In an ambiguous sample the
+    rest ball is the object that lies still: the one at whose image spot
+    consecutive samples keep finding an object, at least REST_STILL_SAMPLES
+    in a row and more than any other object of that sample. On 2026-11-18
+    every putt was refused as ambiguous (the slipper next to the ball), so
+    no rest ball and no impact was found for two of three putts. Two objects
+    lying equally long (a second ball) stay unresolved."""
+    out = []
+    for i, (t, objs, ambiguous) in enumerate(samples):
+        if not ambiguous:
+            out.extend((t, o) for o in objs)
+            continue
+        runs = sorted(((_still_run(samples, i, o), k) for k, o in enumerate(objs)),
+                      reverse=True)
+        if not runs or runs[0][0] < REST_STILL_SAMPLES:
+            continue
+        if len(runs) > 1 and runs[1][0] == runs[0][0]:
+            continue
+        out.append((t, objs[runs[0][1]]))
+    return out
 
 
 def next_same_spot(rest, i):

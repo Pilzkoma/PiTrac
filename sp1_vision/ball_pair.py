@@ -343,6 +343,36 @@ def _to_ball_pair(survivor):
                     radius_error=error)
 
 
+def find_ball_objects(rig, frame1, frame2, refine=None):
+    """Every distinct ball-shaped object in the pair: [BallPair], best first.
+
+    What find_ball_pair calls "ambiguous", listed instead of refused, for a
+    caller that can tell the objects apart by something else (the rest-ball
+    search: the ball lies still, a foot next to it moves - 2026-11-18, every
+    putt). Survivors closer than AMBIGUITY_SEPARATION_M to a better one are
+    the same object; each object is re-measured as find_ball_pair's winner
+    is. Resting-ball volume only."""
+    if refine is None:
+        refine = frame_analysis.refine_ball
+    low, high = radius_bounds_px(rig)
+    candidates1 = frame_analysis.ball_candidates(frame1, low, high)
+    candidates2 = frame_analysis.ball_candidates(frame2, low, high)
+    if not candidates1 or not candidates2:
+        return []
+    survivors = _consistent_pairs(rig, candidates1, candidates2)[0]
+    survivors.sort(key=lambda s: s[0])
+    chosen = []
+    for s in survivors:
+        if all(float(np.linalg.norm(s[1] - c[1])) > AMBIGUITY_SEPARATION_M
+               for c in chosen):
+            chosen.append(s)
+    out = []
+    for s in chosen:
+        refined = _refined_pair(rig, frame1, frame2, s, refine)
+        out.append(_to_ball_pair(refined if refined is not None else s))
+    return out
+
+
 def find_ball_pair(rig, frame1, frame2, refine=None, max_candidates=None,
                    in_flight=False):
     """Return (BallPair, None), or (None, reason) saying why not.

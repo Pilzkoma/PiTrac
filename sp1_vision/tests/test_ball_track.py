@@ -303,6 +303,90 @@ class TestAssociate(AssocBase):
         self.assertLess(np.abs(tr.velocity(0.0) - v).max(), 0.02)
 
 
+class TestRollingPlaneFromRest(AssocBase):
+    """2026-11-23, putt of 2026-11-18: the rest ball sat 3.5 mm off the plane
+    of the 2026-11-11 floor attitude, and the rolling fit, held to that plane,
+    put the putt 20-40 mm short in depth (4 mm of height is ~5x in depth this
+    flat). The rolling plane is the one through the rest ball."""
+
+    def test_floor_through_a_point(self):
+        f = self.floor
+        p = self.rest + 0.004 * f.up
+        g = f.through(p)
+        self.assertLess(np.abs(g.up - f.up).max(), 1e-15)
+        self.assertAlmostEqual(float(g.roll_plane_point() @ g.up), float(p @ f.up),
+                               places=12)
+
+    def test_a_putt_off_the_default_plane_is_found_at_its_depth(self):
+        f = self.floor
+        rest = self.rest - 0.004 * f.up         # 4 mm lower than the plane
+        u = 1.4 * self.B[:, 0] + 0.1 * self.B[:, 1]
+
+        def path(t):
+            return rest + u * t - 0.3 * u * t * t
+        obs = self.ball_obs(path, range(1, 21))
+        tr, kept, info = bt.associate(obs, rest, 0.0, f)
+        self.assertEqual(info["model"], "rolling")
+        self.assertEqual(len(kept), 40)
+        for t in (0.01, 0.1, 0.2):
+            self.assertLess(np.abs(tr.position(t) - path(t)).max(), 1e-6)
+        self.assertLess(np.abs(bt.across_residuals_m(tr, kept)).max(), 1e-6)
+
+
+class TestSlidingThenRolling(AssocBase):
+    """2026-11-23, putt 3 of 2026-11-18: the ball braked ~3.7 m/s^2 for the
+    first ~60 ms and ~2 m/s^2 after (sliding, then rolling); one constant
+    deceleration left the first images up to 8 mm off. The rolling model
+    has two phases, the switch found by a scan."""
+
+    def putt(self, t_s, a1, a2):
+        f = self.floor
+        d = self.B[:, 0] * 0.99 + self.B[:, 1] * 0.141
+        d /= np.linalg.norm(d)
+        v0 = 1.53
+
+        def s(t):
+            if t <= t_s:
+                return v0 * t - 0.5 * a1 * t * t
+            vs = v0 - a1 * t_s
+            return v0 * t_s - 0.5 * a1 * t_s * t_s + vs * (t - t_s) \
+                - 0.5 * a2 * (t - t_s) ** 2
+        return lambda t: self.rest + d * s(t), d
+
+    def test_two_phases_are_recovered(self):
+        path, d = self.putt(0.06, 3.7, 2.0)
+        obs = self.ball_obs(path, range(0, 25))
+        tr = bt.fit_rolling(obs, 0.0, self.floor)
+        self.assertIsNotNone(tr.t_switch)
+        self.assertLess(abs(tr.t_switch - 0.06), 0.005)
+        self.assertLess(bt.across_residuals_m(tr, obs).max(), 1e-4)
+        self.assertLess(abs(float(tr.velocity(0.0) @ d) - 1.53), 0.02)
+        one = bt.fit_track(obs, "rolling", 0.0, self.floor, 0.0)
+        self.assertGreater(bt.across_residuals_m(one, obs).max(), 5e-4)
+
+    def test_a_plain_roll_is_unchanged(self):
+        path, d = self.putt(1.0, 2.0, 2.0)          # one phase only
+        obs = self.ball_obs(path, range(0, 25))
+        tr = bt.fit_rolling(obs, 0.0, self.floor)
+        self.assertLess(bt.across_residuals_m(tr, obs).max(), 1e-7)
+        for t in (0.0, 0.1, 0.2):
+            self.assertLess(np.abs(tr.position(t) - path(t)).max(), 1e-6)
+
+    def test_too_few_periods_for_two_phases(self):
+        path, d = self.putt(0.02, 3.7, 2.0)
+        obs = self.ball_obs(path, range(0, 5))
+        tr = bt.fit_rolling(obs, 0.0, self.floor)
+        self.assertIsNone(tr.t_switch)
+        self.assertEqual(len(tr.params), 6)
+
+    def test_loo_keeps_the_switch(self):
+        path, d = self.putt(0.06, 3.7, 2.0)
+        obs = self.ball_obs(path, range(0, 25))
+        tr = bt.fit_rolling(obs, 0.0, self.floor)
+        loo = bt.loo_across_m(obs, "rolling", 0.0, self.floor, t_switch=tr.t_switch)
+        self.assertLess(loo.max(), 2e-4)
+
+
 class TestChooseModel(AssocBase):
     def test_putt_is_rolling_chip_is_flight(self):
         f = self.floor
@@ -347,6 +431,36 @@ class TestLaunch(AssocBase):
             self.assertAlmostEqual(L["direction_deg"], want, delta=0.3)
             self.assertAlmostEqual(L["launch_deg"], 30.0, delta=0.5)
         self.assertGreater(L["t_s"], 0.0)
+
+
+class TestPairSampling(unittest.TestCase):
+    """2026-11-23: the Jetson ran out of memory on a window with thousands of
+    candidates, because every ray pair was listed before 600 were drawn."""
+
+    def test_small_sets_keep_the_exhaustive_draw(self):
+        periods = [k // 2 for k in range(40)]
+        rng = np.random.RandomState(0)
+        got = bt._sample_pairs(periods, rng, bt.MAX_PAIRS)
+        rng = np.random.RandomState(0)
+        allp = [(i, j) for i in range(40) for j in range(i + 1, 40)
+                if periods[i] != periods[j]]
+        sel = rng.choice(len(allp), bt.MAX_PAIRS, replace=False)
+        self.assertEqual(got, [allp[s] for s in sorted(sel)])
+
+    def test_huge_sets_are_drawn_without_listing_every_pair(self):
+        n = 30000                     # 450 million pairs if listed
+        periods = [k // 4 for k in range(n)]
+        got = bt._sample_pairs(periods, np.random.RandomState(1), bt.MAX_PAIRS)
+        self.assertEqual(len(got), bt.MAX_PAIRS)
+        self.assertEqual(len(set(got)), bt.MAX_PAIRS)
+        for i, j in got:
+            self.assertLess(i, j)
+            self.assertLess(j, n)
+            self.assertNotEqual(periods[i], periods[j])
+
+    def test_a_single_period_has_no_pairs(self):
+        self.assertEqual(bt._sample_pairs([3] * 5000, np.random.RandomState(0),
+                                          bt.MAX_PAIRS), [])
 
 
 if __name__ == "__main__":
