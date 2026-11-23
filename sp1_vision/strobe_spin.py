@@ -32,7 +32,8 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
    associate scans (rulings R16, R20: on the 2026-11-12 chips, clutter near
    the rest ball made "rolling" tracks); otherwise it is listed as
    rejected, with no orientation and no spin.
-5. orient_image per gated image, poses into camera 1's frame, spin_fit over
+5. orient_image per gated image, poses into camera 1's frame (a putt's
+   sliding phase, before the track's switch, left out: rolling_phase), spin_fit over
    them with dt_pair_s = cam2's flash minus cam1's (0 without trigger.json
    or without an offset: then only --max-rpm gives a rate, and the result
    names that assumption).
@@ -241,6 +242,19 @@ def _orient(rig, mmap, frames, images, fine):
     return poses
 
 
+def rolling_phase(posed, track):
+    """(fitted, sliding): the [(Pose, image)] the spin fit gets and the ones
+    before the track's slide -> roll switch it leaves out (all fitted without
+    a switch). While it slides the ball spins up from about nothing; the
+    spin model's one constant deceleration cannot follow that and the
+    rolling part at once - on 2026-11-18 putt 3 it overshot v/r by 12 % at
+    the last pose (owner ruling 2026-11-24)."""
+    ts = getattr(track, "t_switch", None)
+    if ts is None:
+        return list(posed), []
+    return ([x for x in posed if x[0].t >= ts], [x for x in posed if x[0].t < ts])
+
+
 def symmetry_label(miss_deg):
     """' (symmetry 72)' when a dropped pose misses by one of the mark set's
     symmetry angles, else ''."""
@@ -314,7 +328,9 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
             im["status"] = im["status"] or "shot rejected"
         return out
 
-    posed = _orient(rig, mmap, frames, images, fine)
+    posed, sliding = rolling_phase(_orient(rig, mmap, frames, images, fine), fine)
+    for _, im in sliding:
+        im["spin"] = "sliding, not fitted"
     f1, f2 = shot_times.flash_times_s(info)
     spin = spin_fit.fit_spin([p for p, _ in posed], fine.model, dt_pair_s=max(0.0, f2 - f1),
                              max_rpm=max_rpm)

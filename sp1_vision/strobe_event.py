@@ -8,8 +8,9 @@ The chain is the one the device itself will need, done offline:
 
 1. Rest ball: the stereo ball search (ball_pair.find_ball_pair, size and
    disparity checked) on the plain strobe frames, every REST_STEP_S.
-2. Impact: the first moment after which the rest position stays dark - the
-   bright disc at the ball's image position is gone in camera 1 for good.
+2. Impact: the first moment after which the rest position stays empty in
+   camera 1 - dark, or no longer looking like the rest ball (a foot or club
+   standing on the spot keeps it bright).
 3. Reference: the still scene just BEFORE impact (two medians, fewer and one
    more flash, as in strobe_shot.Reference). Taking it close in time keeps
    the player and the club in it; a whole-recording median did not, and the
@@ -47,6 +48,14 @@ REST_STEP_S = 0.25          # rest-ball search interval
 REST_STILL_SAMPLES = 3      # an ambiguous sample's ball lies still this many samples (0.75 s)
 GONE_FRACTION = 0.5         # presence below this share of the rest value = gone
 GONE_HOLD_S = 0.15          # ...for at least this long
+# ...or the spot no longer looks like the rest ball: normalised correlation
+# with its look at the rest detection below LOOK_GONE (ball_view). On
+# 2026-11-18 the slipper pushed the ball and then stood where it had lain;
+# the spot stayed bright and the impact came ~110 ms late (putt 1, 8.82
+# instead of 8.71 s). The look fell from 0.99 to 0.23 in the first frame of
+# motion; a putter's follow-through can cover the spot the same way.
+LOOK_GONE = 0.5
+LOOK_RADIUS = 1.2           # the look: the disc plus a thin ring of floor
 REF_FROM_S, REF_TO_S = 0.25, 0.08   # reference window before impact
 FLIGHT_S = 0.6              # searched after impact
 PAIR_MAX_DT_S = 0.006       # cam1/cam2 frames paired at most this far apart
@@ -83,24 +92,32 @@ def nearest(frames, t):
     return frames[i]
 
 
-def presence(buf, u, v, r):
-    """Brightness of the ball disc minus its surround: high while it lies there.
+def ball_view(buf, u, v, r):
+    """(presence, look) of the ball's image spot in one frame.
 
-    Decoded at half size and evaluated on a crop round the ball only - this
-    runs on every frame after a rest detection.
+    presence: brightness of the ball disc minus its surround, high while it
+    lies there. look: the pixels within LOOK_RADIUS ball radii of the centre,
+    zero mean and unit length (zeros when flat), so the dot product of two
+    looks is their normalised correlation - blind to flash brightness, not
+    to the ball moving. Decoded at half size and evaluated on a crop round
+    the ball only - this runs on every frame after a rest detection.
     """
     img = cv2.imdecode(np.asarray(buf).reshape(-1), cv2.IMREAD_REDUCED_GRAYSCALE_2)
     u, v, r = u / 2.0, v / 2.0, r / 2.0
     x0, x1 = max(0, int(u - 2 * r)), min(img.shape[1], int(u + 2 * r) + 1)
     y0, y1 = max(0, int(v - 2 * r)), min(img.shape[0], int(v + 2 * r) + 1)
-    crop = img[y0:y1, x0:x1]
+    crop = img[y0:y1, x0:x1].astype(np.float32)
     yy, xx = np.ogrid[y0:y1, x0:x1]
     d2 = (xx - u) ** 2 + (yy - v) ** 2
     inner = crop[d2 < (0.6 * r) ** 2]
     ring = crop[(d2 > (1.4 * r) ** 2) & (d2 < (1.9 * r) ** 2)]
+    look = crop[d2 < (LOOK_RADIUS * r) ** 2]
+    look = look - look.mean() if look.size else look
+    norm = float(np.linalg.norm(look))
+    look = look / norm if norm > 1e-6 else np.zeros_like(look)
     if inner.size == 0 or ring.size == 0:
-        return 0.0
-    return float(inner.mean()) - float(ring.mean())
+        return 0.0, look
+    return float(inner.mean()) - float(ring.mean()), look
 
 
 def find_rest_balls(rig, got):
@@ -197,13 +214,13 @@ def find_impacts(got, rest):
         t_next = next_same_spot(rest, i)
         t_stop = float("inf") if t_next is None else t_next + GONE_HOLD_S + REST_STEP_S
         frames = [(t, b) for t, b in got[1] if t_rest <= t <= t_stop]
-        base = presence(frames[0][1], u, v, r)
+        base, look0 = ball_view(frames[0][1], u, v, r)
         if base <= 10:
             continue
         gone_since = None
         for t, b in frames:
-            p = presence(b, u, v, r)
-            if p < GONE_FRACTION * base:
+            p, look = ball_view(b, u, v, r)
+            if p < GONE_FRACTION * base or float(look @ look0) < LOOK_GONE:
                 gone_since = t if gone_since is None else gone_since
                 if t - gone_since >= GONE_HOLD_S:
                     impacts.append((gone_since, ball))

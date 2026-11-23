@@ -10,6 +10,7 @@ import math
 import os
 import io
 import tempfile
+import types
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -322,6 +323,42 @@ class RenderedShots(unittest.TestCase):
                                 self.assertEqual(strobe_spin.main([d]), 0)
         self.assertEqual(calls, [1, 2])
         self.assertIn("shot 1 failed: RuntimeError: boom", out.getvalue())
+
+    def test_spin_of_a_putt_is_fitted_on_the_rolling_phase(self):
+        # 2026-11-18 putt 3: poses from +11 to +131 ms through slide -> roll,
+        # one constant-deceleration rate overshot v/r by 12 % at the end
+        # (the ball spins UP while it slides). Owner ruling 2026-11-24: only
+        # poses at or after the track's switch go into the spin.
+        track = types.SimpleNamespace(t_switch=0.100)
+        posed = [(spin_fit.Pose(t, 1, k, np.eye(3)), {"t": t})
+                 for k, t in enumerate((0.05, 0.09, 0.10, 0.12, 0.15))]
+        fitted, sliding = strobe_spin.rolling_phase(posed, track)
+        self.assertEqual([p.t for p, _ in fitted], [0.10, 0.12, 0.15])
+        self.assertEqual([p.t for p, _ in sliding], [0.05, 0.09])
+        fitted, sliding = strobe_spin.rolling_phase(posed, types.SimpleNamespace(t_switch=None))
+        self.assertEqual(len(fitted), 5)
+        self.assertEqual(sliding, [])
+
+    def test_analyse_shot_leaves_the_sliding_poses_out(self):
+        fine = types.SimpleNamespace(model="rolling", t_switch=0.100, floor=self.floor)
+        images = [{"t": t, "status": None} for t in (0.05, 0.12, 0.15)]
+        posed = [(spin_fit.Pose(im["t"], 1, k, np.eye(3)), im) for k, im in enumerate(images)]
+        seen = []
+
+        def fake_fit(poses, model, dt_pair_s=0.0, max_rpm=None):
+            seen.extend(p.t for p in poses)
+            return types.SimpleNamespace(used=list(poses), dropped=[], refusal=None,
+                                         omega=None, coarse=None)
+
+        launch = {"t_s": 0.0, "speed_mps": 1.0, "velocity": np.array([1.0, 0, 0])}
+        rest = _on_roll_plane(self.floor, -0.15, 0.42)
+        with mock.patch.object(bt, "associate", return_value=(fine, [], {"model": "rolling"})),              mock.patch.object(strobe_spin, "observations", return_value=([], 0)),              mock.patch.object(strobe_spin, "_cone_rays", return_value=(images, [])),              mock.patch.object(strobe_spin, "trajectory", return_value=(fine, [], 0.3, 0)),              mock.patch.object(bt, "launch", return_value=launch),              mock.patch.object(strobe_spin, "shot_rejection", return_value=None),              mock.patch.object(strobe_spin, "_orient", return_value=posed),              mock.patch.object(spin_fit, "fit_spin", side_effect=fake_fit):
+            res = strobe_spin.analyse_shot(self.rig, self.mmap, {}, [], None,
+                                           rest, 0.0, self.floor)
+        self.assertEqual(seen, [0.12, 0.15])
+        self.assertEqual([im.get("spin") for im in images],
+                         ["sliding, not fitted", "used", "used"])
+        self.assertEqual(res["status"], "spin")
 
     def test_no_ball_is_no_track(self):
         blank = np.full((800, 1280), 15, np.uint8)

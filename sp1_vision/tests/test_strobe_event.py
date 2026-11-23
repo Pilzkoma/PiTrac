@@ -1,8 +1,10 @@
 """find_impacts: when a rest ball left, found without rescanning the recording.
 
-The presence measure is replaced by a stand-in so the tests need no JPEGs:
-each frame "buffer" is a dict {(u, v): brightness} and presence() reads the
-entry for the ball position asked about.
+The ball view is replaced by a stand-in so the tests need no JPEGs: each
+frame "buffer" is a dict {(u, v): brightness} or {(u, v): (brightness, look)}
+and ball_view() reads the entry for the ball position asked about; look is
+the index of a unit vector (0 when not given), so equal looks correlate 1 and
+different ones 0.
 """
 
 import types
@@ -41,13 +43,15 @@ class Counter:
 
     def __call__(self, buf, u, v, r):
         self.calls += 1
-        return float(buf.get((u, v), 0.0))
+        entry = buf.get((u, v), (0.0, 3))
+        brightness, look = entry if isinstance(entry, tuple) else (entry, 0)
+        return float(brightness), np.eye(4)[look]
 
 
 class FindImpacts(unittest.TestCase):
     def run_find(self, got1, rest):
         counter = Counter()
-        with mock.patch.object(se, "presence", counter):
+        with mock.patch.object(se, "ball_view", counter):
             impacts = se.find_impacts({1: got1}, rest)
         return impacts, counter.calls
 
@@ -83,6 +87,23 @@ class FindImpacts(unittest.TestCase):
         self.assertEqual(len(times), 1)
         self.assertAlmostEqual(times[0], 3.0, delta=1.5 / FPS)
 
+    def test_a_foot_on_the_rest_spot_does_not_hide_the_impact(self):
+        # 2026-11-18 putt 1: the slipper pushed the ball and then stood where
+        # it had lain, so the spot stayed bright and the impact came ~110 ms
+        # late. The look of the spot changes the moment the ball moves.
+        a = ball(100, 100)
+        got1 = frames(5.0, lambda t: {(100, 100): (80.0, 0 if t < 2.1 else 1)})
+        impacts, _ = self.run_find(got1, rest_samples(0.5, 2.1, a))
+        self.assertEqual(len(impacts), 1)
+        self.assertAlmostEqual(impacts[0][0], 2.1, delta=1.5 / FPS)
+
+    def test_a_dimmer_flash_alone_is_not_an_impact(self):
+        # brightness down to 60 % but the same look: the ball is still there
+        a = ball(100, 100)
+        got1 = frames(5.0, lambda t: {(100, 100): (80.0 if t < 2.1 else 48.0, 0)})
+        impacts, _ = self.run_find(got1, rest_samples(0.5, 2.1, a))
+        self.assertEqual(impacts, [])
+
     def test_two_shots_from_the_same_spot(self):
         a1, a2 = ball(100, 100), ball(100, 100)
         def present(t):
@@ -92,6 +113,29 @@ class FindImpacts(unittest.TestCase):
         rest = rest_samples(0.25, 1.5, a1) + rest_samples(3.1, 4.0, a2)
         impacts, _ = self.run_find(got1, rest)
         self.assertEqual([round(t, 2) for t, _ in impacts], [1.5, 4.0])
+
+
+class BallView(unittest.TestCase):
+    """ball_view on real JPEGs: the look survives noise, not a moved ball."""
+
+    def frame(self, cx, rng):
+        img = rng.normal(24, 3, (200, 300)).clip(0, 255).astype(np.uint8)
+        cv2.circle(img, (cx, 100), 40, 78, -1)
+        cv2.line(img, (cx - 20, 90), (cx + 15, 110), 30, 5)    # a mark
+        return cv2.imencode(".jpg", img)[1]
+
+    def test_the_same_ball_looks_the_same(self):
+        rng = np.random.default_rng(1)
+        p0, l0 = se.ball_view(self.frame(150, rng), 150, 100, 40)
+        p1, l1 = se.ball_view(self.frame(150, rng), 150, 100, 40)
+        self.assertGreater(float(l0 @ l1), 0.9)
+        self.assertAlmostEqual(p1 / p0, 1.0, delta=0.1)
+
+    def test_a_ball_moved_by_half_its_radius_looks_different(self):
+        rng = np.random.default_rng(2)
+        _, l0 = se.ball_view(self.frame(150, rng), 150, 100, 40)
+        _, l1 = se.ball_view(self.frame(170, rng), 150, 100, 40)
+        self.assertLess(float(l0 @ l1), se.LOOK_GONE)
 
 
 class PositiveImage(unittest.TestCase):
