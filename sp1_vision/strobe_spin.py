@@ -272,8 +272,9 @@ def shot_rejection(n_kept, launch, t_imp, across_rms_mm, n_flagged=0, n_rays=Non
     """Why a ray track is not a shot (controller rulings R16, R20), or None:
     fewer than MIN_TRACK_OBS images whose cone rays pass the centre check
     (trajectory, R21), those rays' across rms about the track refitted on
-    them above MAX_TRACK_RMS_MM (or none to measure it: None), a launch speed not above strobe_event.MIN_SPEED_MPS, or a launch
-    at the edge of the window associate scans (a clutter path pinned to the
+    them above MAX_TRACK_RMS_MM (or none to measure it: None), a launch
+    speed not above strobe_event.MIN_SPEED_MPS, or a launch at the edge of
+    the window associate scans (a clutter path pinned to the
     window's end, 2026-11-12 chips impact 5). The rms is what told the
     clutter "rolling" tracks of that recording (1.1-1.6 mm) from its chips
     (0.2-0.35 mm). Checked first: more than MAX_FLAGGED_SHARE of the n_rays

@@ -372,6 +372,41 @@ class TestSlidingThenRolling(AssocBase):
         for t in (0.0, 0.1, 0.2):
             self.assertLess(np.abs(tr.position(t) - path(t)).max(), 1e-6)
 
+    def noisy_obs(self, path, ks, sigma, seed):
+        """Rays to the path's points displaced by isotropic noise sigma (m),
+        both cameras, ranges to the displaced points."""
+        rng = np.random.RandomState(seed)
+        out = []
+        for k in ks:
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, self.c2, 0.001)):
+                t = k * PERIOD + dt
+                x = path(t) + rng.normal(0.0, sigma, 3)
+                out.append(bt.Obs(t, cam, origin, x - origin,
+                                  range_m=float(np.linalg.norm(x - origin)),
+                                  k=k))
+        return out
+
+    def test_a_plain_roll_has_no_switch(self):
+        # I2 / R33: the two-phase model nests the one-phase one, so a switch
+        # always lowers the residual; on a plain roll it must not be kept
+        path, d = self.putt(1.0, 2.0, 2.0)          # one phase only
+        tr = bt.fit_rolling(self.ball_obs(path, range(0, 25)), 0.0, self.floor)
+        self.assertIsNone(tr.t_switch)               # noise-free
+        for seed in range(5):
+            obs = self.noisy_obs(path, range(0, 25), 0.0003, seed)
+            tr = bt.fit_rolling(obs, 0.0, self.floor, 0.0)
+            self.assertIsNone(tr.t_switch, "seed %d: switch at %s" % (
+                seed, tr.t_switch))
+            self.assertEqual(len(tr.params), 6)
+
+    def test_a_real_slide_is_found_through_noise(self):
+        path, d = self.putt(0.06, 3.7, 2.0)
+        for seed in range(5):
+            obs = self.noisy_obs(path, range(0, 25), 0.0003, seed)
+            tr = bt.fit_rolling(obs, 0.0, self.floor, 0.0)
+            self.assertIsNotNone(tr.t_switch, "seed %d" % seed)
+            self.assertLess(abs(tr.t_switch - 0.06), 2 * PERIOD)
+
     def test_too_few_periods_for_two_phases(self):
         path, d = self.putt(0.02, 3.7, 2.0)
         obs = self.ball_obs(path, range(0, 5))
@@ -431,6 +466,37 @@ class TestLaunch(AssocBase):
             self.assertAlmostEqual(L["direction_deg"], want, delta=0.3)
             self.assertAlmostEqual(L["launch_deg"], 30.0, delta=0.5)
         self.assertGreater(L["t_s"], 0.0)
+
+    def test_slow_two_phase_putt(self):
+        # I1: a slow putt's sliding quadratic, extrapolated past the switch,
+        # turns round and passes the rest ball again ~2v/a later; launch must
+        # follow the switch and stay near the impact. The path misses the
+        # rest ball by 1 mm and curves slightly (the sign that failed).
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        v0, a1, a2, ts, lat0, lat_w = 0.7, 3.7, 2.0, 0.08, 0.001, -0.01
+        params = np.array([qr[0], qr[1] + lat0, v0, 0.0, -0.5 * a1, lat_w,
+                           0.5 * (a1 - a2), 0.0])
+        tr = bt.Track("rolling", params, 0.0, f, t_switch=ts)
+
+        def true(t):        # the same putt written out, not through the module
+            s = v0 * t - 0.5 * a1 * t * t
+            if t > ts:
+                s += 0.5 * (a1 - a2) * (t - ts) ** 2
+            return self.rest + self.B @ np.array([s, lat0 + lat_w * t * t])
+        t_true = next(t for t in np.arange(0.0, 0.2, 1e-5)
+                      if np.linalg.norm(true(t) - self.rest) > bt.BALL_RADIUS_M)
+        L = bt.launch(tr, self.rest)
+        self.assertLess(abs(L["t_s"] - t_true), 0.003)
+        self.assertAlmostEqual(L["speed_mps"], v0 - a1 * t_true, delta=0.01)
+
+    def test_a_motionless_track_does_not_divide_by_zero(self):
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        tr = bt.Track("rolling", np.concatenate([qr, np.zeros(4)]), 0.0, f)
+        L = bt.launch(tr, self.rest)
+        self.assertEqual(L["speed_mps"], 0.0)
+        self.assertEqual(L["launch_deg"], 0.0)
 
 
 class TestPairSampling(unittest.TestCase):

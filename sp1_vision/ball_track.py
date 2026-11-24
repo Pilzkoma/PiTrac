@@ -216,17 +216,43 @@ def fit_points(times, xyz, model, t0, floor, t_switch=None):
 
 SWITCH_STEP_S = 0.0025
 MIN_PHASE_PERIODS = 3
+# Ruling R33: the two-phase path nests the one-phase one, so any switch lowers
+# the residual; it is kept only when F (_switch_f) exceeds SWITCH_F_MIN.
+# Conservative on purpose (the 1 % point of F(2, ~90) is ~4.8): the switch is
+# the best of a scan, not one fixed in advance, and real ray residuals are
+# correlated, not the independent errors the F distribution assumes.
+# Synthetic, 25 periods, 0.3 mm noise, 50 seeds: a plain roll F 0.2-4.7; a
+# 3.7 -> 2.0 m/s^2 slide F 7.6-45 (kept in 49), 3.5 -> 2.0 F 4.8-37 (45).
+SWITCH_F_MIN = 10.0
+# F's variance estimate is floored at (1 um)^2: below that the residuals are
+# rounding (noise-free synthetic rays) and the ratio means nothing.
+SWITCH_VAR_FLOOR_M2 = 1e-12
 
 
 def _period(o):
     return o.k if o.k is not None else int(math.floor(o.t / PERIOD_S + 0.5))
 
 
+def _switch_f(rss1, rss2, n_obs, p2):
+    """F for the switch's 2 extra parameters: ((RSS1 - RSS2) / 2) /
+    (RSS2 / (n - p2)), RSS the summed squared across residuals (as the scan
+    measures them) of the one-phase (1) and two-phase (2) path, n two rows
+    per ray (the two components across it), p2 the two-phase parameters.
+    None when n <= p2."""
+    n = 2 * n_obs
+    if n <= p2:
+        return None
+    return 0.5 * (rss1 - rss2) / max(rss2 / (n - p2), SWITCH_VAR_FLOOR_M2)
+
+
 def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT):
     """The rolling path with its switch from sliding to rolling: every switch
     on a SWITCH_STEP_S grid with at least MIN_PHASE_PERIODS periods of
     observations on each side is fitted, the one with the smallest across
-    residuals kept. Too few periods for two phases: the one-phase path.
+    residuals is the candidate. It is kept only when it lowers the across
+    residuals of the one-phase path (same rays, same size weight)
+    significantly, F above SWITCH_F_MIN (ruling R33); otherwise, and with
+    too few periods for two phases, the one-phase path (t_switch None).
 
     Why two phases: a struck (or pushed) ball first slides and brakes hard,
     then rolls and brakes less. 2026-11-18 putt 3: ~3.7 m/s^2 for the first
@@ -250,9 +276,12 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT):
             rss = float(np.sum(across_residuals_m(tr, obs) ** 2))
             if best is None or rss < best[0]:
                 best = (rss, tr)
-    if best is not None:
-        return best[1]
-    return fit_track(obs, "rolling", t0, floor, size_weight)
+    one = fit_track(obs, "rolling", t0, floor, size_weight)
+    if best is None:
+        return one
+    rss1 = float(np.sum(across_residuals_m(one, obs) ** 2))
+    f = _switch_f(rss1, best[0], len(obs), len(best[1].params))
+    return best[1] if f is not None and f > SWITCH_F_MIN else one
 
 
 def across_residuals_m(track, obs):
@@ -293,10 +322,18 @@ MIN_TRAVEL_M = 0.03
 PERIOD_S = 0.01
 
 
-def _positions(model, floor, params, taus):
-    """Path positions (n, 3) at an array of tau."""
-    taus = np.asarray(taus, float).reshape(-1, 1)
+def _positions(model, floor, params, taus, tau_switch=None):
+    """Path positions (n, 3) at an array of tau. With tau_switch (a rolling
+    path with a switch, 8 parameters) each one through _at's model, the
+    slide -> roll switch included; Track.position gives the same."""
     p = np.asarray(params, float)
+    if tau_switch is not None:
+        return np.array([_base(model, floor, t)
+                         + _design(model, floor, t, tau_switch) @ p
+                         for t in np.asarray(taus, float).reshape(-1)])
+    if len(p) != 6:
+        raise ValueError("%d parameters need the switch time" % len(p))
+    taus = np.asarray(taus, float).reshape(-1, 1)
     if model == "flight":
         return p[:3] + p[3:] * taus - 0.5 * G_MPS2 * floor.up * taus * taus
     B = floor.basis()
@@ -320,7 +357,8 @@ def _anchored(model, floor, rest, t_imp, rays, i, j, tls):
         P = np.eye(3) - np.outer(d, d)
         sv = (rays.T[o] - tls)
         if model == "flight":
-            w = (rest - rays.O[o])[None, :]                 - 0.5 * G_MPS2 * floor.up[None, :] * (sv * sv)[:, None]
+            w = ((rest - rays.O[o])[None, :]
+                 - 0.5 * G_MPS2 * floor.up[None, :] * (sv * sv)[:, None])
             M = P
         else:
             w = np.tile(c + B @ qr - rays.O[o], (L, 1))
@@ -332,7 +370,8 @@ def _anchored(model, floor, rest, t_imp, rays, i, j, tls):
     v = np.einsum("lij,lj->li", np.linalg.pinv(ata, rcond=1e-9), atb)
     taul = tls - t_imp
     if model == "flight":
-        p0 = rest[None, :] - v * taul[:, None]             - 0.5 * G_MPS2 * floor.up[None, :] * (taul * taul)[:, None]
+        p0 = (rest[None, :] - v * taul[:, None]
+              - 0.5 * G_MPS2 * floor.up[None, :] * (taul * taul)[:, None])
         return np.hstack([p0, v + G_MPS2 * floor.up[None, :] * taul[:, None]])
     return np.hstack([qr[None, :] - v * taul[:, None], v, np.zeros((L, 2))])
 
@@ -446,7 +485,8 @@ def _consensus(rays, model, rest, t_imp, floor, rng):
         # best launch time of this pair by a cheap vectorised vote
         taus = rays.T - t_imp
         if model == "flight":
-            P = allp[:, None, :3] + allp[:, None, 3:] * taus[None, :, None]                 - 0.5 * G_MPS2 * floor.up * (taus * taus)[None, :, None]
+            P = (allp[:, None, :3] + allp[:, None, 3:] * taus[None, :, None]
+                 - 0.5 * G_MPS2 * floor.up * (taus * taus)[None, :, None])
         else:
             B = floor.basis()
             q = allp[:, None, :2] + allp[:, None, 2:4] * taus[None, :, None]
@@ -456,7 +496,8 @@ def _consensus(rays, model, rest, t_imp, floor, rng):
         across = np.linalg.norm(r - sc[..., None] * rays.D[None], axis=2)
         has = ~np.isnan(rays.R)
         R = np.where(has, rays.R, 1.0)
-        ok = (across < ACROSS_TOL_M) & (sc > 0)             & (~has | (np.abs(sc - R) <= ALONG_TOL_FRAC * R))
+        ok = ((across < ACROSS_TOL_M) & (sc > 0)
+              & (~has | (np.abs(sc - R) <= ALONG_TOL_FRAC * R)))
         vote = ok.sum(axis=1) - 1e-3 * np.where(ok, across, 0).sum(axis=1)
         for l in np.argsort(-vote)[:1]:
             params = allp[l]
@@ -558,14 +599,20 @@ def launch(track, rest_xyz):
     """Launch time, speed, angle and direction from the fitted path.
 
     Time: the path leaves the ball-sized sphere round the rest position.
+    The closest approach to the rest position is searched within t0 +-
+    LAUNCH_WINDOW_S only, the exit forward from there: a slow putt's path
+    can come back near the rest position later (a fitted quadratic turns
+    round), and that return is not the launch.
     direction_deg is positive to the right seen from behind the ball
-    (provisional zero, spec section 3)."""
+    (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
     floor = track.floor
     ts = track.t0 - LAUNCH_WINDOW_S + np.arange(0, 0.5, 0.0005)
     dist = np.linalg.norm(_positions(track.model, floor, track.params,
-                                     ts - track.t0) - rest, axis=1)
-    i0 = int(np.argmin(dist))
+                                     ts - track.t0, track.tau_switch) - rest,
+                          axis=1)
+    near = ts <= track.t0 + LAUNCH_WINDOW_S + 1e-9
+    i0 = int(np.argmin(dist[near]))
     out = np.nonzero(dist[i0:] > BALL_RADIUS_M)[0]
     if dist[i0] > BALL_RADIUS_M or len(out) == 0:
         t_l = float(ts[i0])
@@ -582,7 +629,8 @@ def launch(track, rest_xyz):
     v = track.velocity(t_l)
     speed = float(np.linalg.norm(v))
     up = floor.up
-    launch_deg = math.degrees(math.asin(float(v @ up) / speed))
+    launch_deg = 0.0 if speed == 0.0 else math.degrees(
+        math.asin(float(v @ up) / speed))
     vh = v - (v @ up) * up
     f = floor.basis()[:, 0]
     if f @ vh < 0:

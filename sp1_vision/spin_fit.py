@@ -448,7 +448,15 @@ def _alias(state, members, tol_deg, limit=None):
     pose within tol_deg makes the rate ambiguous. limit (rad/s, the
     --max-rpm assumption of a simultaneous recording) excludes alternatives
     faster than it anywhere in the span: on an exact 10 ms grid the 6000 rpm
-    aliases always fit, and ruling them out is what that assumption is."""
+    aliases always fit, and ruling them out is what that assumption is.
+
+    Bound: only |n| <= 2 whole turns across the largest gap are tried
+    (ALIAS_SHIFTS); an alternative 3 or more turns away, or one only
+    reachable from elsewhere than a shift along the axis, is not looked
+    for. For the rolling model the shift moves w0 only (alpha, axis and R0
+    stay as fitted), so a rate that differs from the fit by a changing
+    number of turns over the span is found only if Gauss-Newton gets there
+    from that start."""
     ts = sorted(p.t for p in members)
     gap = max(b - a for a, b in zip(ts, ts[1:]))
     turn = 2.0 * math.pi / gap
