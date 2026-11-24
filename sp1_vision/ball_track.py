@@ -28,6 +28,7 @@ import numpy as np
 from sp1_vision import stereo_geometry
 from sp1_vision.mark_map import BALL_RADIUS_MM
 
+# frozen 2026-11-24, acceptance 2 (start value kept: chips and putt 3 pass with it)
 SIZE_WEIGHT = 0.05
 G_MPS2 = 9.81
 PITCH_DEG = 1.60
@@ -277,6 +278,7 @@ def loo_across_m(obs, model, t0, floor, t_switch=None):
 
 # ---- association: which observations belong to the shot ------------------
 
+# ACROSS_TOL_M, ALONG_TOL_FRAC: frozen 2026-11-24, acceptance 2 (start values kept)
 ACROSS_TOL_M = 0.004
 ALONG_TOL_FRAC = 0.25
 LAUNCH_WINDOW_S = 0.03

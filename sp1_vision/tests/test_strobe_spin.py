@@ -125,6 +125,10 @@ class RenderedShots(unittest.TestCase):
         self.assertLess(abs(cmp["rays"]["launch_deg"] - cmp["stereo"]["launch_deg"]), 0.3)
         self.assertLess(cmp["stereo_across_rms_mm"], 0.3)
         self.assertLess(max(p["from_rays_mm"] for p in cmp["points"]), 1.0)
+        # offset trigger: no two images at one instant, no cone reference
+        self.assertEqual(strobe_spin.cone_stereo_points(self.rig, res), [])
+        self.assertEqual(cmp["cone"]["n_pairs"], 0)
+        self.assertIsNotNone(cmp["cone"]["refusal"])
         res["compare"] = cmp
 
         # the results file and the sheet are written from this dict
@@ -359,6 +363,82 @@ class RenderedShots(unittest.TestCase):
         self.assertEqual([im.get("spin") for im in images],
                          ["sliding, not fitted", "used", "used"])
         self.assertEqual(res["status"], "spin")
+
+    def _projected_shot(self, path, times, dt2=0.0):
+        """A res dict as analyse_shot leaves it: passing cone rays of exact
+        projections of path(t) in both cameras (cam2 dt2 later)."""
+        import cv2
+        rig = self.rig
+        rvec2, _ = cv2.Rodrigues(np.asarray(rig.r, float))
+        images, rays = [], []
+        for k, t in enumerate(times):
+            for cam, tc in ((1, t), (2, t + dt2)):
+                x = path(tc).reshape(1, 3)
+                if cam == 1:
+                    uv, _ = cv2.projectPoints(x, np.zeros(3), np.zeros(3), rig.k1, rig.d1)
+                    rng, fx = float(np.linalg.norm(x)), rig.k1[0][0]
+                else:
+                    uv, _ = cv2.projectPoints(x, rvec2, np.asarray(rig.t_m, float),
+                                              rig.k2, rig.d2)
+                    x2 = np.asarray(rig.r, float) @ x.reshape(3) + np.asarray(rig.t_m, float).reshape(3)
+                    rng, fx = float(np.linalg.norm(x2)), rig.k2[0][0]
+                uv = uv.reshape(2)
+                # radius consistent with the range, as the size term expects
+                cone = [float(uv[0]), float(uv[1]), float(fx) * bt.BALL_RADIUS_M / rng]
+                ray = bt.obs_from_pixel(rig, cam, cone[:2], cone[2], tc, k=k)
+                images.append({"t": tc, "cam": cam, "k": k, "cone_px": cone, "_ray": ray})
+                rays.append(ray)
+        return {"images": images, "_rays": rays}
+
+    def test_cone_stereo_points_triangulate_the_cone_centres(self):
+        # acceptance 1's reference (owner, 2026-11-24): the passing cone
+        # centres of both cameras at one instant, triangulated pairwise
+        rest = _on_roll_plane(self.floor, -0.12, 0.50)
+        v = np.array([1.5, 0.0, 0.1])
+
+        def path(t):
+            return rest + v * t
+
+        times = [0.01 * k for k in range(6)]
+        res = self._projected_shot(path, times)
+        pts = strobe_spin.cone_stereo_points(self.rig, res)
+        self.assertEqual([k for _, k, _ in pts], list(range(6)))
+        for t, _k, x in pts:
+            self.assertLess(float(np.linalg.norm(x - path(t))), 1e-5)
+        # a flagged image (not among the passing rays) costs its period
+        res["_rays"] = [r for r in res["_rays"] if not (r.k == 2 and r.cam == 2)]
+        self.assertEqual([k for _, k, _ in strobe_spin.cone_stereo_points(self.rig, res)],
+                         [0, 1, 3, 4, 5])
+        # offset recording: cam2 1 ms later is not the same instant
+        res = self._projected_shot(path, times, dt2=0.001)
+        self.assertEqual(strobe_spin.cone_stereo_points(self.rig, res), [])
+
+    def test_compare_judges_against_the_cone_reference(self):
+        up, e1 = self.floor.up, self.floor.basis()[:, 0]
+        rest = _on_roll_plane(self.floor, -0.15, 0.45)
+        v0 = 4.0 * (math.cos(0.5) * e1 + math.sin(0.5) * up)
+
+        def path(t):
+            return rest + v0 * t - 0.5 * bt.G_MPS2 * up * t * t
+
+        res = self._projected_shot(path, [0.01 * k for k in range(7)])
+        res["track"] = bt.fit_track(res["_rays"], "flight", 0.0, self.floor)
+        cone = strobe_spin.cone_stereo_points(self.rig, res)
+        # no Hough positions at all (11-12 chip 2): the cone side still compares
+        cmp = strobe_spin.compare_stereo(res, [], self.floor, cone)
+        self.assertIsNotNone(cmp["refusal"])
+        c = cmp["cone"]
+        self.assertIsNone(c["refusal"])
+        self.assertEqual(c["n_pairs"], 7)
+        self.assertLess(abs(c["heading"]["speed_mps"] / cmp["rays"]["speed_mps"] - 1), 1e-3)
+        self.assertLess(abs(c["heading"]["direction_deg"] - cmp["rays"]["direction_deg"]), 0.05)
+        self.assertLess(c["across_rms_mm"], 0.05)
+        self.assertEqual(len(c["points"]), 7)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            strobe_spin.print_compare(cmp, 0.0)
+        self.assertIn("judged against the cone centres", out.getvalue())
+        json.dumps(strobe_spin._plain(cmp))
 
     def test_no_ball_is_no_track(self):
         blank = np.full((800, 1280), 15, np.uint8)

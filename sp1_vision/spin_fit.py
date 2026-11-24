@@ -73,6 +73,8 @@ import numpy as np
 
 from sp1_vision.ball_orientation import rotation_angle_deg
 
+# SPIN_TOL_DEG, MIN_SPIN_POSES: frozen 2026-11-24, acceptance 2 (start values kept:
+# 11-18 putt 3 fits 10 poses at 1.10 deg rms, none dropped)
 SPIN_TOL_DEG = 4.0
 MIN_SPIN_POSES = 4
 MIN_SPIN_SPAN_S = 0.010

@@ -41,12 +41,14 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
 Prints per shot the trajectory table, the image table, launch and spin
 (coarse and fine side by side, or the refusal) and writes
 RECDIR/spin_shotK.json; --sheet adds RECDIR/spin_shotK_sheet.jpg, the
-unwrapped caps of the oriented images. --compare-stereo (acceptance 1) also
-runs strobe_event.flight on the same impact, keeps fit_motion's inliers
-(today's method, R18), fits those at the ray fit's instants with the same
-model (fit_points) and prints both velocities at the window midpoint and
-each method's across residual about its own track. A shot that fails with
-an unexpected error is reported and the run goes on (R19).
+unwrapped caps of the oriented images. --compare-stereo (acceptance 1)
+compares the ray track at the window midpoint with the passing cone centres
+of both cameras triangulated pairwise (simultaneous recordings only; the
+judged reference, owner 2026-11-24) and, for the record, with
+strobe_event.flight's Hough-circle stereo (fit_motion's inliers, R18), each
+reference fitted with the same model (fit_points), each method's across
+residual about its own track. A shot that fails with an unexpected error is
+reported and the run goes on (R19).
 
 Direction zero is provisional: camera 1's X axis on the floor, positive to
 the right seen from behind the ball (spec section 3).
@@ -63,7 +65,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sp1_vision import ball_orientation, ball_pair, ball_track  # noqa: E402
 from sp1_vision import frame_analysis, mark_map, orientation_check  # noqa: E402
 from sp1_vision import shot_times, sphere_fit, spin_fit, stereo_geometry  # noqa: E402
-from sp1_vision import strobe_event, strobe_shot  # noqa: E402
+from sp1_vision import strobe_event, strobe_shot, triangulate  # noqa: E402
 
 FLIGHT_FROM_S = 0.02        # window starts this long before impact (as flight)
 SYMMETRY_DEG = (72.0, 120.0, 144.0, 180.0)   # the mark set's symmetry misses
@@ -373,21 +375,94 @@ class _Stereo(object):
         self.xyz_m = xyz
 
 
-def compare_stereo(res, stereo, floor):
-    """Acceptance 1. stereo = [(t, k, xyz)]: strobe_event.flight's positions at
-    their cam1 frames' grid times. Today's method first: only the inliers of
-    strobe_event.fit_motion count (controller ruling R18; one wrong
-    find_ball_pair hit would otherwise pull the stereo velocity); of those,
-    the ones at the ray fit's periods are fitted with the ray fit's model
-    (fit_points, same t0). Returns both velocities at the midpoint of the
-    ray fit's image times, and each method's residual about its OWN track,
-    as rms: rays - the kept cone rays' across distance from the ray track;
-    stereo - the part of each stereo point's offset from the stereo track
-    across camera 1's line of sight to that point. Per point the distance
-    from either track."""
+SAME_INSTANT_S = 1e-4      # cone pairs: both images at one flash
+
+
+def cone_stereo_points(rig, res):
+    """Acceptance 1's judged reference (owner, 2026-11-24): the passing cone
+    centres of both cameras at one instant, triangulated pairwise -
+    classical stereo on the same centres the ray fit rests on. Why: on the
+    2026-11-18 chips the Hough circles strobe_event triangulates scatter
+    4-11 mm and carried the whole disagreement; with the cone centres the
+    two methods agreed within 1 %. It is therefore not independent of the
+    centres; it tests the ray method (one model through all rays) against
+    pairwise triangulation, not the centres. [(t, k, xyz)] in period order;
+    empty for an offset recording (no two images at one instant)."""
+    passing = set(id(r) for r in res["_rays"])
+    by_k = {}
+    for im in res["images"]:
+        if im.get("_ray") is not None and id(im["_ray"]) in passing:
+            by_k.setdefault(im["k"], {})[im["cam"]] = im
+    out = []
+    for k in sorted(by_k):
+        m = by_k[k]
+        if 1 in m and 2 in m and abs(m[1]["t"] - m[2]["t"]) <= SAME_INSTANT_S:
+            x = triangulate.triangulate_point(rig, m[1]["cone_px"][:2], m[2]["cone_px"][:2])
+            out.append((m[1]["t"], k, np.asarray(x, float)))
+    return out
+
+
+def _reference_fit(track, pts, t_mid, floor):
+    """Reference points [(t, k, xyz)] fitted with the ray track's model
+    (fit_points, same t0 and switch): (heading at t_mid, rms of each point's
+    offset from that fit across camera 1's line of sight in mm, per point
+    the distance from either track). fit_points' ValueError propagates."""
+    st = ball_track.fit_points([t for t, _, _ in pts], [x for _, _, x in pts],
+                               track.model, track.t0, track.floor, track.t_switch)
+    across = []
+    for t, _k, x in pts:
+        d = x - st.position(t)
+        los = x / np.linalg.norm(x)
+        across.append(float(np.linalg.norm(d - (d @ los) * los)))
+    points = [{"t": t, "k": k, "xyz_m": x,
+               "from_rays_mm": 1000.0 * float(np.linalg.norm(track.position(t) - x)),
+               "from_stereo_fit_mm": 1000.0 * float(np.linalg.norm(st.position(t) - x))}
+              for t, k, x in pts]
+    return (heading(st.velocity(t_mid), floor),
+            1000.0 * float(np.sqrt(np.mean(np.square(across)))), points)
+
+
+def compare_stereo(res, stereo, floor, cone=()):
+    """Acceptance 1: the ray track against two references, both fitted with
+    the ray fit's model and compared at the midpoint of the ray fit's image
+    times.
+
+    cone = cone_stereo_points: the judged reference (owner, 2026-11-24),
+    returned under "cone" = {n_pairs, refusal, heading, across_rms_mm,
+    points}.
+
+    stereo = [(t, k, xyz)]: strobe_event.flight's positions at their cam1
+    frames' grid times, kept for the record (top-level keys, as before).
+    Only the inliers of strobe_event.fit_motion count (controller ruling
+    R18; one wrong find_ball_pair hit would otherwise pull the stereo
+    velocity), of those the ones at the ray fit's periods.
+
+    Each residual is about its OWN track, as rms: rays - the kept cone rays'
+    across distance from the ray track; references - the part of each
+    point's offset from its fit across camera 1's line of sight."""
     track, rays = res["track"], res["_rays"]
-    out = {"n_stereo": len(stereo), "n_outliers": 0, "n_used": 0, "refusal": None}
-    if len(stereo) < ball_track.MIN_KEPT or not rays:
+    out = {"n_stereo": len(stereo), "n_outliers": 0, "n_used": 0, "refusal": None,
+           "cone": {"n_pairs": len(cone), "refusal": None}}
+    if not rays:
+        out["refusal"] = out["cone"]["refusal"] = "no ray track"
+        return out
+    ts = [im["t"] for im in res["images"]]
+    t_mid = 0.5 * (min(ts) + max(ts))
+    ray_res = ball_track.across_residuals_m(track, rays)
+    out.update(t_mid=t_mid, rays=heading(track.velocity(t_mid), floor),
+               rays_across_rms_mm=1000.0 * float(np.sqrt(np.mean(ray_res ** 2))))
+
+    c = out["cone"]
+    if len(cone) < ball_track.MIN_KEPT:
+        c["refusal"] = "too few cone pairs at one instant (%d)" % len(cone)
+    else:
+        try:
+            c["heading"], c["across_rms_mm"], c["points"] = _reference_fit(
+                track, cone, t_mid, floor)
+        except ValueError as e:
+            c["refusal"] = "cone fit: %s" % e
+
+    if len(stereo) < ball_track.MIN_KEPT:
         out["refusal"] = "too few stereo positions (%d)" % len(stereo)
         return out
     inl, _v, _rms = strobe_event.fit_motion([(t, _Stereo(np.asarray(x, float)))
@@ -401,27 +476,10 @@ def compare_stereo(res, stereo, floor):
         out["refusal"] = "too few stereo inliers at the ray fit's periods (%d)" % len(pts)
         return out
     try:
-        st = ball_track.fit_points([t for t, _, _ in pts], [x for _, _, x in pts],
-                                   track.model, track.t0, track.floor, track.t_switch)
+        out["stereo"], out["stereo_across_rms_mm"], out["points"] = _reference_fit(
+            track, pts, t_mid, floor)
     except ValueError as e:
         out["refusal"] = "stereo fit: %s" % e
-        return out
-    ts = [im["t"] for im in res["images"]]
-    t_mid = 0.5 * (min(ts) + max(ts))
-    across = []
-    for t, _k, x in pts:
-        d = x - st.position(t)
-        los = x / np.linalg.norm(x)
-        across.append(float(np.linalg.norm(d - (d @ los) * los)))
-    ray_res = ball_track.across_residuals_m(track, rays)
-    out.update(t_mid=t_mid, rays=heading(track.velocity(t_mid), floor),
-               stereo=heading(st.velocity(t_mid), floor),
-               rays_across_rms_mm=1000.0 * float(np.sqrt(np.mean(ray_res ** 2))),
-               stereo_across_rms_mm=1000.0 * float(np.sqrt(np.mean(np.square(across)))),
-               points=[{"t": t, "k": k, "xyz_m": x,
-                        "from_rays_mm": 1000.0 * float(np.linalg.norm(track.position(t) - x)),
-                        "from_stereo_fit_mm": 1000.0 * float(np.linalg.norm(st.position(t) - x))}
-                       for t, k, x in pts])
     return out
 
 
@@ -555,29 +613,52 @@ def print_shot(n, res):
     print(_rpm_line("coarse", res["coarse_components"], spin.coarse_spread_rpm))
 
 
+def _heading_line(name, h, rms):
+    print("    %-6s %.3f m/s  angle %+.2f deg  direction %+.2f deg  across rms %.2f mm"
+          % (name, h["speed_mps"], h["launch_deg"], h["direction_deg"], rms))
+
+
+def _difference(r, s):
+    return "speed %+.2f %%, angle %+.2f deg, direction %+.2f deg" % (
+        100.0 * (r["speed_mps"] / s["speed_mps"] - 1.0), r["launch_deg"] - s["launch_deg"],
+        r["direction_deg"] - s["direction_deg"])
+
+
+def _point_table(points, t_imp, label):
+    print("     t ms   k   %s point from: ray track mm  own fit mm" % label)
+    for p in points:
+        print("  %+7.2f  %3d  %28.1f  %10.1f" % ((p["t"] - t_imp) * 1000, p["k"],
+                                                p["from_rays_mm"], p["from_stereo_fit_mm"]))
+
+
 def print_compare(cmp, t_imp):
-    print("  compare with stereo (strobe_event.flight): %d positions, %d dropped by fit_motion, "
-          "%d inliers at the ray fit's periods" % (cmp["n_stereo"], cmp["n_outliers"],
-                                                   cmp["n_used"]))
+    c = cmp["cone"]
+    if "rays" not in cmp:
+        print("  compare: %s" % cmp["refusal"])
+        return
+    print("  compare at the window midpoint %+.1f ms (across rms: each about its own track, "
+          "references across camera 1's line of sight):" % ((cmp["t_mid"] - t_imp) * 1000))
+    _heading_line("rays", cmp["rays"], cmp["rays_across_rms_mm"])
+    print("  cone centres triangulated pairwise: %d pairs" % c["n_pairs"])
+    if c["refusal"]:
+        print("    %s" % c["refusal"])
+    else:
+        _heading_line("cone", c["heading"], c["across_rms_mm"])
+        print("    difference, judged against the cone centres: %s"
+              % _difference(cmp["rays"], c["heading"]))
+    print("  stereo for the record (strobe_event.flight, Hough circles): %d positions, "
+          "%d dropped by fit_motion, %d inliers at the ray fit's periods"
+          % (cmp["n_stereo"], cmp["n_outliers"], cmp["n_used"]))
     if cmp["refusal"]:
         print("    %s" % cmp["refusal"])
-        return
-    print("    at the window midpoint %+.1f ms:" % ((cmp["t_mid"] - t_imp) * 1000))
-    for name in ("rays", "stereo"):
-        h = cmp[name]
-        print("    %-6s %.3f m/s  angle %+.2f deg  direction %+.2f deg  across rms %.2f mm"
-              % (name, h["speed_mps"], h["launch_deg"], h["direction_deg"],
-                 cmp["%s_across_rms_mm" % name]))
-    print("    (across rms: rays about the ray track; stereo points about their own track, "
-          "across camera 1's line of sight)")
-    r, s = cmp["rays"], cmp["stereo"]
-    print("    difference: speed %+.2f %%, angle %+.2f deg, direction %+.2f deg" % (
-        100.0 * (r["speed_mps"] / s["speed_mps"] - 1.0), r["launch_deg"] - s["launch_deg"],
-        r["direction_deg"] - s["direction_deg"]))
-    print("     t ms   k   stereo point from: ray track mm  stereo fit mm")
-    for p in cmp["points"]:
-        print("  %+7.2f  %3d  %30.1f  %13.1f" % ((p["t"] - t_imp) * 1000, p["k"],
-                                                 p["from_rays_mm"], p["from_stereo_fit_mm"]))
+    else:
+        _heading_line("stereo", cmp["stereo"], cmp["stereo_across_rms_mm"])
+        print("    difference against the Hough stereo: %s"
+              % _difference(cmp["rays"], cmp["stereo"]))
+    if not c["refusal"]:
+        _point_table(c["points"], t_imp, "cone")
+    if not cmp["refusal"]:
+        _point_table(cmp["points"], t_imp, "stereo")
 
 
 # ---- recording I/O -----------------------------------------------------------
@@ -640,7 +721,8 @@ def analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball
     if (args.compare_stereo and res["track"] is not None
             and not res["status"].startswith("rejected")):
         res["compare"] = compare_stereo(
-            res, stereo_points(rig, got, t_imp, window, info), floor)
+            res, stereo_points(rig, got, t_imp, window, info), floor,
+            cone_stereo_points(rig, res))
         print_compare(res["compare"], t_grid)
     with open(os.path.join(rec, "spin_shot%d.json" % n), "w") as fh:
         json.dump(result_json(res), fh, indent=1)
