@@ -19,7 +19,9 @@ stereo pairs to triangulate; instead (spec 2026-11-22-trajectory-spin):
    keeps the ones one path through the rest ball explains (flight or
    rolling).
 4. Each kept image: the cone fit (sphere_fit.refine_ball_cone) on the plain
-   image gives the precise ray; the fine trajectory is fitted to those rays.
+   image gives the precise ray; the fine trajectory is fitted to those rays
+   (a rolling one free of the floor plane where both cameras see the ball,
+   ball_track.free_rolling; owner ruling 2026-11-24).
    Its centre for orienting is the point on its own ray at the track's
    depth for its time - across from the image, along from the fit (10 mm
    along ~0.8 deg). The leave-one-out across residual gates it: above
@@ -148,10 +150,12 @@ def _cone_rays(rig, frames, kept):
 
 def _fit(rays, model, t0, floor):
     # R5's rule for the size term, as associate applies it; a putt slides,
-    # then rolls (ball_track.fit_rolling, 2026-11-23)
+    # then rolls (ball_track.fit_rolling, 2026-11-23); free of the plane
+    # where both cameras fix the depth (owner ruling 2026-11-24)
     w = ball_track._size_weight(rays)
     if model == "rolling":
-        return ball_track.fit_rolling(rays, t0, floor, w)
+        return ball_track.fit_rolling(rays, t0, floor, w,
+                                      free=ball_track.free_rolling(rays))
     return ball_track.fit_track(rays, model, t0, floor, w)
 
 
@@ -189,7 +193,7 @@ def trajectory(images, rays, track, floor):
         try:
             fit = _fit(current, track.model, track.t0, floor)
             loo = ball_track.loo_across_m(current, track.model, track.t0, floor,
-                                          fit.t_switch)
+                                          fit.t_switch, fit.free)
         except ValueError:      # a fit or a leave-one-out set rank-deficient
             break
         fine = fit
@@ -405,11 +409,12 @@ def cone_stereo_points(rig, res):
 
 def _reference_fit(track, pts, t_mid, floor):
     """Reference points [(t, k, xyz)] fitted with the ray track's model
-    (fit_points, same t0 and switch): (heading at t_mid, rms of each point's
+    (fit_points, same t0, switch and freedom from the plane): (heading at t_mid, rms of each point's
     offset from that fit across camera 1's line of sight in mm, per point
     the distance from either track). fit_points' ValueError propagates."""
     st = ball_track.fit_points([t for t, _, _ in pts], [x for _, _, x in pts],
-                               track.model, track.t0, track.floor, track.t_switch)
+                               track.model, track.t0, track.floor, track.t_switch,
+                               track.free)
     across = []
     for t, _k, x in pts:
         d = x - st.position(t)
@@ -525,7 +530,8 @@ def result_json(res):
     tr = res["track"]
     out["track"] = None if tr is None else {"model": tr.model, "t0": tr.t0,
                                             "params": tr.params.tolist(),
-                                            "t_switch": tr.t_switch}
+                                            "t_switch": tr.t_switch,
+                                            "free": tr.free}
     out["spin"] = _plain(_spin_json(res["spin"]))
     return out
 
@@ -569,7 +575,8 @@ def print_shot(n, res):
         return
     tr, info = res["track"], res["info"]
     print("  trajectory: %s, %s, %d images (%d in the fit), across-ray rms %s mm%s%s" % (
-        tr.model, " + ".join(sorted(info["cameras"])), len(res["images"]),
+        tr.model + (" free of the floor plane" if tr.free else ""),
+        " + ".join(sorted(info["cameras"])), len(res["images"]),
         res["n_track_rays"],
         "-" if res["across_rms_mm"] is None else "%.2f" % res["across_rms_mm"],
         "" if res.get("fine_fit") else " (association fit: too few cone rays)",

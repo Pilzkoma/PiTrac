@@ -83,8 +83,8 @@ class RenderedShots(unittest.TestCase):
         self.assertIsNotNone(res["track"], res.get("status"))
         self.assertEqual(res["info"]["model"], "flight")
         la = res["launch"]
-        # the reported launch instant: where the path leaves the rest ball
-        self.assertAlmostEqual(la["t_s"], t_l + bt.BALL_RADIUS_M / speed, delta=0.002)
+        # the reported launch instant: the start (owner ruling 2026-11-24)
+        self.assertAlmostEqual(la["t_s"], t_l, delta=0.002)
         v_true = v0 - bt.G_MPS2 * up * (la["t_s"] - t_l)
         self.assertLess(abs(la["speed_mps"] / np.linalg.norm(v_true) - 1.0), 0.02)
         true_angle = math.degrees(math.asin(float(v_true @ up) / np.linalg.norm(v_true)))
@@ -439,6 +439,47 @@ class RenderedShots(unittest.TestCase):
             strobe_spin.print_compare(cmp, 0.0)
         self.assertIn("judged against the cone centres", out.getvalue())
         json.dumps(strobe_spin._plain(cmp))
+
+    def _sunk_putt(self, rest):
+        # a putt whose floor falls 2 mm below the plane through the rest
+        # ball over 0.24 s (owner ruling 2026-11-24: rolling free of the plane)
+        up, e1 = self.floor.up, self.floor.basis()[:, 0]
+
+        def path(t):
+            return (rest + e1 * (1.2 * t - 1.25 * t * t)
+                    - up * 0.002 * (t / 0.24) ** 2)
+        return path
+
+    def test_trajectory_frees_the_plane_with_both_cameras(self):
+        rest = _on_roll_plane(self.floor, -0.12, 0.45)
+        path = self._sunk_putt(rest)
+        res = self._projected_shot(path, [0.01 * k for k in range(25)], dt2=0.001)
+        rays = res["_rays"]
+        start = bt.fit_track(rays, "rolling", 0.0, self.floor, 0.0)
+        for subset, free in ((rays, True), ([r for r in rays if r.cam == 1], False)):
+            images = [{"_ray": o, "status": None, "loo_mm": None, "across_mm": None}
+                      for o in subset]
+            fine, passing, rms, _n = strobe_spin.trajectory(images, subset, start, self.floor)
+            self.assertEqual(fine.free, free)
+            if free:
+                self.assertEqual(len(passing), 50)
+                self.assertLess(rms, 0.01)
+                self.assertLess(max(np.linalg.norm(fine.position(t) - path(t))
+                                    for t in (0.0, 0.1, 0.2)), 1e-5)
+
+    def test_compare_on_a_free_rolling_track(self):
+        rest = _on_roll_plane(self.floor, -0.12, 0.45)
+        path = self._sunk_putt(rest)
+        res = self._projected_shot(path, [0.01 * k for k in range(25)])
+        res["track"] = bt.fit_rolling(res["_rays"], 0.0, self.floor, 0.0, free=True)
+        self.assertTrue(res["track"].free)
+        cone = strobe_spin.cone_stereo_points(self.rig, res)
+        c = strobe_spin.compare_stereo(res, [], self.floor, cone)["cone"]
+        self.assertIsNone(c["refusal"])
+        self.assertLess(c["across_rms_mm"], 0.05)
+        self.assertLess(abs(c["heading"]["direction_deg"]
+                            - strobe_spin.compare_stereo(res, [], self.floor, cone)
+                            ["rays"]["direction_deg"]), 0.05)
 
     def test_no_ball_is_no_track(self):
         blank = np.full((800, 1280), 15, np.uint8)

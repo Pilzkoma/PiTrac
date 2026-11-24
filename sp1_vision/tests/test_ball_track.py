@@ -422,6 +422,93 @@ class TestSlidingThenRolling(AssocBase):
         self.assertLess(loo.max(), 2e-4)
 
 
+class TestFreeRolling(AssocBase):
+    """Owner ruling 2026-11-24: where both cameras see the ball the rolling
+    path is not pinned to the floor plane; a floor 1-2 mm off the plane
+    moved the depth 3-10 mm and the direction 3-6 deg."""
+
+    def sunk_putt(self, drop_m=0.002, t_end=0.24):
+        # a decelerating, curving putt whose floor falls drop_m below the
+        # plane through the rest ball over t_end, not linearly
+        f = self.floor
+        d = self.B[:, 0] * 0.99 + self.B[:, 1] * 0.141
+        d /= np.linalg.norm(d)
+        n = np.cross(f.up, d)
+
+        def path(t):
+            s = 1.2 * t - 0.5 * 2.5 * t * t
+            h = -drop_m * (t / t_end) ** 2
+            return self.rest + d * s + n * 0.2 * t * t + f.up * h
+        return path
+
+    def test_free_follows_a_floor_off_the_plane(self):
+        path = self.sunk_putt()
+        obs = self.ball_obs(path, range(0, 25))
+        tr = bt.fit_rolling(obs, 0.0, self.floor, 0.0, free=True)
+        self.assertTrue(tr.free)
+        self.assertEqual(len(tr.params), 9)
+        self.assertIsNone(tr.t_switch)
+        for t in (0.0, 0.1, 0.2):
+            self.assertLess(np.abs(tr.position(t) - path(t)).max(), 1e-6)
+        h = 1e-6
+        v_true = (path(0.1 + h) - path(0.1 - h)) / (2 * h)
+        self.assertLess(np.abs(tr.velocity(0.1) - v_true).max(), 1e-5)
+        # pinned to the plane the same rays miss by millimetres
+        pinned = bt.fit_rolling(obs, 0.0, self.floor, 0.0)
+        self.assertFalse(pinned.free)
+        self.assertGreater(max(np.linalg.norm(pinned.position(t) - path(t))
+                               for t in (0.0, 0.1, 0.2)), 0.001)
+
+    def test_free_keeps_the_switch_rule(self):
+        path, d = TestSlidingThenRolling.putt(self, 0.06, 3.7, 2.0)
+        obs = self.ball_obs(path, range(0, 25))
+        tr = bt.fit_rolling(obs, 0.0, self.floor, 0.0, free=True)
+        self.assertIsNotNone(tr.t_switch)
+        self.assertLess(abs(tr.t_switch - 0.06), 0.005)
+        self.assertEqual(len(tr.params), 12)
+        self.assertLess(bt.across_residuals_m(tr, obs).max(), 1e-4)
+        path, d = TestSlidingThenRolling.putt(self, 1.0, 2.0, 2.0)
+        for seed in range(5):
+            obs = TestSlidingThenRolling.noisy_obs(self, path, range(0, 25), 0.0003, seed)
+            tr = bt.fit_rolling(obs, 0.0, self.floor, 0.0, free=True)
+            self.assertIsNone(tr.t_switch, "seed %d: switch at %s" % (seed, tr.t_switch))
+            self.assertEqual(len(tr.params), 9)
+
+    def test_free_needs_both_cameras_in_enough_periods(self):
+        path = self.sunk_putt()
+        self.assertTrue(bt.free_rolling(self.ball_obs(path, range(0, 25))))
+        self.assertFalse(bt.free_rolling(self.ball_obs(path, range(0, 25), cams=(1,))))
+        few = self.ball_obs(path, range(0, bt.FREE_MIN_PERIODS - 1))
+        few += self.ball_obs(path, range(10, 25), cams=(1,))
+        self.assertFalse(bt.free_rolling(few))
+        enough = self.ball_obs(path, range(0, bt.FREE_MIN_PERIODS))
+        enough += self.ball_obs(path, range(10, 25), cams=(1,))
+        self.assertTrue(bt.free_rolling(enough))
+
+    def test_points_loo_and_launch_on_a_free_track(self):
+        f = self.floor
+        path = self.sunk_putt()
+        ks = range(0, 25)
+        obs = self.ball_obs(path, ks)
+        a = bt.fit_track(obs, "rolling", 0.0, f, 0.0, free=True)
+        ts = [k * PERIOD for k in ks]
+        b = bt.fit_points(ts, [path(t) for t in ts], "rolling", 0.0, f, free=True)
+        self.assertTrue(b.free)
+        self.assertLess(np.abs(a.params - b.params).max(), 1e-6)
+        self.assertLess(bt.loo_across_m(obs, "rolling", 0.0, f, free=True).max(), 1e-7)
+        L = bt.launch(a, self.rest)
+        self.assertLess(abs(L["t_s"]), 0.0005)
+        self.assertAlmostEqual(L["speed_mps"], 1.2, delta=0.002)
+
+    def test_free_is_rolling_only(self):
+        f = self.floor
+        with self.assertRaises(ValueError):
+            bt.Track("flight", np.zeros(9), 0.0, f, free=True)
+        with self.assertRaises(ValueError):
+            bt.Track("rolling", np.zeros(6), 0.0, f, free=True)
+        bt.Track("rolling", np.zeros(12), 0.0, f, t_switch=0.05, free=True)
+
+
 class TestChooseModel(AssocBase):
     def test_putt_is_rolling_chip_is_flight(self):
         f = self.floor
@@ -465,7 +552,8 @@ class TestLaunch(AssocBase):
             L = bt.launch(self._track(v), self.rest)
             self.assertAlmostEqual(L["direction_deg"], want, delta=0.3)
             self.assertAlmostEqual(L["launch_deg"], 30.0, delta=0.5)
-        self.assertGreater(L["t_s"], 0.0)
+        # the start: the path leaves the rest position at tau 0
+        self.assertLess(abs(L["t_s"]), 0.001)
 
     def test_slow_two_phase_putt(self):
         # I1: a slow putt's sliding quadratic, extrapolated past the switch,
@@ -484,11 +572,30 @@ class TestLaunch(AssocBase):
             if t > ts:
                 s += 0.5 * (a1 - a2) * (t - ts) ** 2
             return self.rest + self.B @ np.array([s, lat0 + lat_w * t * t])
-        t_true = next(t for t in np.arange(0.0, 0.2, 1e-5)
-                      if np.linalg.norm(true(t) - self.rest) > bt.BALL_RADIUS_M)
         L = bt.launch(tr, self.rest)
-        self.assertLess(abs(L["t_s"] - t_true), 0.003)
-        self.assertAlmostEqual(L["speed_mps"], v0 - a1 * t_true, delta=0.01)
+        # the start, where true(t) is closest to the rest ball, not the
+        # return ~2 v0 / a1 = 0.38 s later
+        t_true = min(np.arange(-0.01, 0.2, 1e-5),
+                     key=lambda t: np.linalg.norm(true(t) - self.rest))
+        self.assertLess(abs(L["t_s"] - t_true), 0.001)
+        self.assertAlmostEqual(L["speed_mps"], v0, delta=0.005)
+
+    def test_putt_speed_is_read_at_the_start(self):
+        # owner ruling 2026-11-24 (review M2): a putt braking 3.7 m/s^2 read
+        # at the sphere exit gave 0.918 for 1.0 m/s; the start gives 1.0
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        v0, a1, tl = 1.0, 3.7, 0.004
+        d = np.array([0.96, 0.28])
+        # s(tau) = v0 (tau - tl) - a1/2 (tau - tl)^2 along d, written in tau
+        q0 = qr + d * (-v0 * tl - 0.5 * a1 * tl * tl)
+        u = d * (v0 + a1 * tl)
+        w = d * (-0.5 * a1)
+        tr = bt.Track("rolling", np.concatenate([q0, u, w]), 0.0, f)
+        L = bt.launch(tr, self.rest)
+        self.assertLess(abs(L["t_s"] - tl), 0.0005)
+        self.assertAlmostEqual(L["speed_mps"], v0, delta=0.003)
+        self.assertAlmostEqual(L["launch_deg"], 0.0, delta=0.01)
 
     def test_a_motionless_track_does_not_divide_by_zero(self):
         f = self.floor

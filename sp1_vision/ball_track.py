@@ -15,6 +15,12 @@ Two models, both linear in their unknowns:
            Floor.through) (c a point on it, B two
            in-plane basis vectors); unknowns a, u, w (6), so a putt may
            decelerate and curve.
+  rolling, free (free=True): p(t) = p0 + v tau + a tau^2, unknowns 9; the
+           fine fit where both cameras see the ball (free_rolling). Owner
+           ruling 2026-11-24: the floor under a putt departs 1-2 mm from
+           any plane, and pinned to one a flat ray turns that into 3-10 mm
+           of depth and 3-6 deg of direction; the two cameras fix the
+           depth themselves. One camera alone still needs the plane.
 tau = t - t0.
 
 A ray may also carry a monocular range from the ball's apparent size. That
@@ -113,19 +119,29 @@ def obs_from_pixel(rig, cam, uv, radius_px, t, k=None, ref=None):
     return Obs(t, cam, origin, d, range_m=rng, k=k, ref=ref)
 
 
+def _n_params(model, t_switch, free):
+    if free:
+        if model != "rolling":
+            raise ValueError("only a rolling path can be free of the plane")
+        return 9 if t_switch is None else 12
+    return 6 if t_switch is None else 8
+
+
 class Track(object):
     """t_switch (rolling only): the instant sliding gives way to rolling;
-    the path then has 8 parameters (fit_rolling), otherwise 6."""
+    the path then has 8 parameters (fit_rolling), otherwise 6. free (rolling
+    only): not pinned to the plane, 9 parameters, 12 with a switch."""
 
-    def __init__(self, model, params, t0, floor, t_switch=None):
+    def __init__(self, model, params, t0, floor, t_switch=None, free=False):
         self.model = model
         self.params = np.asarray(params, float).reshape(-1)
         self.t0 = float(t0)
         self.floor = floor
         self.t_switch = None if t_switch is None else float(t_switch)
-        if len(self.params) != (6 if self.t_switch is None else 8):
-            raise ValueError("%d parameters for a %s path%s" % (
-                len(self.params), model,
+        self.free = bool(free)
+        if len(self.params) != _n_params(model, self.t_switch, self.free):
+            raise ValueError("%d parameters for a %s%s path%s" % (
+                len(self.params), "free " if self.free else "", model,
                 "" if self.t_switch is None else " with a switch"))
 
     @property
@@ -143,8 +159,9 @@ class Track(object):
 
 
 def _at(track, tau):
-    return _base(track.model, track.floor, tau) \
-        + _design(track.model, track.floor, tau, track.tau_switch) @ track.params
+    return _base(track.model, track.floor, tau, track.free) \
+        + _design(track.model, track.floor, tau, track.tau_switch,
+                  track.free) @ track.params
 
 
 def _check(model):
@@ -153,25 +170,26 @@ def _check(model):
                          % (model,))
 
 
-def _design(model, floor, tau, tau_switch=None):
+def _design(model, floor, tau, tau_switch=None, free=False):
     """(3, 6) matrix M with p = base + M x; (3, 8) for a rolling path with a
     switch: the extra term max(0, tau - tau_switch)^2 changes the in-plane
-    acceleration at the switch, position and velocity stay continuous."""
+    acceleration at the switch, position and velocity stay continuous.
+    free: the same terms in all three directions, (3, 9) or (3, 12)."""
     _check(model)
     if model == "flight":
         return np.hstack([np.eye(3), tau * np.eye(3)])
-    B = floor.basis()
+    B = np.eye(3) if free else floor.basis()
     cols = [B, tau * B, tau * tau * B]
     if tau_switch is not None:
         cols.append(max(0.0, tau - tau_switch) ** 2 * B)
     return np.hstack(cols)
 
 
-def _base(model, floor, tau):
+def _base(model, floor, tau, free=False):
     _check(model)
     if model == "flight":
         return -0.5 * G_MPS2 * floor.up * tau * tau
-    return floor.roll_plane_point()
+    return np.zeros(3) if free else floor.roll_plane_point()
 
 
 def _solve(rows, rhs):
@@ -182,16 +200,18 @@ def _solve(rows, rhs):
     return np.linalg.lstsq(A, np.concatenate(rhs), rcond=None)[0]
 
 
-def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None):
+def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None,
+              free=False):
     _check(model)
     if t_switch is not None and model != "rolling":
         raise ValueError("a switch belongs to the rolling model only")
+    _n_params(model, t_switch, free)
     tau_s = None if t_switch is None else t_switch - t0
     rows, rhs = [], []
     for o in obs:
         tau = o.t - t0
-        M = _design(model, floor, tau, tau_s)
-        b = _base(model, floor, tau)
+        M = _design(model, floor, tau, tau_s, free)
+        b = _base(model, floor, tau, free)
         d = o.direction
         P = np.eye(3) - np.outer(d, d)
         rows.append(P @ M)
@@ -200,18 +220,34 @@ def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None):
             rows.append(size_weight * (d @ M).reshape(1, -1))
             rhs.append(np.array([size_weight * (d @ (o.origin - b)
                                                 + o.range_m)]))
-    return Track(model, _solve(rows, rhs), t0, floor, t_switch)
+    return Track(model, _solve(rows, rhs), t0, floor, t_switch, free)
 
 
-def fit_points(times, xyz, model, t0, floor, t_switch=None):
+def fit_points(times, xyz, model, t0, floor, t_switch=None, free=False):
     _check(model)
+    _n_params(model, t_switch, free)
     tau_s = None if t_switch is None else t_switch - t0
     rows, rhs = [], []
     for t, p in zip(times, np.asarray(xyz, float).reshape(-1, 3)):
         tau = float(t) - t0
-        rows.append(_design(model, floor, tau, tau_s))
-        rhs.append(p - _base(model, floor, tau))
-    return Track(model, _solve(rows, rhs), t0, floor, t_switch)
+        rows.append(_design(model, floor, tau, tau_s, free))
+        rhs.append(p - _base(model, floor, tau, free))
+    return Track(model, _solve(rows, rhs), t0, floor, t_switch, free)
+
+
+# Owner ruling 2026-11-24: the fine rolling fit is free of the plane when
+# both cameras see the ball in at least FREE_MIN_PERIODS periods - three
+# instants fix the depth of a path quadratic in time.
+FREE_MIN_PERIODS = 3
+
+
+def free_rolling(obs):
+    """True when both cameras have rays in at least FREE_MIN_PERIODS of the
+    same periods: their stereo fixes the depth the plane would otherwise."""
+    cams = {}
+    for o in obs:
+        cams.setdefault(_period(o), set()).add(o.cam)
+    return sum(1 for c in cams.values() if len(c) >= 2) >= FREE_MIN_PERIODS
 
 
 SWITCH_STEP_S = 0.0025
@@ -233,19 +269,20 @@ def _period(o):
     return o.k if o.k is not None else int(math.floor(o.t / PERIOD_S + 0.5))
 
 
-def _switch_f(rss1, rss2, n_obs, p2):
-    """F for the switch's 2 extra parameters: ((RSS1 - RSS2) / 2) /
-    (RSS2 / (n - p2)), RSS the summed squared across residuals (as the scan
-    measures them) of the one-phase (1) and two-phase (2) path, n two rows
-    per ray (the two components across it), p2 the two-phase parameters.
-    None when n <= p2."""
+def _switch_f(rss1, rss2, n_obs, p1, p2):
+    """F for the switch's p2 - p1 extra parameters (2 in the plane, 3 free):
+    ((RSS1 - RSS2) / (p2 - p1)) / (RSS2 / (n - p2)), RSS the summed squared
+    across residuals (as the scan measures them) of the one-phase (1) and
+    two-phase (2) path, n two rows per ray (the two components across it),
+    p1, p2 their parameters. None when n <= p2."""
     n = 2 * n_obs
     if n <= p2:
         return None
-    return 0.5 * (rss1 - rss2) / max(rss2 / (n - p2), SWITCH_VAR_FLOOR_M2)
+    return ((rss1 - rss2) / float(p2 - p1)) / max(rss2 / (n - p2),
+                                                  SWITCH_VAR_FLOOR_M2)
 
 
-def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT):
+def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT, free=False):
     """The rolling path with its switch from sliding to rolling: every switch
     on a SWITCH_STEP_S grid with at least MIN_PHASE_PERIODS periods of
     observations on each side is fitted, the one with the smallest across
@@ -258,7 +295,8 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT):
     then rolls and brakes less. 2026-11-18 putt 3: ~3.7 m/s^2 for the first
     ~60 ms, ~2 m/s^2 after; one deceleration left those images up to 8 mm
     off and the shot was rejected. The switch is also where the spin can
-    first be expected to equal |v| / r."""
+    first be expected to equal |v| / r. free: the path free of the plane
+    (Track.free), the same scan and rule."""
     obs = list(obs)
     first = {}
     for o in sorted(obs, key=lambda o: o.t):
@@ -270,17 +308,18 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT):
         hi = first[periods[-MIN_PHASE_PERIODS]]
         for ts in np.arange(lo, hi, SWITCH_STEP_S):
             try:
-                tr = fit_track(obs, "rolling", t0, floor, size_weight, float(ts))
+                tr = fit_track(obs, "rolling", t0, floor, size_weight, float(ts),
+                               free)
             except ValueError:
                 continue
             rss = float(np.sum(across_residuals_m(tr, obs) ** 2))
             if best is None or rss < best[0]:
                 best = (rss, tr)
-    one = fit_track(obs, "rolling", t0, floor, size_weight)
+    one = fit_track(obs, "rolling", t0, floor, size_weight, free=free)
     if best is None:
         return one
     rss1 = float(np.sum(across_residuals_m(one, obs) ** 2))
-    f = _switch_f(rss1, best[0], len(obs), len(best[1].params))
+    f = _switch_f(rss1, best[0], len(obs), len(one.params), len(best[1].params))
     return best[1] if f is not None and f > SWITCH_F_MIN else one
 
 
@@ -292,7 +331,7 @@ def across_residuals_m(track, obs):
     return np.array(out)
 
 
-def loo_across_m(obs, model, t0, floor, t_switch=None):
+def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):
     """Across residual of each obs about the track fitted without it. Each
     refit follows R5 as every other fit does (_size_weight of its own obs):
     the size term only when those come from one camera (ruling R17)."""
@@ -300,7 +339,8 @@ def loo_across_m(obs, model, t0, floor, t_switch=None):
     out = []
     for i, o in enumerate(obs):
         rest = obs[:i] + obs[i + 1:]
-        tr = fit_track(rest, model, t0, floor, _size_weight(rest), t_switch)
+        tr = fit_track(rest, model, t0, floor, _size_weight(rest), t_switch,
+                       free)
         out.append(across_residuals_m(tr, [o])[0])
     return np.array(out)
 
@@ -322,14 +362,15 @@ MIN_TRAVEL_M = 0.03
 PERIOD_S = 0.01
 
 
-def _positions(model, floor, params, taus, tau_switch=None):
+def _positions(model, floor, params, taus, tau_switch=None, free=False):
     """Path positions (n, 3) at an array of tau. With tau_switch (a rolling
-    path with a switch, 8 parameters) each one through _at's model, the
-    slide -> roll switch included; Track.position gives the same."""
+    path with a switch, 8 parameters) or free (Track.free) each one through
+    _at's model, the slide -> roll switch included; Track.position gives the
+    same."""
     p = np.asarray(params, float)
-    if tau_switch is not None:
-        return np.array([_base(model, floor, t)
-                         + _design(model, floor, t, tau_switch) @ p
+    if tau_switch is not None or free:
+        return np.array([_base(model, floor, t, free)
+                         + _design(model, floor, t, tau_switch, free) @ p
                          for t in np.asarray(taus, float).reshape(-1)])
     if len(p) != 6:
         raise ValueError("%d parameters need the switch time" % len(p))
@@ -598,34 +639,32 @@ def associate(obs, rest_xyz, t_imp, floor, seed=0):
 def launch(track, rest_xyz):
     """Launch time, speed, angle and direction from the fitted path.
 
-    Time: the path leaves the ball-sized sphere round the rest position.
-    The closest approach to the rest position is searched within t0 +-
-    LAUNCH_WINDOW_S only, the exit forward from there: a slow putt's path
-    can come back near the rest position later (a fitted quadratic turns
-    round), and that return is not the launch.
+    Time: the start, the instant the path comes closest to the rest
+    position, searched within t0 +- LAUNCH_WINDOW_S only (a slow putt's
+    fitted quadratic turns round and can come back near the rest position
+    later; that return is not the launch). Owner ruling 2026-11-24 (final
+    review M2): speed, angle and direction are read there, not where the
+    path leaves the ball-sized sphere round the rest position - a putt
+    sliding at ~3.7 m/s^2 had lost 8-18 % by then, and the start is the
+    number a putting user expects.
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
     floor = track.floor
-    ts = track.t0 - LAUNCH_WINDOW_S + np.arange(0, 0.5, 0.0005)
+    ts = track.t0 + np.arange(-LAUNCH_WINDOW_S, LAUNCH_WINDOW_S + 1e-9, 0.0005)
     dist = np.linalg.norm(_positions(track.model, floor, track.params,
-                                     ts - track.t0, track.tau_switch) - rest,
-                          axis=1)
-    near = ts <= track.t0 + LAUNCH_WINDOW_S + 1e-9
-    i0 = int(np.argmin(dist[near]))
-    out = np.nonzero(dist[i0:] > BALL_RADIUS_M)[0]
-    if dist[i0] > BALL_RADIUS_M or len(out) == 0:
-        t_l = float(ts[i0])
-    else:
-        hi = i0 + int(out[0])
-        a, b = float(ts[hi - 1]), float(ts[hi])
-        for _ in range(40):
-            m = 0.5 * (a + b)
-            if np.linalg.norm(track.position(m) - rest) > BALL_RADIUS_M:
-                b = m
-            else:
-                a = m
-        t_l = 0.5 * (a + b)
+                                     ts - track.t0, track.tau_switch,
+                                     track.free) - rest, axis=1)
+    i0 = int(np.argmin(dist))
+    a, b = float(ts[max(i0 - 1, 0)]), float(ts[min(i0 + 1, len(ts) - 1)])
+    for _ in range(60):     # the distance is smooth and unimodal near i0
+        m1, m2 = a + (b - a) / 3.0, b - (b - a) / 3.0
+        if (np.linalg.norm(track.position(m1) - rest)
+                <= np.linalg.norm(track.position(m2) - rest)):
+            b = m2
+        else:
+            a = m1
+    t_l = 0.5 * (a + b)
     v = track.velocity(t_l)
     speed = float(np.linalg.norm(v))
     up = floor.up
