@@ -382,3 +382,31 @@ after cam1, and each camera with its own flash 0.9 ms after its own edge:
 at 50 µs steps). The windows are 0.40 ms apart, and neither camera saw the
 flash in the other's window. A 3 s test recording: 309 edges, 309 frames per
 camera, the marked ball flash-lit in both.
+
+## 2026-11-24 — part 4: trajectory and spin on existing recordings
+
+`sp1_vision/strobe_spin.py` (with `ball_track.py`, `spin_fit.py`) fits the
+ball's path to the rays of each image's cone centre and the spin to the
+mark orientations along it:
+
+    python3 -m sp1_vision.strobe_spin RUNDIR --compare-stereo [--max-rpm 3000]
+
+`--max-rpm` is needed on simultaneous recordings (no 1 ms offset pair pins
+the rate). A rate that whole turns across the largest gap between poses
+would fit as well is refused as ambiguous (two lone 1 ms pairs 80 ms apart
+leave 750 rpm aliases open); `spin_fit._alias` tries only ±1 and ±2 turns.
+Run 6 (code `2b38d47`) on the 11-12 chips
+and the 11-18 line-ball shots (`2026-11-24_part4/results.txt`):
+- **Acceptance 2 passes**: putt 3 rolling, spin 9 poses, rate −2.0..−2.4 %
+  of |v|/r and the axis within 1.7° of up × v from 0.1 s after impact.
+- **Acceptance 1**: every flight within 0.7 % / 0.1° / 1.2° of the
+  triangulated cone centres, the rolling chip within 0.3°. **Putt 3 fails in
+  direction** (+1.83°, limit 1.5°) since the rolling fit is free of the floor
+  plane. Under the plane that putt passed but the chip was 4.2° off: 1–2 mm
+  of floor unevenness becomes 3–6° of direction through the plane. Free or
+  plane is decided by putts along a taped line.
+- Rejected: putt 1 and the 54.4 s putt (26–27 % of the centres flagged,
+  limit 25 %); balls settling below 0.3 m/s; clutter. Pushed balls (slipper
+  on the ball) still pass the shot gate and were excluded by hand.
+- Launch values are read at the start (closest approach to the rest ball),
+  not where the ball leaves the rest sphere, which read putts 8–18 % slow.

@@ -1,0 +1,2072 @@
+flash centres cam1 950 us, cam2 950 us after the edge (no trigger.json: simultaneous defaults)
+rest ball at 704 sampled moments, 17 impact(s): 8.719 s 12.599 s 13.339 s 16.011 s 19.840 s 21.060 s 22.031 s 44.859 s 50.720 s 51.951 s 54.431 s 87.751 s 93.911 s 98.052 s 119.712 s 120.840 s 125.500 s
+
+shot 1 at 8.719 s, ball at rest X -37 Y +105 Z 442 mm: 10374 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 53 images (0 in the fit), across-ray rms - mm
+  sliding until +100.1 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   +22.60  1    3     -4.7   +104.4    437.4   0.23
+   +32.60  1    4     +5.5   +104.4    435.8   0.11
+   +32.60  2    4     +5.5   +104.4    435.8   0.12
+   +42.60  1    5    +15.3   +104.4    434.3   0.16
+   +42.60  2    5    +15.3   +104.4    434.3   0.28
+   +52.60  1    6    +24.8   +104.4    432.8   0.16
+   +52.60  2    6    +24.8   +104.4    432.8   0.36
+   +62.60  1    7    +33.9   +104.3    431.3   0.44
+   +62.60  2    7    +33.9   +104.3    431.3   0.04
+   +72.60  1    8    +42.7   +104.2    429.7   0.17
+   +72.60  2    8    +42.7   +104.2    429.7   0.48
+   +82.60  1    9    +51.2   +104.1    428.2   0.31
+   +82.60  2    9    +51.2   +104.1    428.2   0.26
+   +92.60  1   10    +59.3   +103.9    426.7   0.20
+   +92.60  2   10    +59.3   +103.9    426.7   0.19
+  +102.60  1   11    +67.1   +103.7    425.2   0.16
+  +102.60  2   11    +67.1   +103.7    425.2   0.20
+  +112.60  1   12    +74.8   +103.5    423.7   0.13
+  +112.60  2   12    +74.8   +103.5    423.7   0.16
+  +122.60  1   13    +82.4   +103.3    422.3   0.23
+  +122.60  2   13    +82.4   +103.3    422.3   0.08
+  +132.60  1   14    +90.0   +103.1    420.8   0.41
+  +132.60  2   14    +90.0   +103.1    420.8   0.17
+  +142.60  1   15    +97.6   +102.9    419.4   0.21
+  +142.60  2   15    +97.6   +102.9    419.4   1.85
+  +152.60  1   16   +105.1   +102.7    418.0   0.03
+  +152.60  2   16   +105.1   +102.7    418.0   3.83
+  +162.60  1   17   +112.6   +102.6    416.5   0.48
+  +162.60  2   17   +112.6   +102.6    416.5   0.05
+  +172.60  1   18   +120.1   +102.5    415.2   -
+  +172.60  2   18   +120.1   +102.5    415.2   0.11
+  +182.60  1   19   +127.5   +102.4    413.8   0.05
+  +182.60  2   19   +127.5   +102.4    413.8   0.22
+  +192.60  1   20   +134.9   +102.3    412.4   0.40
+  +192.60  2   20   +134.9   +102.3    412.4   0.29
+  +202.60  1   21   +142.2   +102.2    411.1   3.49
+  +202.60  2   21   +142.2   +102.2    411.1   0.25
+  +212.60  1   22   +149.6   +102.1    409.8   2.57
+  +212.60  2   22   +149.6   +102.1    409.8   0.63
+  +222.60  1   23   +156.9   +102.1    408.4   3.38
+  +232.60  1   24   +164.1   +102.0    407.1   5.56
+  +232.60  2   24   +164.1   +102.0    407.1   0.38
+  +242.60  1   25   +171.3   +102.0    405.9   0.27
+  +242.60  2   25   +171.3   +102.0    405.9   3.91
+  +252.60  1   26   +178.5   +102.0    404.6   1.14
+  +252.60  2   26   +178.5   +102.0    404.6   0.49
+  +262.60  1   27   +185.7   +102.0    403.3   3.77
+  +262.60  2   27   +185.7   +102.0    403.3   0.55
+  +282.60  1   29   +199.9   +102.1    400.9   3.24
+  +292.60  1   30   +206.9   +102.1    399.7   0.80
+  +302.60  1   31   +213.9   +102.2    398.5   1.04
+  +312.60  1   32   +220.9   +102.3    397.3   1.93
+  +332.60  1   34   +234.7   +102.5    395.0   2.57
+  launch at -7.1 ms: 1.15 m/s (4.1 km/h), launch angle -1.4 deg, direction +7.8 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   +22.60  1    3    0.53  shot rejected                       
+   +32.60  1    4    0.13  shot rejected                       
+   +32.60  2    4    0.24  shot rejected                       
+   +42.60  1    5    0.18  shot rejected                       
+   +42.60  2    5    0.33  shot rejected                       
+   +52.60  1    6    0.19  shot rejected                       
+   +52.60  2    6    0.40  shot rejected                       
+   +62.60  1    7    0.48  shot rejected                       
+   +62.60  2    7    0.05  shot rejected                       
+   +72.60  1    8    0.20  shot rejected                       
+   +72.60  2    8    0.52  shot rejected                       
+   +82.60  1    9    0.35  shot rejected                       
+   +82.60  2    9    0.29  shot rejected                       
+   +92.60  1   10    0.22  shot rejected                       
+   +92.60  2   10    0.20  shot rejected                       
+  +102.60  1   11    0.17  shot rejected                       
+  +102.60  2   11    0.22  shot rejected                       
+  +112.60  1   12    0.14  shot rejected                       
+  +112.60  2   12    0.17  shot rejected                       
+  +122.60  1   13    0.24  shot rejected                       
+  +122.60  2   13    0.08  shot rejected                       
+  +132.60  1   14    0.44  shot rejected                       
+  +132.60  2   14    0.18  shot rejected                       
+  +142.60  1   15    0.24  shot rejected                       
+  +142.60  2   15    1.88  centre flagged                      
+  +152.60  1   16    0.03  shot rejected                       
+  +152.60  2   16    3.42  centre flagged                      
+  +162.60  1   17    0.52  shot rejected                       
+  +162.60  2   17    0.05  shot rejected                       
+  +172.60  1   18       -  cone refused                        
+  +172.60  2   18    0.13  shot rejected                       
+  +182.60  1   19    0.05  shot rejected                       
+  +182.60  2   19    0.24  shot rejected                       
+  +192.60  1   20    0.44  shot rejected                       
+  +192.60  2   20    0.33  shot rejected                       
+  +202.60  1   21    2.78  centre flagged                      
+  +202.60  2   21    0.28  shot rejected                       
+  +212.60  1   22    2.47  centre flagged                      
+  +212.60  2   22    0.68  shot rejected                       
+  +222.60  1   23    2.77  centre flagged                      
+  +232.60  1   24    4.15  centre flagged                      
+  +232.60  2   24    0.43  shot rejected                       
+  +242.60  1   25    0.41  shot rejected                       
+  +242.60  2   25    2.88  centre flagged                      
+  +252.60  1   26    0.99  centre flagged                      
+  +252.60  2   26    0.57  shot rejected                       
+  +262.60  1   27    2.90  centre flagged                      
+  +262.60  2   27    0.72  shot rejected                       
+  +282.60  1   29    2.40  centre flagged                      
+  +292.60  1   30    1.71  centre flagged                      
+  +302.60  1   31    1.02  centre flagged                      
+  +312.60  1   32    3.09  centre flagged                      
+  +332.60  1   34    2.03  centre flagged                      
+  0 of 53 images oriented, 14 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 14 of 52 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 2 at 12.599 s, ball at rest X -63 Y +100 Z 293 mm: 8387 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 108 images (78 in the fit), across-ray rms 0.22 mm
+  sliding until +325.6 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -19.40  1    0    -66.7   +100.2    291.2   0.31
+   -19.40  2    0    -66.7   +100.2    291.2   0.08
+    -9.40  1    1    -68.0   +100.2    290.4   0.22
+    -9.40  2    1    -68.0   +100.2    290.4   0.10
+    +0.60  1    2    -69.1   +100.1    289.6   0.32
+    +0.60  2    2    -69.1   +100.1    289.6   0.17
+   +10.60  1    3    -70.3   +100.1    288.8   0.06
+   +10.60  2    3    -70.3   +100.1    288.8   0.09
+   +20.60  1    4    -71.4   +100.1    288.0   0.21
+   +20.60  2    4    -71.4   +100.1    288.0   0.24
+   +30.60  1    5    -72.6   +100.0    287.2   0.25
+   +30.60  2    5    -72.6   +100.0    287.2   0.19
+   +40.60  1    6    -73.7   +100.0    286.4   0.17
+   +40.60  2    6    -73.7   +100.0    286.4   0.16
+   +50.60  1    7    -74.7   +100.0    285.7   0.04
+   +50.60  2    7    -74.7   +100.0    285.7   0.27
+   +60.60  1    8    -75.8    +99.9    284.9   0.15
+   +60.60  2    8    -75.8    +99.9    284.9   0.19
+   +70.60  1    9    -76.8    +99.9    284.2   0.13
+   +70.60  2    9    -76.8    +99.9    284.2   0.21
+   +80.60  1   10    -77.8    +99.9    283.5   0.10
+   +80.60  2   10    -77.8    +99.9    283.5   0.16
+   +90.60  1   11    -78.8    +99.8    282.8   0.12
+   +90.60  2   11    -78.8    +99.8    282.8   0.28
+  +100.60  1   12    -79.8    +99.8    282.1   0.03
+  +100.60  2   12    -79.8    +99.8    282.1   4.75
+  +110.60  1   13    -80.8    +99.8    281.4   0.12
+  +110.60  2   13    -80.8    +99.8    281.4   0.25
+  +120.60  1   14    -81.7    +99.8    280.7   0.13
+  +120.60  2   14    -81.7    +99.8    280.7   0.23
+  +130.60  1   15    -82.6    +99.7    280.0   0.22
+  +130.60  2   15    -82.6    +99.7    280.0   0.27
+  +140.60  1   16    -83.5    +99.7    279.4   4.75
+  +140.60  2   16    -83.5    +99.7    279.4   3.85
+  +150.60  1   17    -84.4    +99.7    278.7   4.13
+  +150.60  2   17    -84.4    +99.7    278.7   0.18
+  +160.60  2   18    -85.2    +99.7    278.1   0.18
+  +180.60  1   20    -86.9    +99.7    276.9   0.20
+  +180.60  2   20    -86.9    +99.7    276.9   0.15
+  +190.60  1   21    -87.7    +99.6    276.3   0.29
+  +190.60  2   21    -87.7    +99.6    276.3   0.31
+  +200.60  1   22    -88.4    +99.6    275.7   0.20
+  +200.60  2   22    -88.4    +99.6    275.7   0.20
+  +210.60  1   23    -89.2    +99.6    275.1   0.35
+  +220.60  1   24    -89.9    +99.6    274.5   5.78
+  +230.60  1   25    -90.6    +99.6    274.0   4.70
+  +240.60  1   26    -91.3    +99.6    273.4   4.91
+  +240.60  2   26    -91.3    +99.6    273.4   0.02
+  +250.60  1   27    -91.9    +99.6    272.9   5.80
+  +250.60  2   27    -91.9    +99.6    272.9   0.04
+  +260.60  1   28    -92.6    +99.6    272.4   0.39
+  +260.60  2   28    -92.6    +99.6    272.4   5.15
+  +270.60  1   29    -93.2    +99.6    271.9   4.98
+  +280.60  1   30    -93.8    +99.6    271.4   0.39
+  +280.60  2   30    -93.8    +99.6    271.4   0.05
+  +290.60  1   31    -94.4    +99.6    270.9   0.42
+  +290.60  2   31    -94.4    +99.6    270.9   0.21
+  +300.60  1   32    -94.9    +99.6    270.4   6.08
+  +300.60  2   32    -94.9    +99.6    270.4   0.11
+  +310.60  1   33    -95.5    +99.6    270.0   6.04
+  +310.60  2   33    -95.5    +99.6    270.0   0.19
+  +320.60  1   34    -96.0    +99.6    269.5   1.33
+  +320.60  2   34    -96.0    +99.6    269.5   0.11
+  +330.60  1   35    -96.5    +99.6    269.1   0.87
+  +330.60  2   35    -96.5    +99.6    269.1   0.23
+  +340.60  1   36    -97.0    +99.6    268.6   0.29
+  +340.60  2   36    -97.0    +99.6    268.6   0.11
+  +350.60  1   37    -97.4    +99.6    268.1   0.15
+  +360.60  1   38    -97.7    +99.6    267.7   0.15
+  +370.60  1   39    -98.1    +99.6    267.2   0.22
+  +370.60  2   39    -98.1    +99.6    267.2   3.82
+  +380.60  1   40    -98.4    +99.6    266.7   0.11
+  +380.60  2   40    -98.4    +99.6    266.7   0.24
+  +390.60  1   41    -98.6    +99.6    266.2   0.09
+  +390.60  2   41    -98.6    +99.6    266.2   3.50
+  +400.60  1   42    -98.8    +99.6    265.7   0.19
+  +400.60  2   42    -98.8    +99.6    265.7   0.36
+  +410.60  1   43    -99.0    +99.6    265.2   0.09
+  +410.60  2   43    -99.0    +99.6    265.2   0.26
+  +420.60  1   44    -99.1    +99.6    264.7   0.12
+  +420.60  2   44    -99.1    +99.6    264.7   0.25
+  +430.60  1   45    -99.2    +99.6    264.2   0.10
+  +430.60  2   45    -99.2    +99.6    264.2   0.22
+  +440.60  1   46    -99.3    +99.6    263.7   0.08
+  +440.60  2   46    -99.3    +99.6    263.7   0.36
+  +450.60  1   47    -99.3    +99.6    263.1   0.12
+  +450.60  2   47    -99.3    +99.6    263.1   0.33
+  +460.60  1   48    -99.2    +99.5    262.6   0.15
+  +460.60  2   48    -99.2    +99.5    262.6   0.37
+  +470.60  1   49    -99.2    +99.5    262.0   0.31
+  +470.60  2   49    -99.2    +99.5    262.0   0.10
+  +480.60  1   50    -99.1    +99.5    261.5   0.20
+  +480.60  2   50    -99.1    +99.5    261.5   0.18
+  +490.60  1   51    -98.9    +99.5    260.9   0.33
+  +490.60  2   51    -98.9    +99.5    260.9   0.21
+  +500.60  1   52    -98.7    +99.5    260.3   3.91
+  +500.60  2   52    -98.7    +99.5    260.3   1.10
+  +510.60  2   53    -98.5    +99.5    259.7   -
+  +520.60  1   54    -98.2    +99.5    259.1   5.14
+  +520.60  2   54    -98.2    +99.5    259.1   0.75
+  +530.60  1   55    -97.9    +99.5    258.5   4.18
+  +530.60  2   55    -97.9    +99.5    258.5   -
+  +540.60  1   56    -97.5    +99.5    257.9   4.85
+  +540.60  2   56    -97.5    +99.5    257.9   0.88
+  +550.60  1   57    -97.1    +99.5    257.3   -
+  +550.60  2   57    -97.1    +99.5    257.3   -
+  +560.60  1   58    -96.7    +99.5    256.7   4.66
+  +570.60  1   59    -96.2    +99.5    256.0   4.84
+  launch at -30.0 ms: 0.15 m/s (0.5 km/h), launch angle +1.0 deg, direction -34.3 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -19.40  1    0    0.37  shot rejected                       
+   -19.40  2    0    0.10  shot rejected                       
+    -9.40  1    1    0.24  shot rejected                       
+    -9.40  2    1    0.11  shot rejected                       
+    +0.60  1    2    0.35  shot rejected                       
+    +0.60  2    2    0.19  shot rejected                       
+   +10.60  1    3    0.07  shot rejected                       
+   +10.60  2    3    0.09  shot rejected                       
+   +20.60  1    4    0.22  shot rejected                       
+   +20.60  2    4    0.26  shot rejected                       
+   +30.60  1    5    0.26  shot rejected                       
+   +30.60  2    5    0.20  shot rejected                       
+   +40.60  1    6    0.18  shot rejected                       
+   +40.60  2    6    0.17  shot rejected                       
+   +50.60  1    7    0.05  shot rejected                       
+   +50.60  2    7    0.28  shot rejected                       
+   +60.60  1    8    0.15  shot rejected                       
+   +60.60  2    8    0.20  shot rejected                       
+   +70.60  1    9    0.13  shot rejected                       
+   +70.60  2    9    0.23  shot rejected                       
+   +80.60  1   10    0.10  shot rejected                       
+   +80.60  2   10    0.16  shot rejected                       
+   +90.60  1   11    0.13  shot rejected                       
+   +90.60  2   11    0.30  shot rejected                       
+  +100.60  1   12    0.04  shot rejected                       
+  +100.60  2   12    4.80  centre flagged                      
+  +110.60  1   13    0.12  shot rejected                       
+  +110.60  2   13    0.26  shot rejected                       
+  +120.60  1   14    0.14  shot rejected                       
+  +120.60  2   14    0.25  shot rejected                       
+  +130.60  1   15    0.24  shot rejected                       
+  +130.60  2   15    0.28  shot rejected                       
+  +140.60  1   16    4.23  centre flagged                      
+  +140.60  2   16    3.97  centre flagged                      
+  +150.60  1   17    4.19  centre flagged                      
+  +150.60  2   17    0.19  shot rejected                       
+  +160.60  2   18    0.19  shot rejected                       
+  +180.60  1   20    0.21  shot rejected                       
+  +180.60  2   20    0.16  shot rejected                       
+  +190.60  1   21    0.30  shot rejected                       
+  +190.60  2   21    0.33  shot rejected                       
+  +200.60  1   22    0.21  shot rejected                       
+  +200.60  2   22    0.21  shot rejected                       
+  +210.60  1   23    0.37  shot rejected                       
+  +220.60  1   24    4.71  centre flagged                      
+  +230.60  1   25    4.29  centre flagged                      
+  +240.60  1   26    4.27  centre flagged                      
+  +240.60  2   26    0.02  shot rejected                       
+  +250.60  1   27    4.78  centre flagged                      
+  +250.60  2   27    0.04  shot rejected                       
+  +260.60  1   28    0.41  shot rejected                       
+  +260.60  2   28    4.78  centre flagged                      
+  +270.60  1   29    4.64  centre flagged                      
+  +280.60  1   30    0.41  shot rejected                       
+  +280.60  2   30    0.05  shot rejected                       
+  +290.60  1   31    0.43  shot rejected                       
+  +290.60  2   31    0.22  shot rejected                       
+  +300.60  1   32    4.74  centre flagged                      
+  +300.60  2   32    0.12  shot rejected                       
+  +310.60  1   33    4.99  centre flagged                      
+  +310.60  2   33    0.20  shot rejected                       
+  +320.60  1   34    1.21  centre flagged                      
+  +320.60  2   34    0.12  shot rejected                       
+  +330.60  1   35    0.86  centre flagged                      
+  +330.60  2   35    0.24  shot rejected                       
+  +340.60  1   36    0.31  shot rejected                       
+  +340.60  2   36    0.11  shot rejected                       
+  +350.60  1   37    0.16  shot rejected                       
+  +360.60  1   38    0.16  shot rejected                       
+  +370.60  1   39    0.24  shot rejected                       
+  +370.60  2   39    3.49  centre flagged                      
+  +380.60  1   40    0.12  shot rejected                       
+  +380.60  2   40    0.27  shot rejected                       
+  +390.60  1   41    0.10  shot rejected                       
+  +390.60  2   41    3.21  centre flagged                      
+  +400.60  1   42    0.20  shot rejected                       
+  +400.60  2   42    0.38  shot rejected                       
+  +410.60  1   43    0.10  shot rejected                       
+  +410.60  2   43    0.27  shot rejected                       
+  +420.60  1   44    0.12  shot rejected                       
+  +420.60  2   44    0.27  shot rejected                       
+  +430.60  1   45    0.11  shot rejected                       
+  +430.60  2   45    0.23  shot rejected                       
+  +440.60  1   46    0.08  shot rejected                       
+  +440.60  2   46    0.38  shot rejected                       
+  +450.60  1   47    0.13  shot rejected                       
+  +450.60  2   47    0.35  shot rejected                       
+  +460.60  1   48    0.16  shot rejected                       
+  +460.60  2   48    0.41  shot rejected                       
+  +470.60  1   49    0.34  shot rejected                       
+  +470.60  2   49    0.12  shot rejected                       
+  +480.60  1   50    0.23  shot rejected                       
+  +480.60  2   50    0.21  shot rejected                       
+  +490.60  1   51    0.42  shot rejected                       
+  +490.60  2   51    0.96  centre flagged                      
+  +500.60  1   52    2.55  centre flagged                      
+  +500.60  2   52    1.32  centre flagged                      
+  +510.60  2   53       -  cone refused                        
+  +520.60  1   54    2.52  centre flagged                      
+  +520.60  2   54    2.43  centre flagged                      
+  +530.60  1   55    1.80  centre flagged                      
+  +530.60  2   55       -  cone refused                        
+  +540.60  1   56    1.69  centre flagged                      
+  +540.60  2   56    1.33  centre flagged                      
+  +550.60  1   57       -  cone refused                        
+  +550.60  2   57       -  cone refused                        
+  +560.60  1   58    8.68  centre flagged                      
+  +570.60  1   59    0.98  centre flagged                      
+  0 of 108 images oriented, 26 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: launch speed 0.15 m/s (need > 0.30) - not oriented, no spin
+
+shot 3 at 13.339 s, ball at rest X -52 Y +39 Z 278 mm: 12276 candidates
+  trajectory: rolling, cam1 + cam2, 39 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -17.40  2   -1    -55.5    +38.5    246.9   0.95
+    -7.40  1    0    -55.9    +38.6    249.6   2.64
+    -7.40  2    0    -55.9    +38.6    249.6   2.97
+    +2.60  1    1    -56.4    +38.7    252.2   2.01
+   +12.60  1    2    -56.8    +38.8    254.7   0.91
+   +22.60  1    3    -57.3    +38.8    257.1   -
+   +32.60  1    4    -57.8    +38.9    259.4   0.48
+  +122.60  1   13    -62.0    +39.4    274.7   3.68
+  +142.60  1   15    -63.0    +39.4    276.8   2.71
+  +152.60  1   16    -63.5    +39.4    277.7   2.00
+  +162.60  1   17    -64.0    +39.5    278.5   5.48
+  +172.60  1   18    -64.5    +39.5    279.1   2.44
+  +182.60  1   19    -65.0    +39.5    279.7   1.29
+  +202.60  1   21    -66.0    +39.5    280.4   1.28
+  +212.60  1   22    -66.5    +39.6    280.7   1.90
+  +252.60  1   26    -68.6    +39.6    280.3   -
+  +262.60  1   27    -69.1    +39.5    280.0   1.66
+  +322.60  1   33    -72.2    +39.4    275.4   2.54
+  +342.60  1   35    -73.3    +39.4    272.9   1.78
+  +352.60  1   36    -73.8    +39.3    271.5   1.64
+  +382.60  1   39    -75.5    +39.2    266.6   7.40
+  +392.60  1   40    -76.0    +39.2    264.8   3.94
+  +412.60  1   42    -77.1    +39.1    260.7   2.73
+  +412.60  2   42    -77.1    +39.1    260.7   2.55
+  +422.60  1   43    -77.7    +39.0    258.5   2.64
+  +452.60  2   46    -79.4    +38.8    251.2   4.86
+  +462.60  2   47    -79.9    +38.7    248.5   3.02
+  +472.60  2   48    -80.5    +38.7    245.8   -
+  +482.60  2   49    -81.1    +38.6    242.9   0.91
+  +492.60  2   50    -81.6    +38.5    239.9   5.37
+  +502.60  2   51    -82.2    +38.4    236.8   1.14
+  +512.60  2   52    -82.8    +38.3    233.5   4.46
+  +532.60  2   54    -83.9    +38.2    226.7   -
+  +542.60  2   55    -84.5    +38.1    223.1   4.17
+  +552.60  2   56    -85.1    +38.0    219.4   -
+  +562.60  2   57    -85.7    +37.9    215.6   1.96
+  +572.60  2   58    -86.3    +37.7    211.7   -
+  +592.60  2   60    -87.5    +37.5    203.5   1.07
+  +602.60  2   61    -88.1    +37.4    199.2   1.60
+  launch at +30.0 ms: 0.23 m/s (0.8 km/h), launch angle +0.0 deg, direction +78.3 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -17.40  2   -1    1.09  centre flagged                      
+    -7.40  1    0    3.38  centre flagged                      
+    -7.40  2    0    3.23  centre flagged                      
+    +2.60  1    1    2.36  centre flagged                      
+   +12.60  1    2    1.11  centre flagged                      
+   +22.60  1    3       -  cone refused                        
+   +32.60  1    4    0.52  shot rejected                       
+  +122.60  1   13    3.68  centre flagged                      
+  +142.60  1   15    2.91  centre flagged                      
+  +152.60  1   16    2.13  centre flagged                      
+  +162.60  1   17    5.46  centre flagged                      
+  +172.60  1   18    2.64  centre flagged                      
+  +182.60  1   19    1.41  centre flagged                      
+  +202.60  1   21    1.41  centre flagged                      
+  +212.60  1   22    2.06  centre flagged                      
+  +252.60  1   26       -  cone refused                        
+  +262.60  1   27    1.84  centre flagged                      
+  +322.60  1   33    2.83  centre flagged                      
+  +342.60  1   35    1.89  centre flagged                      
+  +352.60  1   36    1.72  centre flagged                      
+  +382.60  1   39    7.66  centre flagged                      
+  +392.60  1   40    4.39  centre flagged                      
+  +412.60  1   42    2.79  centre flagged                      
+  +412.60  2   42    2.71  centre flagged                      
+  +422.60  1   43    2.88  centre flagged                      
+  +452.60  2   46    4.82  centre flagged                      
+  +462.60  2   47    3.52  centre flagged                      
+  +472.60  2   48       -  cone refused                        
+  +482.60  2   49    0.97  centre flagged                      
+  +492.60  2   50    4.93  centre flagged                      
+  +502.60  2   51    1.25  centre flagged                      
+  +512.60  2   52    4.13  centre flagged                      
+  +532.60  2   54       -  cone refused                        
+  +542.60  2   55    4.24  centre flagged                      
+  +552.60  2   56       -  cone refused                        
+  +562.60  2   57    2.35  centre flagged                      
+  +572.60  2   58       -  cone refused                        
+  +592.60  2   60    1.40  centre flagged                      
+  +602.60  2   61    2.31  centre flagged                      
+  0 of 39 images oriented, 32 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 32 of 33 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 4 at 16.011 s, ball at rest X -116 Y +106 Z 430 mm: 11834 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 75 images (60 in the fit), across-ray rms 0.33 mm
+  sliding until +62.5 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +0.00  1    2   -100.6   +104.7    427.9   0.33
+   +10.00  1    3    -90.4   +104.6    425.1   0.08
+   +10.00  2    3    -90.4   +104.6    425.1   0.16
+   +20.00  1    4    -80.6   +104.5    422.6   0.19
+   +20.00  2    4    -80.6   +104.5    422.6   0.21
+   +30.00  1    5    -71.2   +104.4    420.3   0.15
+   +30.00  2    5    -71.2   +104.4    420.3   0.07
+   +40.00  1    6    -62.1   +104.2    418.3   0.10
+   +40.00  2    6    -62.1   +104.2    418.3   0.18
+   +50.00  1    7    -53.5   +104.1    416.6   0.29
+   +50.00  2    7    -53.5   +104.1    416.6   0.32
+   +60.00  1    8    -45.2   +104.0    415.1   0.33
+   +60.00  2    8    -45.2   +104.0    415.1   0.44
+   +70.00  1    9    -37.2   +103.9    413.8   0.17
+   +70.00  2    9    -37.2   +103.9    413.8   0.21
+   +80.00  1   10    -29.2   +103.8    412.5   0.39
+   +80.00  2   10    -29.2   +103.8    412.5   0.58
+   +90.00  1   11    -21.2   +103.7    411.3   1.09
+   +90.00  2   11    -21.2   +103.7    411.3   1.13
+  +100.00  1   12    -13.3   +103.6    410.1   1.72
+  +100.00  2   12    -13.3   +103.6    410.1   1.62
+  +110.00  1   13     -5.4   +103.5    408.9   1.06
+  +110.00  2   13     -5.4   +103.5    408.9   0.69
+  +120.00  1   14     +2.5   +103.4    407.7   0.46
+  +120.00  2   14     +2.5   +103.4    407.7   0.45
+  +130.00  1   15    +10.4   +103.3    406.5   0.31
+  +130.00  2   15    +10.4   +103.3    406.5   0.33
+  +140.00  1   16    +18.2   +103.2    405.3   0.06
+  +140.00  2   16    +18.2   +103.2    405.3   0.14
+  +150.00  1   17    +26.0   +103.1    404.2   0.19
+  +150.00  2   17    +26.0   +103.1    404.2   0.39
+  +160.00  1   18    +33.8   +103.0    403.0   0.37
+  +160.00  2   18    +33.8   +103.0    403.0   0.45
+  +170.00  1   19    +41.5   +102.9    401.9   0.21
+  +170.00  2   19    +41.5   +102.9    401.9   0.31
+  +180.00  1   20    +49.3   +102.8    400.8   0.02
+  +180.00  2   20    +49.3   +102.8    400.8   0.17
+  +190.00  1   21    +57.0   +102.7    399.7   0.38
+  +190.00  2   21    +57.0   +102.7    399.7   0.20
+  +200.00  1   22    +64.7   +102.6    398.6   0.35
+  +200.00  2   22    +64.7   +102.6    398.6   0.37
+  +210.00  1   23    +72.3   +102.5    397.6   0.16
+  +210.00  2   23    +72.3   +102.5    397.6   0.41
+  +220.00  1   24    +80.0   +102.4    396.6   0.25
+  +220.00  2   24    +80.0   +102.4    396.6   0.58
+  +230.00  1   25    +87.6   +102.3    395.5   0.15
+  +230.00  2   25    +87.6   +102.3    395.5   0.50
+  +240.00  1   26    +95.2   +102.2    394.5   0.08
+  +240.00  2   26    +95.2   +102.2    394.5   0.16
+  +250.00  1   27   +102.7   +102.1    393.5   0.26
+  +250.00  2   27   +102.7   +102.1    393.5   0.50
+  +260.00  1   28   +110.2   +102.0    392.6   0.26
+  +260.00  2   28   +110.2   +102.0    392.6   0.64
+  +270.00  1   29   +117.8   +101.8    391.6   0.10
+  +270.00  2   29   +117.8   +101.8    391.6   0.51
+  +280.00  1   30   +125.3   +101.7    390.6   0.37
+  +280.00  2   30   +125.3   +101.7    390.6   0.29
+  +290.00  1   31   +132.7   +101.6    389.7   0.01
+  +290.00  2   31   +132.7   +101.6    389.7   3.95
+  +300.00  1   32   +140.2   +101.5    388.8   0.13
+  +300.00  2   32   +140.2   +101.5    388.8   0.15
+  +320.00  1   34   +155.0   +101.3    387.0   0.48
+  +320.00  2   34   +155.0   +101.3    387.0   2.97
+  +330.00  1   35   +162.3   +101.1    386.2   0.42
+  +330.00  2   35   +162.3   +101.1    386.2   0.35
+  +340.00  1   36   +169.7   +101.0    385.3   3.05
+  +340.00  2   36   +169.7   +101.0    385.3   0.35
+  +350.00  1   37   +177.0   +100.9    384.5   0.83
+  +350.00  2   37   +177.0   +100.9    384.5   0.11
+  +360.00  2   38   +184.3   +100.8    383.6   -
+  +370.00  1   39   +191.5   +100.7    382.8   1.42
+  +380.00  1   40   +198.8   +100.5    382.0   5.42
+  +390.00  1   41   +206.0   +100.4    381.3   2.79
+  +400.00  1   42   +213.2   +100.3    380.5   6.16
+  +430.00  1   45   +234.6    +99.9    378.3   5.27
+  launch at -14.0 ms: 1.14 m/s (4.1 km/h), launch angle -0.1 deg, direction +16.9 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +0.00  1    2    0.59  oriented (5 marks, rms 1.04 deg)    sliding, not fitted
+   +10.00  1    3    0.11  oriented (5 marks, rms 1.23 deg)    sliding, not fitted
+   +10.00  2    3    0.22  oriented (5 marks, rms 1.00 deg)    sliding, not fitted
+   +20.00  1    4    0.22  oriented (5 marks, rms 1.04 deg)    sliding, not fitted
+   +20.00  2    4    0.23  oriented (5 marks, rms 0.97 deg)    sliding, not fitted
+   +30.00  1    5    0.16  oriented (5 marks, rms 0.92 deg)    sliding, not fitted
+   +30.00  2    5    0.08  orientation refused: best pose leaves a bar where a dot belongs  
+   +40.00  1    6    0.12  oriented (5 marks, rms 0.88 deg)    sliding, not fitted
+   +40.00  2    6    0.21  orientation refused: best pose leaves a dot where a cross belongs  
+   +50.00  1    7    0.32  orientation refused: best pose leaves a dot where a cross belongs  
+   +50.00  2    7    0.35  orientation refused: best pose leaves a bar where a cross belongs  
+   +60.00  1    8    0.39  oriented (5 marks, rms 1.01 deg)    sliding, not fitted
+   +60.00  2    8    0.53  orientation refused: best pose leaves a bar where a cross belongs  
+   +70.00  1    9    0.19  orientation refused: best pose leaves a dot where a cross belongs  
+   +70.00  2    9    0.24  orientation refused: only 2 classified marks  
+   +80.00  1   10    0.43  orientation refused: only 2 classified marks  
+   +80.00  2   10    0.66  orientation refused: only 2 classified marks  
+   +90.00  1   11    1.00  centre flagged                      
+   +90.00  2   11    1.09  centre flagged                      
+  +100.00  1   12    1.51  centre flagged                      
+  +100.00  2   12    1.49  centre flagged                      
+  +110.00  1   13    1.05  centre flagged                      
+  +110.00  2   13    0.75  oriented (4 marks, rms 0.98 deg)    dropped, miss 5.9 deg
+  +120.00  1   14    0.51  oriented (5 marks, rms 0.92 deg)    used
+  +120.00  2   14    0.48  oriented (4 marks, rms 0.98 deg)    used
+  +130.00  1   15    0.34  oriented (5 marks, rms 1.24 deg)    used
+  +130.00  2   15    0.35  oriented (4 marks, rms 0.96 deg)    used
+  +140.00  1   16    0.06  oriented (5 marks, rms 1.21 deg)    used
+  +140.00  2   16    0.15  oriented (4 marks, rms 0.99 deg)    used
+  +150.00  1   17    0.21  oriented (4 marks, rms 0.90 deg)    used
+  +150.00  2   17    0.41  oriented (4 marks, rms 0.90 deg)    used
+  +160.00  1   18    0.39  oriented (4 marks, rms 0.91 deg)    used
+  +160.00  2   18    0.47  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +170.00  1   19    0.22  oriented (4 marks, rms 1.02 deg)    used
+  +170.00  2   19    0.32  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +180.00  1   20    0.02  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +180.00  2   20    0.18  oriented (5 marks, rms 1.52 deg)    used
+  +190.00  1   21    0.39  oriented (5 marks, rms 1.38 deg)    used
+  +190.00  2   21    0.21  oriented (4 marks, rms 1.32 deg)    used
+  +200.00  1   22    0.36  oriented (5 marks, rms 1.41 deg)    used
+  +200.00  2   22    0.39  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +210.00  1   23    0.17  oriented (5 marks, rms 1.55 deg)    used
+  +210.00  2   23    0.43  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +220.00  1   24    0.26  oriented (4 marks, rms 1.70 deg)    used
+  +220.00  2   24    0.60  orientation refused: best pose leaves a bar turned 65 deg against its site  
+  +230.00  1   25    0.15  orientation refused: best pose leaves a bar where a cross belongs  
+  +230.00  2   25    0.52  orientation refused: best pose leaves a bar where a cross belongs  
+  +240.00  1   26    0.08  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +240.00  2   26    0.18  orientation refused: only 2 classified marks  
+  +250.00  1   27    0.28  oriented (4 marks, rms 1.70 deg)    used
+  +250.00  2   27    0.51  oriented (5 marks, rms 1.44 deg)    used
+  +260.00  1   28    0.28  oriented (5 marks, rms 1.33 deg)    used
+  +260.00  2   28    0.66  oriented (4 marks, rms 0.95 deg)    used
+  +270.00  1   29    0.10  oriented (5 marks, rms 1.53 deg)    used
+  +270.00  2   29    0.56  oriented (4 marks, rms 0.99 deg)    used
+  +280.00  1   30    0.38  oriented (5 marks, rms 1.37 deg)    used
+  +280.00  2   30    0.31  oriented (4 marks, rms 0.86 deg)    used
+  +290.00  1   31    0.01  oriented (5 marks, rms 1.50 deg)    used
+  +290.00  2   31    4.20  centre flagged                      
+  +300.00  1   32    0.14  oriented (5 marks, rms 1.63 deg)    used
+  +300.00  2   32    0.17  oriented (4 marks, rms 0.97 deg)    used
+  +320.00  1   34    0.52  oriented (4 marks, rms 1.29 deg)    used
+  +320.00  2   34    2.77  centre flagged                      
+  +330.00  1   35    0.49  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +330.00  2   35    0.41  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +340.00  1   36    2.64  centre flagged                      
+  +340.00  2   36    0.47  orientation refused: only 2 classified marks  
+  +350.00  1   37    0.83  centre flagged                      
+  +350.00  2   37    0.18  orientation refused: best pose leaves a bar turned 63 deg against its site  
+  +360.00  2   38       -  cone refused                        
+  +370.00  1   39    1.29  centre flagged                      
+  +380.00  1   40    5.58  centre flagged                      
+  +390.00  1   41  199.01  centre flagged                      
+  +400.00  1   42    8.37  centre flagged                      
+  +430.00  1   45   30.83  centre flagged                      
+  37 of 75 images oriented, 14 not oriented for their centre (LOO > 0.8 mm)
+  assumption: rate < 3000 rpm (--max-rpm)
+  spin (rolling model, 28 poses, rms 1.65 deg, 1 dropped), against the launch direction:
+  fine      345 rpm  back   -341  side     -4  tilt -179.3 deg  rifle   -50
+  coarse    337 rpm +- 26  back   -335  side     -4  tilt -179.4 deg  rifle   -40
+  compare at the window midpoint +215.0 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   0.771 m/s  angle +0.24 deg  direction +7.77 deg  across rms 0.33 mm
+  cone centres triangulated pairwise: 27 pairs
+    cone   0.774 m/s  angle +0.04 deg  direction +6.68 deg  across rms 0.27 mm
+    difference, judged against the cone centres: speed -0.41 %, angle +0.20 deg, direction +1.09 deg
+  stereo for the record (strobe_event.flight, Hough circles): 3 positions, 1 dropped by fit_motion, 0 inliers at the ray fit's periods
+    too few stereo inliers at the ray fit's periods (0)
+     t ms   k   cone point from: ray track mm  own fit mm
+   +10.00    3                           0.6         0.1
+   +20.00    4                           0.3         0.2
+   +30.00    5                           0.3         0.2
+   +40.00    6                           1.2         0.8
+   +50.00    7                           0.4         0.8
+   +60.00    8                           0.6         0.9
+   +70.00    9                           0.6         0.7
+   +80.00   10                           1.4         1.5
+  +120.00   14                           0.6         0.4
+  +130.00   15                           1.2         1.9
+  +140.00   16                           0.6         0.2
+  +150.00   17                           0.9         0.4
+  +160.00   18                           1.9         1.2
+  +170.00   19                           1.5         0.7
+  +180.00   20                           0.9         0.2
+  +190.00   21                           0.6         0.1
+  +200.00   22                           2.5         1.9
+  +210.00   23                           0.3         0.7
+  +220.00   24                           0.9         1.1
+  +230.00   25                           0.4         0.4
+  +240.00   26                           1.1         1.0
+  +250.00   27                           0.8         1.1
+  +260.00   28                           1.2         1.8
+  +270.00   29                           2.7         1.8
+  +280.00   30                           1.9         0.7
+  +300.00   32                           0.8         1.1
+  +330.00   35                           3.5         0.6
+
+shot 5 at 19.840 s, ball at rest X +9 Y +32 Z 277 mm: 12615 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 85 images (0 in the fit), across-ray rms - mm
+  sliding until +195.0 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -20.00  1    0    +23.9    +40.4    325.6   -
+   -10.00  1    1    +21.2    +38.3    315.6   13.80
+    +0.00  1    2    +18.6    +36.3    306.1   1.38
+   +20.00  1    4    +14.0    +32.8    289.0   0.44
+   +60.00  1    8     +6.8    +27.6    261.9   1.31
+   +70.00  1    9     +5.4    +26.7    256.6   1.00
+   +80.00  1   10     +4.1    +25.9    251.9   2.87
+   +90.00  1   11     +3.1    +25.3    247.7   0.89
+  +100.00  1   12     +2.2    +24.8    244.2   0.13
+  +110.00  1   13     +1.4    +24.5    241.2   2.97
+  +120.00  1   14     +0.9    +24.4    238.9   0.94
+  +140.00  1   16     +0.2    +24.5    235.9   2.03
+  +140.00  2   16     +0.2    +24.5    235.9   11.43
+  +150.00  1   17     +0.1    +24.9    235.3   1.97
+  +160.00  1   18     +0.2    +25.3    235.2   1.27
+  +170.00  1   19     +0.5    +25.9    235.8   3.63
+  +180.00  1   20     +0.9    +26.7    237.0   0.69
+  +190.00  1   21     +1.5    +27.6    238.7   3.86
+  +190.00  2   21     +1.5    +27.6    238.7   0.24
+  +200.00  1   22     +2.2    +28.7    240.9   0.60
+  +200.00  2   22     +2.2    +28.7    240.9   -
+  +210.00  1   23     +2.7    +29.6    242.5   0.82
+  +210.00  2   23     +2.7    +29.6    242.5   3.10
+  +220.00  1   24     +3.0    +30.4    243.4   6.56
+  +220.00  2   24     +3.0    +30.4    243.4   0.86
+  +230.00  1   25     +3.1    +31.1    243.7   6.31
+  +230.00  2   25     +3.1    +31.1    243.7   2.85
+  +240.00  1   26     +2.9    +31.6    243.2   2.56
+  +240.00  2   26     +2.9    +31.6    243.2   1.82
+  +250.00  1   27     +2.5    +32.0    242.0   0.64
+  +250.00  2   27     +2.5    +32.0    242.0   2.59
+  +260.00  1   28     +1.8    +32.3    240.2   3.94
+  +260.00  2   28     +1.8    +32.3    240.2   3.33
+  +270.00  1   29     +0.9    +32.4    237.6   1.65
+  +270.00  2   29     +0.9    +32.4    237.6   2.19
+  +280.00  1   30     -0.2    +32.4    234.3   2.43
+  +280.00  2   30     -0.2    +32.4    234.3   2.32
+  +290.00  1   31     -1.5    +32.2    230.4   -
+  +290.00  2   31     -1.5    +32.2    230.4   2.56
+  +300.00  1   32     -3.1    +31.9    225.7   7.42
+  +300.00  2   32     -3.1    +31.9    225.7   3.06
+  +310.00  1   33     -5.0    +31.5    220.4   -
+  +310.00  2   33     -5.0    +31.5    220.4   2.74
+  +320.00  1   34     -7.0    +30.9    214.3   3.38
+  +320.00  2   34     -7.0    +30.9    214.3   2.26
+  +330.00  1   35     -9.3    +30.2    207.6   -
+  +330.00  2   35     -9.3    +30.2    207.6   2.85
+  +340.00  1   36    -11.9    +29.4    200.1   11.58
+  +340.00  2   36    -11.9    +29.4    200.1   1.08
+  +350.00  1   37    -14.6    +28.4    192.0   14.02
+  +350.00  2   37    -14.6    +28.4    192.0   1.04
+  +360.00  1   38    -17.6    +27.3    183.1   7.98
+  +360.00  2   38    -17.6    +27.3    183.1   2.96
+  +370.00  1   39    -20.9    +26.1    173.6   -
+  +370.00  2   39    -20.9    +26.1    173.6   2.41
+  +380.00  1   40    -24.3    +24.7    163.4   -
+  +390.00  1   41    -28.0    +23.2    152.4   27.25
+  +390.00  2   41    -28.0    +23.2    152.4   1.31
+  +400.00  1   42    -32.0    +21.5    140.8   -
+  +400.00  2   42    -32.0    +21.5    140.8   1.70
+  +410.00  1   43    -36.2    +19.7    128.5   28.64
+  +410.00  2   43    -36.2    +19.7    128.5   1.58
+  +420.00  2   44    -40.6    +17.8    115.4   1.56
+  +430.00  2   45    -45.2    +15.7    101.7   0.52
+  +440.00  2   46    -50.1    +13.5     87.3   0.75
+  +450.00  2   47    -55.2    +11.2     72.1   0.94
+  +460.00  2   48    -60.6     +8.7     56.3   1.01
+  +470.00  2   49    -66.2     +6.1     39.8   0.17
+  +480.00  1   50    -72.0     +3.3     22.6   70.26
+  +480.00  2   50    -72.0     +3.3     22.6   0.19
+  +490.00  2   51    -78.0     +0.4      4.6   0.35
+  +500.00  2   52    -84.3     -2.6    -14.0   0.51
+  +510.00  2   53    -90.8     -5.7    -33.3   0.30
+  +520.00  1   54    -97.6     -9.0    -53.3   100.93
+  +520.00  2   54    -97.6     -9.0    -53.3   1.18
+  +530.00  1   55   -104.6    -12.5    -74.0   109.38
+  +530.00  2   55   -104.6    -12.5    -74.0   0.78
+  +540.00  1   56   -111.8    -16.0    -95.4   117.78
+  +540.00  2   56   -111.8    -16.0    -95.4   1.26
+  +550.00  1   57   -119.3    -19.8   -117.5   127.31
+  +550.00  2   57   -119.3    -19.8   -117.5   0.59
+  +560.00  2   58   -127.0    -23.6   -140.3   0.60
+  +570.00  2   59   -134.9    -27.6   -163.9   1.59
+  +580.00  2   60   -143.1    -31.7   -188.1   1.03
+  +600.00  2   62   -160.2    -40.3   -238.6   0.85
+  launch at +30.0 ms: 0.78 m/s (2.8 km/h), launch angle +9.3 deg, direction -75.1 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -20.00  1    0       -  cone refused                        
+   -10.00  1    1    7.00  centre flagged                      
+    +0.00  1    2    3.31  centre flagged                      
+   +20.00  1    4    0.63  shot rejected                       
+   +60.00  1    8    1.59  centre flagged                      
+   +70.00  1    9    1.10  centre flagged                      
+   +80.00  1   10    3.17  centre flagged                      
+   +90.00  1   11    1.02  centre flagged                      
+  +100.00  1   12    0.14  shot rejected                       
+  +110.00  1   13    3.46  centre flagged                      
+  +120.00  1   14    1.06  centre flagged                      
+  +140.00  1   16    2.24  centre flagged                      
+  +140.00  2   16   14.10  centre flagged                      
+  +150.00  1   17    2.39  centre flagged                      
+  +160.00  1   18    1.49  centre flagged                      
+  +170.00  1   19    3.63  centre flagged                      
+  +180.00  1   20    0.75  shot rejected                       
+  +190.00  1   21    5.32  centre flagged                      
+  +190.00  2   21    0.29  shot rejected                       
+  +200.00  1   22    0.68  shot rejected                       
+  +200.00  2   22       -  cone refused                        
+  +210.00  1   23    0.86  centre flagged                      
+  +210.00  2   23    3.44  centre flagged                      
+  +220.00  1   24    5.02  centre flagged                      
+  +220.00  2   24    0.92  centre flagged                      
+  +230.00  1   25    9.25  centre flagged                      
+  +230.00  2   25    3.11  centre flagged                      
+  +240.00  1   26    2.82  centre flagged                      
+  +240.00  2   26    1.89  centre flagged                      
+  +250.00  1   27    0.67  shot rejected                       
+  +250.00  2   27    2.70  centre flagged                      
+  +260.00  1   28    3.94  centre flagged                      
+  +260.00  2   28    3.49  centre flagged                      
+  +270.00  1   29    1.72  centre flagged                      
+  +270.00  2   29    2.31  centre flagged                      
+  +280.00  1   30    2.57  centre flagged                      
+  +280.00  2   30    2.43  centre flagged                      
+  +290.00  1   31       -  cone refused                        
+  +290.00  2   31    2.67  centre flagged                      
+  +300.00  1   32    7.62  centre flagged                      
+  +300.00  2   32    3.23  centre flagged                      
+  +310.00  1   33       -  cone refused                        
+  +310.00  2   33    2.88  centre flagged                      
+  +320.00  1   34    8.34  centre flagged                      
+  +320.00  2   34    2.37  centre flagged                      
+  +330.00  1   35       -  cone refused                        
+  +330.00  2   35    3.02  centre flagged                      
+  +340.00  1   36    9.60  centre flagged                      
+  +340.00  2   36    1.14  centre flagged                      
+  +350.00  1   37    4.84  centre flagged                      
+  +350.00  2   37    1.10  centre flagged                      
+  +360.00  1   38    9.02  centre flagged                      
+  +360.00  2   38    3.12  centre flagged                      
+  +370.00  1   39       -  cone refused                        
+  +370.00  2   39    2.55  centre flagged                      
+  +380.00  1   40       -  cone refused                        
+  +390.00  1   41    9.44  centre flagged                      
+  +390.00  2   41    1.39  centre flagged                      
+  +400.00  1   42       -  cone refused                        
+  +400.00  2   42    1.79  centre flagged                      
+  +410.00  1   43    8.89  centre flagged                      
+  +410.00  2   43    1.71  centre flagged                      
+  +420.00  2   44    1.66  centre flagged                      
+  +430.00  2   45    0.55  shot rejected                       
+  +440.00  2   46    0.79  shot rejected                       
+  +450.00  2   47    1.02  centre flagged                      
+  +460.00  2   48    1.17  centre flagged                      
+  +470.00  2   49    0.18  shot rejected                       
+  +480.00  1   50    7.91  centre flagged                      
+  +480.00  2   50    0.20  shot rejected                       
+  +490.00  2   51    0.38  shot rejected                       
+  +500.00  2   52    0.53  shot rejected                       
+  +510.00  2   53    0.32  shot rejected                       
+  +520.00  1   54    6.66  centre flagged                      
+  +520.00  2   54    1.43  centre flagged                      
+  +530.00  1   55    9.67  centre flagged                      
+  +530.00  2   55    0.84  centre flagged                      
+  +540.00  1   56    7.23  centre flagged                      
+  +540.00  2   56    1.42  centre flagged                      
+  +550.00  1   57    6.59  centre flagged                      
+  +550.00  2   57    0.66  shot rejected                       
+  +560.00  2   58    0.69  shot rejected                       
+  +570.00  2   59    2.16  centre flagged                      
+  +580.00  2   60    1.25  centre flagged                      
+  +600.00  2   62    1.15  centre flagged                      
+  0 of 85 images oriented, 62 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 62 of 77 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 6 at 21.060 s, ball at rest X -12 Y +50 Z 314 mm: 15423 candidates
+  trajectory: rolling, cam1 + cam2, 22 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   +11.90  2    2    +27.8    +57.0    575.8   20.75
+   +31.90  2    4    +15.2    +56.5    553.9   11.97
+   +91.90  2   10    -21.0    +55.1    496.3   -
+  +121.90  2   13    -38.3    +54.6    472.2   4.79
+  +131.90  2   14    -43.9    +54.4    464.8   3.35
+  +151.90  2   16    -55.0    +54.1    451.2   4.18
+  +201.90  2   21    -81.7    +53.5    422.9   13.35
+  +231.90  2   24    -97.0    +53.2    410.1   16.53
+  +301.90  2   31   -130.5    +52.9    392.2   2.31
+  +321.90  1   33   -139.5    +52.9    390.2   3.58
+  +321.90  2   33   -139.5    +52.9    390.2   1.82
+  +331.90  2   34   -143.9    +52.9    389.7   2.26
+  +341.90  2   35   -148.3    +52.9    389.5   1.21
+  +351.90  1   36   -152.6    +53.0    389.7   3.15
+  +371.90  1   38   -161.0    +53.1    391.1   2.57
+  +381.90  2   39   -165.1    +53.1    392.3   1.44
+  +391.90  2   40   -169.1    +53.2    393.8   2.30
+  +421.90  1   43   -180.9    +53.5    400.6   2.67
+  +421.90  2   43   -180.9    +53.5    400.6   1.92
+  +451.90  2   46   -192.2    +53.8    410.4   2.14
+  +461.90  1   47   -195.8    +53.9    414.3   3.34
+  +551.90  1   56   -225.7    +55.5    465.4   17.75
+  launch at +30.0 ms: 1.24 m/s (4.5 km/h), launch angle +0.0 deg, direction -59.8 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   +11.90  2    2   10.15  centre flagged                      
+   +31.90  2    4   11.97  centre flagged                      
+   +91.90  2   10       -  cone refused                        
+  +121.90  2   13    9.42  centre flagged                      
+  +131.90  2   14    4.65  centre flagged                      
+  +151.90  2   16    5.24  centre flagged                      
+  +201.90  2   21   15.05  centre flagged                      
+  +231.90  2   24   17.39  centre flagged                      
+  +301.90  2   31    2.57  centre flagged                      
+  +321.90  1   33    4.74  centre flagged                      
+  +321.90  2   33    1.98  centre flagged                      
+  +331.90  2   34    2.38  centre flagged                      
+  +341.90  2   35    1.39  centre flagged                      
+  +351.90  1   36    3.28  centre flagged                      
+  +371.90  1   38    2.77  centre flagged                      
+  +381.90  2   39    1.52  centre flagged                      
+  +391.90  2   40    2.64  centre flagged                      
+  +421.90  1   43    2.85  centre flagged                      
+  +421.90  2   43    2.48  centre flagged                      
+  +451.90  2   46    2.37  centre flagged                      
+  +461.90  1   47    3.84  centre flagged                      
+  +551.90  1   56   11.54  centre flagged                      
+  0 of 22 images oriented, 21 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 21 of 21 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 7 at 22.031 s, ball at rest X -99 Y +109 Z 526 mm: 923 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 124 images (123 in the fit), across-ray rms 0.23 mm
+  sliding until +508.1 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -19.40  1    0    -95.9   +107.7    531.4   0.12
+   -19.40  2    0    -95.9   +107.7    531.4   0.16
+    -9.40  1    1    -95.6   +107.7    531.5   0.09
+    -9.40  2    1    -95.6   +107.7    531.5   0.29
+    +0.60  1    2    -95.3   +107.7    531.6   0.37
+    +0.60  2    2    -95.3   +107.7    531.6   0.34
+   +10.60  1    3    -95.0   +107.7    531.6   0.10
+   +10.60  2    3    -95.0   +107.7    531.6   0.27
+   +20.60  1    4    -94.7   +107.7    531.7   0.26
+   +20.60  2    4    -94.7   +107.7    531.7   0.13
+   +30.60  1    5    -94.4   +107.7    531.8   0.17
+   +30.60  2    5    -94.4   +107.7    531.8   0.34
+   +40.60  1    6    -94.2   +107.8    531.9   0.15
+   +40.60  2    6    -94.2   +107.8    531.9   0.35
+   +50.60  1    7    -93.9   +107.8    532.0   0.10
+   +50.60  2    7    -93.9   +107.8    532.0   0.28
+   +60.60  1    8    -93.6   +107.8    532.0   0.12
+   +60.60  2    8    -93.6   +107.8    532.0   0.11
+   +70.60  1    9    -93.4   +107.8    532.1   0.32
+   +70.60  2    9    -93.4   +107.8    532.1   0.22
+   +80.60  1   10    -93.1   +107.8    532.2   0.21
+   +80.60  2   10    -93.1   +107.8    532.2   0.36
+   +90.60  1   11    -92.9   +107.8    532.2   0.32
+   +90.60  2   11    -92.9   +107.8    532.2   0.25
+  +100.60  1   12    -92.7   +107.8    532.3   0.14
+  +100.60  2   12    -92.7   +107.8    532.3   0.19
+  +110.60  1   13    -92.4   +107.8    532.4   0.21
+  +110.60  2   13    -92.4   +107.8    532.4   0.33
+  +120.60  1   14    -92.2   +107.9    532.4   3.24
+  +120.60  2   14    -92.2   +107.9    532.4   0.12
+  +130.60  1   15    -92.0   +107.9    532.5   0.22
+  +130.60  2   15    -92.0   +107.9    532.5   0.10
+  +140.60  1   16    -91.8   +107.9    532.5   0.15
+  +140.60  2   16    -91.8   +107.9    532.5   0.03
+  +150.60  1   17    -91.6   +107.9    532.6   0.20
+  +150.60  2   17    -91.6   +107.9    532.6   0.32
+  +160.60  1   18    -91.4   +107.9    532.7   0.19
+  +160.60  2   18    -91.4   +107.9    532.7   0.04
+  +170.60  1   19    -91.2   +107.9    532.7   0.30
+  +170.60  2   19    -91.2   +107.9    532.7   0.24
+  +180.60  1   20    -91.0   +107.9    532.8   0.17
+  +180.60  2   20    -91.0   +107.9    532.8   0.38
+  +190.60  1   21    -90.9   +107.9    532.8   0.23
+  +190.60  2   21    -90.9   +107.9    532.8   0.12
+  +200.60  1   22    -90.7   +107.9    532.9   0.47
+  +200.60  2   22    -90.7   +107.9    532.9   0.34
+  +210.60  1   23    -90.5   +108.0    532.9   0.44
+  +210.60  2   23    -90.5   +108.0    532.9   0.23
+  +220.60  1   24    -90.4   +108.0    533.0   0.37
+  +220.60  2   24    -90.4   +108.0    533.0   0.39
+  +230.60  1   25    -90.2   +108.0    533.0   0.23
+  +230.60  2   25    -90.2   +108.0    533.0   0.26
+  +240.60  1   26    -90.1   +108.0    533.0   0.14
+  +240.60  2   26    -90.1   +108.0    533.0   0.21
+  +250.60  1   27    -90.0   +108.0    533.1   0.32
+  +250.60  2   27    -90.0   +108.0    533.1   0.25
+  +260.60  1   28    -89.8   +108.0    533.1   0.17
+  +260.60  2   28    -89.8   +108.0    533.1   0.16
+  +270.60  1   29    -89.7   +108.0    533.2   0.22
+  +270.60  2   29    -89.7   +108.0    533.2   0.19
+  +280.60  1   30    -89.6   +108.0    533.2   0.29
+  +280.60  2   30    -89.6   +108.0    533.2   0.18
+  +290.60  1   31    -89.5   +108.0    533.2   0.14
+  +290.60  2   31    -89.5   +108.0    533.2   0.13
+  +300.60  1   32    -89.4   +108.0    533.2   0.17
+  +300.60  2   32    -89.4   +108.0    533.2   0.25
+  +310.60  1   33    -89.3   +108.0    533.3   0.12
+  +310.60  2   33    -89.3   +108.0    533.3   0.34
+  +320.60  1   34    -89.2   +108.0    533.3   0.24
+  +320.60  2   34    -89.2   +108.0    533.3   0.12
+  +330.60  1   35    -89.1   +108.0    533.3   0.13
+  +330.60  2   35    -89.1   +108.0    533.3   0.20
+  +340.60  1   36    -89.1   +108.0    533.4   0.27
+  +340.60  2   36    -89.1   +108.0    533.4   0.38
+  +350.60  1   37    -89.0   +108.0    533.4   0.40
+  +350.60  2   37    -89.0   +108.0    533.4   0.32
+  +360.60  1   38    -89.0   +108.0    533.4   0.23
+  +360.60  2   38    -89.0   +108.0    533.4   0.14
+  +370.60  1   39    -88.9   +108.0    533.4   0.13
+  +370.60  2   39    -88.9   +108.0    533.4   0.30
+  +380.60  1   40    -88.9   +108.0    533.4   0.20
+  +380.60  2   40    -88.9   +108.0    533.4   0.22
+  +390.60  1   41    -88.8   +108.1    533.4   0.15
+  +390.60  2   41    -88.8   +108.1    533.4   0.16
+  +400.60  1   42    -88.8   +108.1    533.5   0.27
+  +400.60  2   42    -88.8   +108.1    533.5   0.11
+  +410.60  1   43    -88.8   +108.1    533.5   0.11
+  +410.60  2   43    -88.8   +108.1    533.5   0.25
+  +420.60  1   44    -88.8   +108.1    533.5   0.07
+  +420.60  2   44    -88.8   +108.1    533.5   0.19
+  +430.60  1   45    -88.7   +108.1    533.5   0.22
+  +430.60  2   45    -88.7   +108.1    533.5   0.05
+  +440.60  1   46    -88.7   +108.1    533.5   0.18
+  +440.60  2   46    -88.7   +108.1    533.5   0.06
+  +450.60  1   47    -88.8   +108.1    533.5   0.32
+  +450.60  2   47    -88.8   +108.1    533.5   0.07
+  +460.60  1   48    -88.8   +108.1    533.5   0.19
+  +460.60  2   48    -88.8   +108.1    533.5   0.16
+  +470.60  1   49    -88.8   +108.1    533.5   0.30
+  +470.60  2   49    -88.8   +108.1    533.5   0.10
+  +480.60  1   50    -88.8   +108.1    533.5   0.14
+  +480.60  2   50    -88.8   +108.1    533.5   0.16
+  +490.60  1   51    -88.8   +108.1    533.5   0.18
+  +490.60  2   51    -88.8   +108.1    533.5   0.29
+  +500.60  1   52    -88.9   +108.1    533.5   0.30
+  +500.60  2   52    -88.9   +108.1    533.5   0.14
+  +510.60  1   53    -88.9   +108.1    533.5   0.14
+  +510.60  2   53    -88.9   +108.1    533.5   0.14
+  +520.60  1   54    -89.0   +108.1    533.5   0.19
+  +520.60  2   54    -89.0   +108.1    533.5   0.17
+  +530.60  1   55    -89.0   +108.1    533.5   0.09
+  +530.60  2   55    -89.0   +108.1    533.5   0.09
+  +540.60  1   56    -89.0   +108.1    533.6   0.45
+  +540.60  2   56    -89.0   +108.1    533.6   0.11
+  +550.60  1   57    -89.0   +108.1    533.7   0.16
+  +550.60  2   57    -89.0   +108.1    533.7   0.19
+  +560.60  1   58    -89.0   +108.1    533.8   0.46
+  +560.60  2   58    -89.0   +108.1    533.8   0.05
+  +570.60  1   59    -89.0   +108.1    533.9   0.08
+  +570.60  2   59    -89.0   +108.1    533.9   0.01
+  +580.60  1   60    -89.0   +108.1    534.1   0.08
+  +580.60  2   60    -89.0   +108.1    534.1   0.22
+  +590.60  1   61    -88.9   +108.2    534.3   0.14
+  +590.60  2   61    -88.9   +108.2    534.3   0.14
+  launch at -30.0 ms: 0.03 m/s (0.1 km/h), launch angle -2.8 deg, direction -15.5 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -19.40  1    0    0.14  shot rejected                       
+   -19.40  2    0    0.19  shot rejected                       
+    -9.40  1    1    0.11  shot rejected                       
+    -9.40  2    1    0.31  shot rejected                       
+    +0.60  1    2    0.40  shot rejected                       
+    +0.60  2    2    0.36  shot rejected                       
+   +10.60  1    3    0.11  shot rejected                       
+   +10.60  2    3    0.29  shot rejected                       
+   +20.60  1    4    0.28  shot rejected                       
+   +20.60  2    4    0.13  shot rejected                       
+   +30.60  1    5    0.18  shot rejected                       
+   +30.60  2    5    0.35  shot rejected                       
+   +40.60  1    6    0.16  shot rejected                       
+   +40.60  2    6    0.36  shot rejected                       
+   +50.60  1    7    0.11  shot rejected                       
+   +50.60  2    7    0.29  shot rejected                       
+   +60.60  1    8    0.12  shot rejected                       
+   +60.60  2    8    0.12  shot rejected                       
+   +70.60  1    9    0.33  shot rejected                       
+   +70.60  2    9    0.22  shot rejected                       
+   +80.60  1   10    0.21  shot rejected                       
+   +80.60  2   10    0.36  shot rejected                       
+   +90.60  1   11    0.33  shot rejected                       
+   +90.60  2   11    0.26  shot rejected                       
+  +100.60  1   12    0.14  shot rejected                       
+  +100.60  2   12    0.20  shot rejected                       
+  +110.60  1   13    0.21  shot rejected                       
+  +110.60  2   13    0.33  shot rejected                       
+  +120.60  1   14    3.24  centre flagged                      
+  +120.60  2   14    0.12  shot rejected                       
+  +130.60  1   15    0.23  shot rejected                       
+  +130.60  2   15    0.10  shot rejected                       
+  +140.60  1   16    0.16  shot rejected                       
+  +140.60  2   16    0.03  shot rejected                       
+  +150.60  1   17    0.21  shot rejected                       
+  +150.60  2   17    0.33  shot rejected                       
+  +160.60  1   18    0.20  shot rejected                       
+  +160.60  2   18    0.04  shot rejected                       
+  +170.60  1   19    0.31  shot rejected                       
+  +170.60  2   19    0.25  shot rejected                       
+  +180.60  1   20    0.18  shot rejected                       
+  +180.60  2   20    0.39  shot rejected                       
+  +190.60  1   21    0.24  shot rejected                       
+  +190.60  2   21    0.13  shot rejected                       
+  +200.60  1   22    0.48  shot rejected                       
+  +200.60  2   22    0.35  shot rejected                       
+  +210.60  1   23    0.45  shot rejected                       
+  +210.60  2   23    0.24  shot rejected                       
+  +220.60  1   24    0.38  shot rejected                       
+  +220.60  2   24    0.40  shot rejected                       
+  +230.60  1   25    0.23  shot rejected                       
+  +230.60  2   25    0.27  shot rejected                       
+  +240.60  1   26    0.14  shot rejected                       
+  +240.60  2   26    0.22  shot rejected                       
+  +250.60  1   27    0.33  shot rejected                       
+  +250.60  2   27    0.26  shot rejected                       
+  +260.60  1   28    0.17  shot rejected                       
+  +260.60  2   28    0.16  shot rejected                       
+  +270.60  1   29    0.22  shot rejected                       
+  +270.60  2   29    0.20  shot rejected                       
+  +280.60  1   30    0.30  shot rejected                       
+  +280.60  2   30    0.18  shot rejected                       
+  +290.60  1   31    0.14  shot rejected                       
+  +290.60  2   31    0.13  shot rejected                       
+  +300.60  1   32    0.17  shot rejected                       
+  +300.60  2   32    0.26  shot rejected                       
+  +310.60  1   33    0.12  shot rejected                       
+  +310.60  2   33    0.34  shot rejected                       
+  +320.60  1   34    0.25  shot rejected                       
+  +320.60  2   34    0.12  shot rejected                       
+  +330.60  1   35    0.13  shot rejected                       
+  +330.60  2   35    0.21  shot rejected                       
+  +340.60  1   36    0.28  shot rejected                       
+  +340.60  2   36    0.40  shot rejected                       
+  +350.60  1   37    0.41  shot rejected                       
+  +350.60  2   37    0.32  shot rejected                       
+  +360.60  1   38    0.23  shot rejected                       
+  +360.60  2   38    0.14  shot rejected                       
+  +370.60  1   39    0.14  shot rejected                       
+  +370.60  2   39    0.31  shot rejected                       
+  +380.60  1   40    0.21  shot rejected                       
+  +380.60  2   40    0.23  shot rejected                       
+  +390.60  1   41    0.15  shot rejected                       
+  +390.60  2   41    0.17  shot rejected                       
+  +400.60  1   42    0.28  shot rejected                       
+  +400.60  2   42    0.11  shot rejected                       
+  +410.60  1   43    0.12  shot rejected                       
+  +410.60  2   43    0.25  shot rejected                       
+  +420.60  1   44    0.08  shot rejected                       
+  +420.60  2   44    0.19  shot rejected                       
+  +430.60  1   45    0.23  shot rejected                       
+  +430.60  2   45    0.05  shot rejected                       
+  +440.60  1   46    0.19  shot rejected                       
+  +440.60  2   46    0.06  shot rejected                       
+  +450.60  1   47    0.33  shot rejected                       
+  +450.60  2   47    0.07  shot rejected                       
+  +460.60  1   48    0.20  shot rejected                       
+  +460.60  2   48    0.17  shot rejected                       
+  +470.60  1   49    0.32  shot rejected                       
+  +470.60  2   49    0.10  shot rejected                       
+  +480.60  1   50    0.15  shot rejected                       
+  +480.60  2   50    0.17  shot rejected                       
+  +490.60  1   51    0.19  shot rejected                       
+  +490.60  2   51    0.31  shot rejected                       
+  +500.60  1   52    0.31  shot rejected                       
+  +500.60  2   52    0.15  shot rejected                       
+  +510.60  1   53    0.15  shot rejected                       
+  +510.60  2   53    0.15  shot rejected                       
+  +520.60  1   54    0.20  shot rejected                       
+  +520.60  2   54    0.19  shot rejected                       
+  +530.60  1   55    0.10  shot rejected                       
+  +530.60  2   55    0.10  shot rejected                       
+  +540.60  1   56    0.47  shot rejected                       
+  +540.60  2   56    0.12  shot rejected                       
+  +550.60  1   57    0.16  shot rejected                       
+  +550.60  2   57    0.20  shot rejected                       
+  +560.60  1   58    0.48  shot rejected                       
+  +560.60  2   58    0.06  shot rejected                       
+  +570.60  1   59    0.09  shot rejected                       
+  +570.60  2   59    0.01  shot rejected                       
+  +580.60  1   60    0.10  shot rejected                       
+  +580.60  2   60    0.26  shot rejected                       
+  +590.60  1   61    0.22  shot rejected                       
+  +590.60  2   61    0.18  shot rejected                       
+  0 of 124 images oriented, 1 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: launch speed 0.03 m/s (need > 0.30) - not oriented, no spin
+
+shot 8 at 44.859 s, ball at rest X -89 Y +108 Z 531 mm: 311 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 60 images (48 in the fit), across-ray rms 0.30 mm
+  sliding until +107.8 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +0.30  1    2    -80.9   +107.5    531.7   0.89
+   +10.30  1    3    -65.2   +107.6    531.3   0.07
+   +10.30  2    3    -65.2   +107.6    531.3   0.17
+   +20.30  1    4    -49.9   +107.6    530.9   0.19
+   +20.30  2    4    -49.9   +107.6    530.9   0.33
+   +30.30  1    5    -35.0   +107.7    530.5   0.11
+   +30.30  2    5    -35.0   +107.7    530.5   0.17
+   +40.30  1    6    -20.4   +107.7    530.2   0.18
+   +40.30  2    6    -20.4   +107.7    530.2   0.22
+   +50.30  1    7     -6.2   +107.7    529.9   0.17
+   +50.30  2    7     -6.2   +107.7    529.9   0.23
+   +60.30  1    8     +7.6   +107.6    529.6   0.21
+   +60.30  2    8     +7.6   +107.6    529.6   0.14
+   +70.30  1    9    +21.0   +107.6    529.4   0.18
+   +70.30  2    9    +21.0   +107.6    529.4   0.38
+   +80.30  1   10    +34.1   +107.5    529.3   0.10
+   +80.30  2   10    +34.1   +107.5    529.3   0.32
+   +90.30  1   11    +46.7   +107.3    529.2   0.03
+   +90.30  2   11    +46.7   +107.3    529.2   0.09
+  +100.30  1   12    +59.0   +107.2    529.1   0.14
+  +100.30  2   12    +59.0   +107.2    529.1   0.20
+  +110.30  1   13    +70.9   +107.0    529.1   0.10
+  +110.30  2   13    +70.9   +107.0    529.1   0.33
+  +120.30  1   14    +82.7   +106.8    529.0   0.11
+  +120.30  2   14    +82.7   +106.8    529.0   0.38
+  +130.30  1   15    +94.4   +106.6    528.9   0.14
+  +130.30  2   15    +94.4   +106.6    528.9   0.40
+  +140.30  1   16   +106.1   +106.5    528.8   0.37
+  +140.30  2   16   +106.1   +106.5    528.8   0.02
+  +150.30  1   17   +117.7   +106.3    528.6   0.56
+  +150.30  2   17   +117.7   +106.3    528.6   0.67
+  +160.30  1   18   +129.2   +106.2    528.3   0.39
+  +160.30  2   18   +129.2   +106.2    528.3   0.11
+  +170.30  1   19   +140.7   +106.0    528.0   0.23
+  +170.30  2   19   +140.7   +106.0    528.0   0.14
+  +180.30  1   20   +152.2   +105.9    527.6   0.39
+  +180.30  2   20   +152.2   +105.9    527.6   0.27
+  +190.30  1   21   +163.6   +105.8    527.1   0.37
+  +190.30  2   21   +163.6   +105.8    527.1   0.05
+  +200.30  1   22   +174.9   +105.7    526.7   3.50
+  +200.30  2   22   +174.9   +105.7    526.7   0.29
+  +210.30  1   23   +186.2   +105.6    526.1   0.39
+  +210.30  2   23   +186.2   +105.6    526.1   0.53
+  +220.30  1   24   +197.4   +105.5    525.5   4.35
+  +220.30  2   24   +197.4   +105.5    525.5   0.37
+  +230.30  1   25   +208.6   +105.4    524.9   0.37
+  +230.30  2   25   +208.6   +105.4    524.9   0.29
+  +240.30  1   26   +219.7   +105.3    524.2   3.52
+  +240.30  2   26   +219.7   +105.3    524.2   4.11
+  +250.30  1   27   +230.8   +105.3    523.4   0.19
+  +250.30  2   27   +230.8   +105.3    523.4   1.00
+  +260.30  1   28   +241.8   +105.2    522.6   7.35
+  +260.30  2   28   +241.8   +105.2    522.6   1.69
+  +270.30  1   29   +252.7   +105.2    521.7   3.53
+  +270.30  2   29   +252.7   +105.2    521.7   0.54
+  +280.30  1   30   +263.6   +105.1    520.8   0.48
+  +300.30  1   32   +285.3   +105.1    518.8   3.76
+  +310.30  1   33   +296.0   +105.1    517.7   0.25
+  +320.30  1   34   +306.7   +105.1    516.5   2.33
+  +340.30  1   36   +327.9   +105.1    514.1   1.56
+  launch at -4.6 ms: 1.61 m/s (5.8 km/h), launch angle -0.8 deg, direction +1.8 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +0.30  1    2    0.89  centre flagged                      
+   +10.30  1    3    0.14  oriented (4 marks, rms 0.45 deg)    sliding, not fitted
+   +10.30  2    3    0.27  orientation refused: best pose leaves a dot where a cross belongs  
+   +20.30  1    4    0.25  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +20.30  2    4    0.39  oriented (4 marks, rms 0.57 deg)    sliding, not fitted
+   +30.30  1    5    0.13  oriented (4 marks, rms 0.31 deg)    sliding, not fitted
+   +30.30  2    5    0.19  oriented (4 marks, rms 0.61 deg)    sliding, not fitted
+   +40.30  1    6    0.19  orientation refused: best pose leaves a dot where a cross belongs  
+   +40.30  2    6    0.23  oriented (4 marks, rms 0.50 deg)    sliding, not fitted
+   +50.30  1    7    0.19  oriented (6 marks, rms 0.78 deg)    sliding, not fitted
+   +50.30  2    7    0.24  orientation refused: best pose leaves a cross where a bar belongs  
+   +60.30  1    8    0.24  orientation refused: best pose leaves a dot where a bar belongs  
+   +60.30  2    8    0.15  orientation refused: best pose leaves a cross where a bar belongs  
+   +70.30  1    9    0.21  orientation refused: best pose leaves a cross where a bar belongs  
+   +70.30  2    9    0.41  oriented (5 marks, rms 0.59 deg)    sliding, not fitted
+   +80.30  1   10    0.11  orientation refused: best pose leaves a dot where a cross belongs  
+   +80.30  2   10    0.35  oriented (4 marks, rms 1.12 deg)    sliding, not fitted
+   +90.30  1   11    0.03  oriented (5 marks, rms 1.54 deg)    sliding, not fitted
+   +90.30  2   11    0.10  oriented (5 marks, rms 1.09 deg)    sliding, not fitted
+  +100.30  1   12    0.15  oriented (5 marks, rms 1.10 deg)    sliding, not fitted
+  +100.30  2   12    0.22  orientation refused: best pose leaves a dot where a cross belongs  
+  +110.30  1   13    0.10  orientation refused: best pose leaves a dot where a cross belongs  
+  +110.30  2   13    0.35  orientation refused: best pose leaves a bar where a dot belongs  
+  +120.30  1   14    0.11  oriented (4 marks, rms 0.96 deg)    used
+  +120.30  2   14    0.40  oriented (4 marks, rms 0.68 deg)    used
+  +130.30  1   15    0.16  oriented (4 marks, rms 1.03 deg)    used
+  +130.30  2   15    0.44  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +140.30  1   16    0.38  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +140.30  2   16    0.02  oriented (4 marks, rms 0.62 deg)    used
+  +150.30  1   17    0.63  oriented (5 marks, rms 0.58 deg)    dropped, miss 1.4 deg
+  +150.30  2   17    0.71  oriented (5 marks, rms 1.08 deg)    dropped, miss 2.2 deg
+  +160.30  1   18    0.41  oriented (4 marks, rms 0.50 deg)    used
+  +160.30  2   18    0.11  oriented (5 marks, rms 0.84 deg)    used
+  +170.30  1   19    0.25  orientation refused: best pose leaves a dot where a cross belongs  
+  +170.30  2   19    0.15  oriented (4 marks, rms 0.88 deg)    used
+  +180.30  1   20    0.41  orientation refused: best pose leaves a dot where a cross belongs  
+  +180.30  2   20    0.29  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +190.30  1   21    0.40  orientation refused: best pose leaves a dot where a cross belongs  
+  +190.30  2   21    0.05  orientation refused: best pose leaves a dot where a cross belongs  
+  +200.30  1   22    3.23  centre flagged                      
+  +200.30  2   22    0.31  orientation refused: best pose leaves a dot where a cross belongs  
+  +210.30  1   23    0.41  oriented (5 marks, rms 1.38 deg)    used
+  +210.30  2   23    0.57  orientation refused: best pose leaves a dot where a cross belongs  
+  +220.30  1   24    3.88  centre flagged                      
+  +220.30  2   24    0.40  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +230.30  1   25    0.46  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +230.30  2   25    0.34  oriented (5 marks, rms 1.15 deg)    used
+  +240.30  1   26    3.24  centre flagged                      
+  +240.30  2   26    3.57  centre flagged                      
+  +250.30  1   27    0.22  orientation refused: only 2 classified marks  
+  +250.30  2   27    1.00  centre flagged                      
+  +260.30  1   28    5.94  centre flagged                      
+  +260.30  2   28    1.75  centre flagged                      
+  +270.30  1   29    3.25  centre flagged                      
+  +270.30  2   29    0.69  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +280.30  1   30    0.66  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +300.30  1   32    3.41  centre flagged                      
+  +310.30  1   33    0.59  orientation refused: best pose leaves a bar where a cross belongs  
+  +320.30  1   34    2.26  centre flagged                      
+  +340.30  1   36    1.36  centre flagged                      
+  22 of 60 images oriented, 12 not oriented for their centre (LOO > 0.8 mm)
+  assumption: rate < 3000 rpm (--max-rpm)
+  spin (rolling model, 9 poses, rms 0.83 deg, 2 dropped), against the launch direction:
+  fine      515 rpm  back   -515  side     -5  tilt -179.4 deg  rifle    +2
+  coarse    502 rpm +- 15  back   -502  side     -6  tilt -179.3 deg  rifle    +7
+  compare at the window midpoint +170.3 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   1.148 m/s  angle +0.25 deg  direction +1.78 deg  across rms 0.30 mm
+  cone centres triangulated pairwise: 21 pairs
+    cone   1.164 m/s  angle -0.06 deg  direction -0.05 deg  across rms 0.24 mm
+    difference, judged against the cone centres: speed -1.41 %, angle +0.31 deg, direction +1.83 deg
+  stereo for the record (strobe_event.flight, Hough circles): 24 positions, 6 dropped by fit_motion, 18 inliers at the ray fit's periods
+    stereo 1.142 m/s  angle +0.47 deg  direction +1.89 deg  across rms 0.73 mm
+    difference against the Hough stereo: speed +0.50 %, angle -0.22 deg, direction -0.11 deg
+     t ms   k   cone point from: ray track mm  own fit mm
+   +10.30    3                           0.7         0.4
+   +20.30    4                           0.6         0.3
+   +30.30    5                           0.7         0.6
+   +40.30    6                           0.2         0.5
+   +50.30    7                           0.2         0.7
+   +60.30    8                           0.7         0.1
+   +70.30    9                           1.1         0.4
+   +80.30   10                           0.2         0.6
+   +90.30   11                           0.7         0.2
+  +100.30   12                           1.2         1.4
+  +110.30   13                           1.2         1.5
+  +120.30   14                           1.2         0.6
+  +130.30   15                           3.9         4.8
+  +140.30   16                           0.3         1.3
+  +150.30   17                           6.3         5.3
+  +160.30   18                           0.2         0.7
+  +170.30   19                           0.7         0.3
+  +180.30   20                           0.8         0.8
+  +190.30   21                           1.0         0.4
+  +210.30   23                           1.9         0.5
+  +230.30   25                           5.3         0.7
+     t ms   k   stereo point from: ray track mm  own fit mm
+   +10.30    3                           5.4         1.2
+   +20.30    4                           3.2         5.8
+   +30.30    5                          15.3        14.1
+   +40.30    6                           8.4         8.6
+   +50.30    7                           3.0         3.6
+   +60.30    8                           9.4         8.5
+   +70.30    9                           1.9         1.0
+   +80.30   10                           2.7         2.1
+  +100.30   12                           7.6         6.6
+  +110.30   13                           7.0         4.8
+  +120.30   14                           1.9         4.9
+  +130.30   15                          13.2         8.7
+  +140.30   16                           8.3         3.0
+  +150.30   17                           8.9        14.7
+  +170.30   19                           9.0         2.6
+  +180.30   20                          11.7         5.4
+  +190.30   21                           1.8         4.4
+  +270.30   29                           4.2         0.5
+
+shot 9 at 50.720 s, ball at rest X -116 Y +107 Z 488 mm: 5340 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 116 images (83 in the fit), across-ray rms 0.20 mm
+  sliding until +332.5 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -20.00  1    0   -113.7   +105.4    449.8   0.10
+   -10.00  1    1   -113.6   +105.3    447.7   0.31
+   -10.00  2    1   -113.6   +105.3    447.7   0.29
+    +0.00  1    2   -113.6   +105.3    445.7   0.09
+   +10.00  1    3   -113.5   +105.2    443.6   0.07
+   +20.00  1    4   -113.4   +105.1    441.6   0.16
+   +20.00  2    4   -113.4   +105.1    441.6   0.12
+   +30.00  1    5   -113.4   +105.0    439.6   0.14
+   +30.00  2    5   -113.4   +105.0    439.6   0.15
+   +40.00  1    6   -113.3   +105.0    437.6   0.14
+   +40.00  2    6   -113.3   +105.0    437.6   0.09
+   +50.00  1    7   -113.2   +104.9    435.6   0.13
+   +50.00  2    7   -113.2   +104.9    435.6   0.09
+   +60.00  1    8   -113.2   +104.8    433.7   0.31
+   +70.00  1    9   -113.1   +104.8    431.7   0.23
+   +70.00  2    9   -113.1   +104.8    431.7   0.39
+   +80.00  1   10   -113.0   +104.7    429.8   0.16
+   +90.00  1   11   -112.9   +104.6    427.9   1.18
+   +90.00  2   11   -112.9   +104.6    427.9   0.13
+  +100.00  2   12   -112.8   +104.6    426.0   -
+  +110.00  1   13   -112.8   +104.5    424.1   0.13
+  +110.00  2   13   -112.8   +104.5    424.1   4.08
+  +120.00  2   14   -112.7   +104.4    422.2   8.37
+  +130.00  2   15   -112.6   +104.4    420.4   -
+  +140.00  1   16   -112.5   +104.3    418.5   0.54
+  +140.00  2   16   -112.5   +104.3    418.5   0.19
+  +150.00  1   17   -112.4   +104.2    416.7   -
+  +150.00  2   17   -112.4   +104.2    416.7   4.08
+  +160.00  1   18   -112.2   +104.2    414.9   6.99
+  +160.00  2   18   -112.2   +104.2    414.9   -
+  +170.00  1   19   -112.1   +104.1    413.2   4.23
+  +170.00  2   19   -112.1   +104.1    413.2   0.31
+  +180.00  1   20   -112.0   +104.0    411.4   0.53
+  +180.00  2   20   -112.0   +104.0    411.4   0.13
+  +190.00  1   21   -111.9   +104.0    409.7   0.25
+  +190.00  2   21   -111.9   +104.0    409.7   4.18
+  +200.00  2   22   -111.8   +103.9    407.9   0.12
+  +210.00  1   23   -111.6   +103.9    406.2   7.16
+  +210.00  2   23   -111.6   +103.9    406.2   0.26
+  +220.00  1   24   -111.5   +103.8    404.5   0.04
+  +220.00  2   24   -111.5   +103.8    404.5   0.10
+  +230.00  1   25   -111.4   +103.8    402.8   0.15
+  +230.00  2   25   -111.4   +103.8    402.8   -
+  +240.00  1   26   -111.2   +103.7    401.2   0.06
+  +240.00  2   26   -111.2   +103.7    401.2   2.64
+  +250.00  1   27   -111.1   +103.6    399.5   4.40
+  +260.00  1   28   -111.0   +103.6    397.9   3.68
+  +260.00  2   28   -111.0   +103.6    397.9   0.30
+  +270.00  1   29   -110.8   +103.5    396.3   0.30
+  +270.00  2   29   -110.8   +103.5    396.3   -
+  +280.00  1   30   -110.7   +103.5    394.7   0.25
+  +280.00  2   30   -110.7   +103.5    394.7   0.12
+  +290.00  1   31   -110.5   +103.4    393.1   0.35
+  +290.00  2   31   -110.5   +103.4    393.1   -
+  +300.00  1   32   -110.3   +103.4    391.6   0.22
+  +300.00  2   32   -110.3   +103.4    391.6   0.28
+  +310.00  1   33   -110.2   +103.3    390.0   0.19
+  +310.00  2   33   -110.2   +103.3    390.0   -
+  +320.00  1   34   -110.0   +103.3    388.5   6.06
+  +320.00  2   34   -110.0   +103.3    388.5   -
+  +330.00  1   35   -109.8   +103.2    387.0   0.32
+  +330.00  2   35   -109.8   +103.2    387.0   0.16
+  +340.00  1   36   -109.7   +103.2    385.5   6.17
+  +340.00  2   36   -109.7   +103.2    385.5   0.07
+  +350.00  1   37   -109.5   +103.2    384.0   0.27
+  +350.00  2   37   -109.5   +103.2    384.0   0.12
+  +360.00  1   38   -109.4   +103.1    382.6   0.36
+  +360.00  2   38   -109.4   +103.1    382.6   0.18
+  +370.00  1   39   -109.2   +103.1    381.2   0.14
+  +370.00  2   39   -109.2   +103.1    381.2   5.03
+  +380.00  1   40   -109.1   +103.0    379.8   0.09
+  +380.00  2   40   -109.1   +103.0    379.8   0.08
+  +390.00  1   41   -109.0   +103.0    378.4   0.07
+  +390.00  2   41   -109.0   +103.0    378.4   0.12
+  +400.00  1   42   -108.9   +102.9    377.1   0.04
+  +400.00  2   42   -108.9   +102.9    377.1   0.18
+  +410.00  1   43   -108.8   +102.9    375.8   0.09
+  +410.00  2   43   -108.8   +102.9    375.8   0.17
+  +420.00  1   44   -108.8   +102.9    374.5   0.02
+  +420.00  2   44   -108.8   +102.9    374.5   0.27
+  +430.00  1   45   -108.7   +102.8    373.3   0.13
+  +430.00  2   45   -108.7   +102.8    373.3   0.10
+  +440.00  1   46   -108.7   +102.8    372.0   0.16
+  +440.00  2   46   -108.7   +102.8    372.0   0.03
+  +450.00  1   47   -108.6   +102.8    370.8   0.19
+  +450.00  2   47   -108.6   +102.8    370.8   0.16
+  +460.00  1   48   -108.6   +102.7    369.7   0.15
+  +460.00  2   48   -108.6   +102.7    369.7   0.17
+  +470.00  1   49   -108.6   +102.7    368.5   0.14
+  +470.00  2   49   -108.6   +102.7    368.5   0.25
+  +480.00  1   50   -108.6   +102.7    367.4   0.14
+  +480.00  2   50   -108.6   +102.7    367.4   0.09
+  +490.00  1   51   -108.6   +102.7    366.3   0.17
+  +490.00  2   51   -108.6   +102.7    366.3   0.12
+  +500.00  1   52   -108.7   +102.6    365.2   0.21
+  +500.00  2   52   -108.7   +102.6    365.2   0.17
+  +510.00  1   53   -108.7   +102.6    364.2   0.13
+  +510.00  2   53   -108.7   +102.6    364.2   0.33
+  +520.00  1   54   -108.8   +102.6    363.1   0.21
+  +520.00  2   54   -108.8   +102.6    363.1   -
+  +530.00  1   55   -108.8   +102.6    362.1   0.09
+  +530.00  2   55   -108.8   +102.6    362.1   0.08
+  +540.00  1   56   -108.9   +102.5    361.2   0.14
+  +540.00  2   56   -108.9   +102.5    361.2   0.12
+  +550.00  1   57   -109.0   +102.5    360.2   0.16
+  +550.00  2   57   -109.0   +102.5    360.2   0.13
+  +560.00  1   58   -109.1   +102.5    359.3   0.12
+  +560.00  2   58   -109.1   +102.5    359.3   5.47
+  +570.00  1   59   -109.3   +102.5    358.4   5.40
+  +570.00  2   59   -109.3   +102.5    358.4   3.95
+  +580.00  1   60   -109.4   +102.5    357.5   5.71
+  +580.00  2   60   -109.4   +102.5    357.5   0.72
+  +590.00  1   61   -109.5   +102.4    356.7   5.00
+  +590.00  2   61   -109.5   +102.4    356.7   2.81
+  +600.00  1   62   -109.7   +102.4    355.9   8.09
+  +600.00  2   62   -109.7   +102.4    355.9   -
+  launch at -30.0 ms: 0.21 m/s (0.8 km/h), launch angle +0.5 deg, direction +88.8 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -20.00  1    0    0.12  shot rejected                       
+   -10.00  1    1    0.37  shot rejected                       
+   -10.00  2    1    0.41  shot rejected                       
+    +0.00  1    2    0.10  shot rejected                       
+   +10.00  1    3    0.08  shot rejected                       
+   +20.00  1    4    0.17  shot rejected                       
+   +20.00  2    4    0.14  shot rejected                       
+   +30.00  1    5    0.14  shot rejected                       
+   +30.00  2    5    0.16  shot rejected                       
+   +40.00  1    6    0.15  shot rejected                       
+   +40.00  2    6    0.10  shot rejected                       
+   +50.00  1    7    0.13  shot rejected                       
+   +50.00  2    7    0.09  shot rejected                       
+   +60.00  1    8    0.33  shot rejected                       
+   +70.00  1    9    0.24  shot rejected                       
+   +70.00  2    9    0.41  shot rejected                       
+   +80.00  1   10    0.17  shot rejected                       
+   +90.00  1   11    1.18  centre flagged                      
+   +90.00  2   11    0.14  shot rejected                       
+  +100.00  2   12       -  cone refused                        
+  +110.00  1   13    0.14  shot rejected                       
+  +110.00  2   13    3.83  centre flagged                      
+  +120.00  2   14    7.77  centre flagged                      
+  +130.00  2   15       -  cone refused                        
+  +140.00  1   16    0.58  shot rejected                       
+  +140.00  2   16    0.21  shot rejected                       
+  +150.00  1   17       -  cone refused                        
+  +150.00  2   17    4.60  centre flagged                      
+  +160.00  1   18    6.63  centre flagged                      
+  +160.00  2   18       -  cone refused                        
+  +170.00  1   19    4.53  centre flagged                      
+  +170.00  2   19    0.34  shot rejected                       
+  +180.00  1   20    0.58  shot rejected                       
+  +180.00  2   20    0.14  shot rejected                       
+  +190.00  1   21    0.27  shot rejected                       
+  +190.00  2   21    4.58  centre flagged                      
+  +200.00  2   22    0.13  shot rejected                       
+  +210.00  1   23    6.54  centre flagged                      
+  +210.00  2   23    0.28  shot rejected                       
+  +220.00  1   24    0.04  shot rejected                       
+  +220.00  2   24    0.11  shot rejected                       
+  +230.00  1   25    0.16  shot rejected                       
+  +230.00  2   25       -  cone refused                        
+  +240.00  1   26    0.07  shot rejected                       
+  +240.00  2   26    2.59  centre flagged                      
+  +250.00  1   27    4.09  centre flagged                      
+  +260.00  1   28    3.52  centre flagged                      
+  +260.00  2   28    0.31  shot rejected                       
+  +270.00  1   29    0.31  shot rejected                       
+  +270.00  2   29       -  cone refused                        
+  +280.00  1   30    0.26  shot rejected                       
+  +280.00  2   30    0.12  shot rejected                       
+  +290.00  1   31    0.38  shot rejected                       
+  +290.00  2   31       -  cone refused                        
+  +300.00  1   32    0.23  shot rejected                       
+  +300.00  2   32    0.29  shot rejected                       
+  +310.00  1   33    0.20  shot rejected                       
+  +310.00  2   33       -  cone refused                        
+  +320.00  1   34    5.88  centre flagged                      
+  +320.00  2   34       -  cone refused                        
+  +330.00  1   35    0.33  shot rejected                       
+  +330.00  2   35    0.17  shot rejected                       
+  +340.00  1   36    5.85  centre flagged                      
+  +340.00  2   36    0.07  shot rejected                       
+  +350.00  1   37    0.28  shot rejected                       
+  +350.00  2   37    0.12  shot rejected                       
+  +360.00  1   38    0.38  shot rejected                       
+  +360.00  2   38    0.19  shot rejected                       
+  +370.00  1   39    0.15  shot rejected                       
+  +370.00  2   39    4.98  centre flagged                      
+  +380.00  1   40    0.09  shot rejected                       
+  +380.00  2   40    0.08  shot rejected                       
+  +390.00  1   41    0.08  shot rejected                       
+  +390.00  2   41    0.13  shot rejected                       
+  +400.00  1   42    0.04  shot rejected                       
+  +400.00  2   42    0.19  shot rejected                       
+  +410.00  1   43    0.09  shot rejected                       
+  +410.00  2   43    0.18  shot rejected                       
+  +420.00  1   44    0.02  shot rejected                       
+  +420.00  2   44    0.29  shot rejected                       
+  +430.00  1   45    0.14  shot rejected                       
+  +430.00  2   45    0.11  shot rejected                       
+  +440.00  1   46    0.17  shot rejected                       
+  +440.00  2   46    0.04  shot rejected                       
+  +450.00  1   47    0.20  shot rejected                       
+  +450.00  2   47    0.16  shot rejected                       
+  +460.00  1   48    0.16  shot rejected                       
+  +460.00  2   48    0.18  shot rejected                       
+  +470.00  1   49    0.15  shot rejected                       
+  +470.00  2   49    0.26  shot rejected                       
+  +480.00  1   50    0.15  shot rejected                       
+  +480.00  2   50    0.10  shot rejected                       
+  +490.00  1   51    0.18  shot rejected                       
+  +490.00  2   51    0.12  shot rejected                       
+  +500.00  1   52    0.22  shot rejected                       
+  +500.00  2   52    0.18  shot rejected                       
+  +510.00  1   53    0.14  shot rejected                       
+  +510.00  2   53    0.36  shot rejected                       
+  +520.00  1   54    0.23  shot rejected                       
+  +520.00  2   54       -  cone refused                        
+  +530.00  1   55    0.09  shot rejected                       
+  +530.00  2   55    0.09  shot rejected                       
+  +540.00  1   56    0.17  shot rejected                       
+  +540.00  2   56    0.14  shot rejected                       
+  +550.00  1   57    0.19  shot rejected                       
+  +550.00  2   57    0.18  shot rejected                       
+  +560.00  1   58    0.16  shot rejected                       
+  +560.00  2   58    3.22  centre flagged                      
+  +570.00  1   59    2.73  centre flagged                      
+  +570.00  2   59    2.13  centre flagged                      
+  +580.00  1   60    2.18  centre flagged                      
+  +580.00  2   60    3.75  centre flagged                      
+  +590.00  1   61    6.03  centre flagged                      
+  +590.00  2   61    3.87  centre flagged                      
+  +600.00  1   62    1.78  centre flagged                      
+  +600.00  2   62       -  cone refused                        
+  0 of 116 images oriented, 22 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: launch speed 0.21 m/s (need > 0.30) - not oriented, no spin
+
+shot 10 at 51.951 s, ball at rest X -116 Y +107 Z 474 mm: 3430 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 79 images (0 in the fit), across-ray rms - mm
+  sliding until +115.5 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    -9.50  1    1   -421.9   +382.0   1806.9   0.13
+    -9.50  2    1   -421.9   +382.0   1806.9   205.86
+    +0.50  1    2   -375.8   +340.4   1613.9   25.32
+    +0.50  2    2   -375.8   +340.4   1613.9   182.17
+   +10.50  1    3   -333.6   +302.2   1436.9   0.98
+   +20.50  2    4   -295.3   +267.5   1275.9   118.42
+   +40.50  1    6   -230.1   +208.5   1001.8   0.37
+   +40.50  2    6   -230.1   +208.5   1001.8   77.98
+  +100.50  1   12   -126.9   +114.3    563.3   0.14
+  +110.50  2   13   -123.2   +110.7    546.2   8.62
+  +120.50  1   14   -122.8   +110.1    543.1   1.49
+  +130.50  1   15   -122.9   +109.9    542.0   2.09
+  +170.50  2   19   -123.3   +109.4    537.8   7.97
+  +190.50  2   21   -123.5   +109.1    536.0   1.19
+  +200.50  1   22   -123.5   +109.0    535.1   0.30
+  +210.50  1   23   -123.6   +108.9    534.2   0.51
+  +220.50  1   24   -123.7   +108.8    533.4   0.32
+  +230.50  1   25   -123.7   +108.7    532.6   0.09
+  +230.50  2   25   -123.7   +108.7    532.6   0.51
+  +240.50  1   26   -123.8   +108.6    531.8   0.35
+  +240.50  2   26   -123.8   +108.6    531.8   0.32
+  +250.50  1   27   -123.8   +108.5    531.0   0.35
+  +250.50  2   27   -123.8   +108.5    531.0   0.27
+  +260.50  1   28   -123.9   +108.4    530.3   0.21
+  +260.50  2   28   -123.9   +108.4    530.3   0.08
+  +270.50  1   29   -123.9   +108.3    529.6   0.46
+  +270.50  2   29   -123.9   +108.3    529.6   0.17
+  +280.50  1   30   -123.9   +108.2    529.0   0.31
+  +280.50  2   30   -123.9   +108.2    529.0   0.12
+  +290.50  1   31   -124.0   +108.2    528.4   0.32
+  +290.50  2   31   -124.0   +108.2    528.4   0.37
+  +300.50  1   32   -124.0   +108.1    527.8   5.19
+  +300.50  2   32   -124.0   +108.1    527.8   0.22
+  +310.50  2   33   -124.0   +108.0    527.2   0.10
+  +320.50  1   34   -124.0   +107.9    526.7   0.20
+  +320.50  2   34   -124.0   +107.9    526.7   0.38
+  +330.50  1   35   -124.0   +107.9    526.2   0.10
+  +330.50  2   35   -124.0   +107.9    526.2   0.27
+  +340.50  1   36   -124.0   +107.8    525.7   0.39
+  +340.50  2   36   -124.0   +107.8    525.7   0.24
+  +350.50  1   37   -124.0   +107.8    525.3   0.07
+  +350.50  2   37   -124.0   +107.8    525.3   0.43
+  +360.50  1   38   -124.0   +107.7    524.8   0.18
+  +360.50  2   38   -124.0   +107.7    524.8   0.15
+  +370.50  1   39   -124.0   +107.7    524.5   0.35
+  +370.50  2   39   -124.0   +107.7    524.5   0.20
+  +380.50  1   40   -124.0   +107.6    524.1   0.18
+  +380.50  2   40   -124.0   +107.6    524.1   0.08
+  +390.50  1   41   -123.9   +107.6    523.8   0.30
+  +400.50  1   42   -123.9   +107.5    523.5   0.35
+  +400.50  2   42   -123.9   +107.5    523.5   0.44
+  +410.50  1   43   -123.9   +107.5    523.2   1.32
+  +410.50  2   43   -123.9   +107.5    523.2   0.32
+  +420.50  1   44   -123.8   +107.5    523.0   5.39
+  +430.50  1   45   -123.8   +107.5    522.8   5.44
+  +430.50  2   45   -123.8   +107.5    522.8   0.24
+  +450.50  1   47   -123.7   +107.4    522.5   -
+  +450.50  2   47   -123.7   +107.4    522.5   0.20
+  +460.50  1   48   -123.6   +107.4    522.4   0.50
+  +460.50  2   48   -123.6   +107.4    522.4   0.27
+  +470.50  1   49   -123.5   +107.4    522.3   0.38
+  +470.50  2   49   -123.5   +107.4    522.3   0.08
+  +480.50  1   50   -123.5   +107.4    522.2   6.60
+  +490.50  1   51   -123.4   +107.4    522.2   7.13
+  +490.50  2   51   -123.4   +107.4    522.2   0.32
+  +500.50  1   52   -123.3   +107.4    522.2   0.62
+  +510.50  1   53   -123.2   +107.4    522.2   0.48
+  +510.50  2   53   -123.2   +107.4    522.2   0.15
+  +520.50  2   54   -123.1   +107.4    522.3   0.22
+  +530.50  1   55   -123.0   +107.4    522.4   0.22
+  +530.50  2   55   -123.0   +107.4    522.4   0.31
+  +540.50  1   56   -122.9   +107.5    522.5   0.30
+  +540.50  2   56   -122.9   +107.5    522.5   0.21
+  +550.50  1   57   -122.8   +107.5    522.7   0.18
+  +560.50  1   58   -122.7   +107.5    522.9   0.44
+  +570.50  1   59   -122.6   +107.6    523.1   0.23
+  +570.50  2   59   -122.6   +107.6    523.1   0.30
+  +580.50  1   60   -122.4   +107.6    523.3   0.35
+  +590.50  1   61   -122.3   +107.6    523.6   0.46
+  launch at +30.0 ms: 14.48 m/s (52.1 km/h), launch angle +10.2 deg, direction +76.6 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    -9.50  1    1    7.61  centre flagged                      
+    -9.50  2    1   94.86  centre flagged                      
+    +0.50  1    2    5.60  centre flagged                      
+    +0.50  2    2    5.58  centre flagged                      
+   +10.50  1    3    0.89  centre flagged                      
+   +20.50  2    4    4.91  centre flagged                      
+   +40.50  1    6    1.15  centre flagged                      
+   +40.50  2    6    5.26  centre flagged                      
+  +100.50  1   12    0.23  shot rejected                       
+  +110.50  2   13    6.44  centre flagged                      
+  +120.50  1   14    1.43  centre flagged                      
+  +130.50  1   15    1.53  centre flagged                      
+  +170.50  2   19    7.19  centre flagged                      
+  +190.50  2   21    1.19  centre flagged                      
+  +200.50  1   22    0.33  shot rejected                       
+  +210.50  1   23    0.55  shot rejected                       
+  +220.50  1   24    0.35  shot rejected                       
+  +230.50  1   25    0.09  shot rejected                       
+  +230.50  2   25    0.58  shot rejected                       
+  +240.50  1   26    0.37  shot rejected                       
+  +240.50  2   26    0.38  shot rejected                       
+  +250.50  1   27    0.37  shot rejected                       
+  +250.50  2   27    0.31  shot rejected                       
+  +260.50  1   28    0.22  shot rejected                       
+  +260.50  2   28    0.08  shot rejected                       
+  +270.50  1   29    0.49  shot rejected                       
+  +270.50  2   29    0.17  shot rejected                       
+  +280.50  1   30    0.33  shot rejected                       
+  +280.50  2   30    0.13  shot rejected                       
+  +290.50  1   31    0.34  shot rejected                       
+  +290.50  2   31    0.39  shot rejected                       
+  +300.50  1   32    5.16  centre flagged                      
+  +300.50  2   32    0.23  shot rejected                       
+  +310.50  2   33    0.11  shot rejected                       
+  +320.50  1   34    0.21  shot rejected                       
+  +320.50  2   34    0.40  shot rejected                       
+  +330.50  1   35    0.11  shot rejected                       
+  +330.50  2   35    0.29  shot rejected                       
+  +340.50  1   36    0.42  shot rejected                       
+  +340.50  2   36    0.26  shot rejected                       
+  +350.50  1   37    0.07  shot rejected                       
+  +350.50  2   37    0.45  shot rejected                       
+  +360.50  1   38    0.19  shot rejected                       
+  +360.50  2   38    0.16  shot rejected                       
+  +370.50  1   39    0.37  shot rejected                       
+  +370.50  2   39    0.22  shot rejected                       
+  +380.50  1   40    0.18  shot rejected                       
+  +380.50  2   40    0.08  shot rejected                       
+  +390.50  1   41    0.32  shot rejected                       
+  +400.50  1   42    0.37  shot rejected                       
+  +400.50  2   42    0.48  shot rejected                       
+  +410.50  1   43    1.33  centre flagged                      
+  +410.50  2   43    0.35  shot rejected                       
+  +420.50  1   44    5.34  centre flagged                      
+  +430.50  1   45    5.42  centre flagged                      
+  +430.50  2   45    0.26  shot rejected                       
+  +450.50  1   47       -  cone refused                        
+  +450.50  2   47    0.22  shot rejected                       
+  +460.50  1   48    0.52  shot rejected                       
+  +460.50  2   48    0.29  shot rejected                       
+  +470.50  1   49    0.41  shot rejected                       
+  +470.50  2   49    0.08  shot rejected                       
+  +480.50  1   50    6.57  centre flagged                      
+  +490.50  1   51    6.95  centre flagged                      
+  +490.50  2   51    0.33  shot rejected                       
+  +500.50  1   52    0.65  shot rejected                       
+  +510.50  1   53    0.51  shot rejected                       
+  +510.50  2   53    0.16  shot rejected                       
+  +520.50  2   54    0.23  shot rejected                       
+  +530.50  1   55    0.24  shot rejected                       
+  +530.50  2   55    0.33  shot rejected                       
+  +540.50  1   56    0.32  shot rejected                       
+  +540.50  2   56    0.26  shot rejected                       
+  +550.50  1   57    0.20  shot rejected                       
+  +560.50  1   58    0.48  shot rejected                       
+  +570.50  1   59    0.26  shot rejected                       
+  +570.50  2   59    0.48  shot rejected                       
+  +580.50  1   60    0.40  shot rejected                       
+  +590.50  1   61    0.55  shot rejected                       
+  0 of 79 images oriented, 19 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 0 images on the track pass the centre check (need 6) - not oriented, no spin
+
+shot 11 at 54.431 s, ball at rest X -123 Y +107 Z 521 mm: 188 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 35 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +0.70  1    2   -109.4   +107.9    525.5   0.10
+    +0.70  2    2   -109.4   +107.9    525.5   0.13
+   +10.70  1    3    -83.4   +107.8    524.0   0.16
+   +10.70  2    3    -83.4   +107.8    524.0   0.62
+   +20.70  1    4    -57.8   +107.6    522.4   0.27
+   +20.70  2    4    -57.8   +107.6    522.4   0.18
+   +30.70  1    5    -32.6   +107.4    520.9   0.35
+   +30.70  2    5    -32.6   +107.4    520.9   0.37
+   +40.70  1    6     -7.7   +107.2    519.4   0.10
+   +40.70  2    6     -7.7   +107.2    519.4   0.18
+   +50.70  1    7    +16.8   +106.9    517.9   0.21
+   +50.70  2    7    +16.8   +106.9    517.9   0.17
+   +60.70  1    8    +40.9   +106.6    516.4   0.38
+   +60.70  2    8    +40.9   +106.6    516.4   0.31
+   +70.70  1    9    +64.6   +106.4    514.9   0.21
+   +70.70  2    9    +64.6   +106.4    514.9   0.23
+   +80.70  1   10    +87.9   +106.0    513.4   0.12
+   +80.70  2   10    +87.9   +106.0    513.4   0.12
+   +90.70  1   11   +110.9   +105.7    512.0   0.41
+   +90.70  2   11   +110.9   +105.7    512.0   0.32
+  +100.70  1   12   +133.5   +105.4    510.6   0.06
+  +100.70  2   12   +133.5   +105.4    510.6   0.74
+  +110.70  1   13   +155.7   +105.0    509.1   0.24
+  +110.70  2   13   +155.7   +105.0    509.1   0.18
+  +120.70  1   14   +177.5   +104.6    507.7   5.23
+  +120.70  2   14   +177.5   +104.6    507.7   0.35
+  +130.70  1   15   +199.0   +104.2    506.3   4.51
+  +140.70  1   16   +220.1   +103.7    505.0   3.09
+  +140.70  2   16   +220.1   +103.7    505.0   0.33
+  +150.70  1   17   +240.8   +103.2    503.6   1.26
+  +150.70  2   17   +240.8   +103.2    503.6   0.32
+  +160.70  1   18   +261.1   +102.8    502.3   6.64
+  +170.70  1   19   +281.0   +102.2    500.9   4.77
+  +180.70  1   20   +300.6   +101.7    499.6   5.97
+  +190.70  1   21   +319.8   +101.2    498.3   3.71
+  launch at -4.2 ms: 2.64 m/s (9.5 km/h), launch angle -0.2 deg, direction +3.4 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +0.70  1    2    0.18  shot rejected                       
+    +0.70  2    2    0.18  shot rejected                       
+   +10.70  1    3    0.20  shot rejected                       
+   +10.70  2    3    0.72  shot rejected                       
+   +20.70  1    4    0.30  shot rejected                       
+   +20.70  2    4    0.20  shot rejected                       
+   +30.70  1    5    0.37  shot rejected                       
+   +30.70  2    5    0.41  shot rejected                       
+   +40.70  1    6    0.12  shot rejected                       
+   +40.70  2    6    0.20  shot rejected                       
+   +50.70  1    7    0.23  shot rejected                       
+   +50.70  2    7    0.19  shot rejected                       
+   +60.70  1    8    0.41  shot rejected                       
+   +60.70  2    8    0.34  shot rejected                       
+   +70.70  1    9    0.23  shot rejected                       
+   +70.70  2    9    0.25  shot rejected                       
+   +80.70  1   10    0.13  shot rejected                       
+   +80.70  2   10    0.13  shot rejected                       
+   +90.70  1   11    0.46  shot rejected                       
+   +90.70  2   11    0.35  shot rejected                       
+  +100.70  1   12    0.07  shot rejected                       
+  +100.70  2   12    0.80  centre flagged                      
+  +110.70  1   13    0.38  shot rejected                       
+  +110.70  2   13    0.22  shot rejected                       
+  +120.70  1   14    3.90  centre flagged                      
+  +120.70  2   14    0.40  shot rejected                       
+  +130.70  1   15    3.35  centre flagged                      
+  +140.70  1   16    2.38  centre flagged                      
+  +140.70  2   16    0.47  shot rejected                       
+  +150.70  1   17    2.70  centre flagged                      
+  +150.70  2   17    0.63  shot rejected                       
+  +160.70  1   18    4.01  centre flagged                      
+  +170.70  1   19    2.66  centre flagged                      
+  +180.70  1   20    3.40  centre flagged                      
+  +190.70  1   21    1.10  centre flagged                      
+  0 of 35 images oriented, 9 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 9 of 35 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 12 at 87.751 s, ball at rest X -106 Y +108 Z 520 mm: 636 candidates
+  trajectory: flight, cam1 + cam2, 17 images (17 in the fit), across-ray rms 0.35 mm, landed at +583.0 ms
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +0.40  1    2    -79.8    +90.9    521.7   0.11
+    +0.40  2    2    -79.8    +90.9    521.7   0.25
+   +10.40  1    3    -35.2    +62.6    522.3   0.25
+   +10.40  2    3    -35.2    +62.6    522.3   0.06
+   +20.40  1    4     +9.4    +35.3    522.8   0.37
+   +20.40  2    4     +9.4    +35.3    522.8   0.20
+   +30.40  1    5    +54.1     +9.0    523.2   0.11
+   +30.40  2    5    +54.1     +9.0    523.2   0.47
+   +40.40  1    6    +98.7    -16.3    523.7   0.21
+   +40.40  2    6    +98.7    -16.3    523.7   0.17
+   +50.40  1    7   +143.4    -40.7    524.1   0.49
+   +50.40  2    7   +143.4    -40.7    524.1   0.23
+   +60.40  1    8   +188.0    -64.1    524.5   0.29
+   +60.40  2    8   +188.0    -64.1    524.5   0.67
+   +70.40  1    9   +232.7    -86.5    524.8   0.40
+   +70.40  2    9   +232.7    -86.5    524.8   0.53
+   +80.40  1   10   +277.3   -107.9    525.2   0.41
+  launch at -5.4 ms: 5.34 m/s (19.2 km/h), launch angle +33.0 deg, direction +0.3 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +0.40  1    2    0.19  oriented (6 marks, rms 2.18 deg)    used
+    +0.40  2    2    0.37  oriented (4 marks, rms 2.46 deg)    used
+   +10.40  1    3    0.32  oriented (4 marks, rms 0.75 deg)    used
+   +10.40  2    3    0.08  oriented (5 marks, rms 2.13 deg)    used
+   +20.40  1    4    0.44  oriented (5 marks, rms 1.88 deg)    used
+   +20.40  2    4    0.22  oriented (5 marks, rms 2.17 deg)    used
+   +30.40  1    5    0.12  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +30.40  2    5    0.57  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +40.40  1    6    0.23  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +40.40  2    6    0.19  orientation refused: only 2 classified marks  
+   +50.40  1    7    0.58  oriented (5 marks, rms 2.09 deg)    used
+   +50.40  2    7    0.27  oriented (5 marks, rms 2.20 deg)    used
+   +60.40  1    8    0.34  oriented (5 marks, rms 1.96 deg)    used
+   +60.40  2    8    0.77  oriented (4 marks, rms 1.62 deg)    used
+   +70.40  1    9    0.49  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+   +70.40  2    9    0.79  orientation refused: best pose leaves a bar where a dot belongs  
+   +80.40  1   10    0.67  orientation refused: only 2 classified marks  
+  10 of 17 images oriented, 0 not oriented for their centre (LOO > 0.8 mm)
+  assumption: rate < 3000 rpm (--max-rpm)
+  spin (flight model, 10 poses, rms 1.10 deg, 0 dropped), against the launch direction:
+  fine     1239 rpm  back  +1238  side    -43  tilt  -2.0 deg  rifle    +3
+  coarse   1240 rpm +- 35  back  +1239  side    -41  tilt  -1.9 deg  rifle    +5
+  compare at the window midpoint +40.4 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   5.109 m/s  angle +28.74 deg  direction +0.34 deg  across rms 0.35 mm
+  cone centres triangulated pairwise: 8 pairs
+    cone   5.146 m/s  angle +28.64 deg  direction -0.89 deg  across rms 0.71 mm
+    difference, judged against the cone centres: speed -0.71 %, angle +0.10 deg, direction +1.22 deg
+  stereo for the record (strobe_event.flight, Hough circles): 8 positions, 1 dropped by fit_motion, 7 inliers at the ray fit's periods
+    stereo 5.145 m/s  angle +28.58 deg  direction -1.76 deg  across rms 1.01 mm
+    difference against the Hough stereo: speed -0.70 %, angle +0.16 deg, direction +2.09 deg
+     t ms   k   cone point from: ray track mm  own fit mm
+    +0.40    2                           0.7         2.7
+   +10.40    3                           1.8         0.6
+   +20.40    4                           1.4         0.3
+   +30.40    5                           3.2         2.9
+   +40.40    6                           1.0         0.5
+   +50.40    7                           4.8         6.7
+   +60.40    8                           5.3         2.4
+   +70.40    9                           7.8         3.8
+     t ms   k   stereo point from: ray track mm  own fit mm
+    +0.40    2                           2.4         2.9
+   +10.40    3                           5.7         2.3
+   +20.40    4                           1.2         0.8
+   +40.40    6                           1.6         3.2
+   +50.40    7                           5.2         2.2
+   +60.40    8                           1.7         3.9
+   +70.40    9                          10.8         4.0
+
+shot 13 at 93.911 s, ball at rest X -77 Y +45 Z 617 mm: 3502 candidates
+  trajectory: rolling, cam1, 12 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    -9.90  1    1   -123.4    +46.4    656.5   -
+  +320.10  1   34    -55.1    +34.1    232.1   1.33
+  +340.10  1   36    -53.8    +33.9    225.3   0.67
+  +360.10  1   38    -52.9    +33.8    220.7   0.90
+  +370.10  1   39    -52.6    +33.8    219.2   1.12
+  +400.10  1   42    -52.1    +33.7    218.0   1.73
+  +410.10  1   43    -52.1    +33.7    218.7   -
+  +420.10  1   44    -52.1    +33.8    219.9   2.40
+  +430.10  1   45    -52.3    +33.8    221.6   13.21
+  +440.10  1   46    -52.5    +33.9    223.9   2.21
+  +450.10  1   47    -52.9    +34.0    226.8   1.16
+  +460.10  1   48    -53.3    +34.1    230.2   15.62
+  launch at +11.6 ms: 2.09 m/s (7.5 km/h), launch angle -0.0 deg, direction +81.0 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    -9.90  1    1       -  cone refused                        
+  +320.10  1   34    3.90  centre flagged                      
+  +340.10  1   36    0.95  centre flagged                      
+  +360.10  1   38    1.13  centre flagged                      
+  +370.10  1   39    1.48  centre flagged                      
+  +400.10  1   42    2.30  centre flagged                      
+  +410.10  1   43       -  cone refused                        
+  +420.10  1   44    2.98  centre flagged                      
+  +430.10  1   45   13.21  centre flagged                      
+  +440.10  1   46    3.33  centre flagged                      
+  +450.10  1   47    1.90  centre flagged                      
+  +460.10  1   48   10.43  centre flagged                      
+  0 of 12 images oriented, 10 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 10 of 10 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 14 at 98.052 s, ball at rest X -57 Y +105 Z 442 mm: 2627 candidates
+  trajectory: flight, cam1 + cam2, 6 images (0 in the fit), across-ray rms - mm, landed at +320.0 ms
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +7.60  1    2    -83.9    +93.9    532.9   31.92
+   +67.60  2    8    -60.4    +26.0    384.3   0.17
+  +137.60  1   15    -32.8     -8.5    209.7   0.09
+  +147.60  1   16    -28.8     -9.5    184.7   0.92
+  +167.60  1   18    -20.8     -8.5    134.5   0.70
+  +237.60  2   25     +7.3    +25.6    -42.0   -
+  launch at +30.0 ms: 2.78 m/s (10.0 km/h), launch angle +24.1 deg, direction +81.0 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +7.60  1    2   31.92  centre flagged                      
+   +67.60  2    8   42.01  centre flagged                      
+  +137.60  1   15   23.25  centre flagged                      
+  +147.60  1   16    1.49  centre flagged                      
+  +167.60  1   18    1.96  centre flagged                      
+  +237.60  2   25       -  cone refused                        
+  0 of 6 images oriented, 5 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 5 of 5 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 15 at 119.712 s, ball at rest X -31 Y +105 Z 284 mm: 10051 candidates
+  trajectory: rolling, cam1 + cam2, 26 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   +67.30  1    8    -44.3   +107.7    364.8   3.22
+   +87.30  1   10    -48.5   +108.0    374.4   4.10
+   +87.30  2   10    -48.5   +108.0    374.4   3.49
+   +97.30  1   11    -50.5   +108.1    379.0   2.55
+  +127.30  1   14    -56.3   +108.5    392.5   4.44
+  +137.30  1   15    -58.1   +108.7    396.9   8.89
+  +167.30  1   18    -63.4   +109.1    409.4   -
+  +327.30  2   34    -84.6   +110.7    464.4   0.91
+  +337.30  1   35    -85.6   +110.8    467.2   3.43
+  +337.30  2   35    -85.6   +110.8    467.2   1.52
+  +347.30  1   36    -86.5   +110.9    469.9   3.65
+  +347.30  2   36    -86.5   +110.9    469.9   -
+  +357.30  1   37    -87.4   +111.0    472.5   2.71
+  +357.30  2   37    -87.4   +111.0    472.5   2.22
+  +367.30  1   38    -88.2   +111.0    475.0   2.61
+  +367.30  2   38    -88.2   +111.0    475.0   -
+  +377.30  1   39    -89.0   +111.1    477.5   2.00
+  +387.30  1   40    -89.7   +111.2    479.9   2.83
+  +397.30  1   41    -90.4   +111.3    482.2   4.10
+  +417.30  1   43    -91.6   +111.4    486.5   3.37
+  +467.30  2   48    -93.9   +111.7    496.0   -
+  +477.30  2   49    -94.3   +111.7    497.7   0.94
+  +517.30  2   53    -95.1   +111.9    503.6   17.94
+  +527.30  2   54    -95.2   +111.9    504.9   -
+  +547.30  2   56    -95.3   +112.0    507.2   24.01
+  +567.30  2   58    -95.2   +112.0    509.2   25.75
+  launch at -30.0 ms: 0.62 m/s (2.2 km/h), launch angle -0.0 deg, direction +65.5 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   +67.30  1    8    5.15  centre flagged                      
+   +87.30  1   10    5.64  centre flagged                      
+   +87.30  2   10   68.46  centre flagged                      
+   +97.30  1   11    3.31  centre flagged                      
+  +127.30  1   14    5.66  centre flagged                      
+  +137.30  1   15    8.89  centre flagged                      
+  +167.30  1   18       -  cone refused                        
+  +327.30  2   34    1.02  centre flagged                      
+  +337.30  1   35    3.72  centre flagged                      
+  +337.30  2   35    1.77  centre flagged                      
+  +347.30  1   36    4.11  centre flagged                      
+  +347.30  2   36       -  cone refused                        
+  +357.30  1   37    2.91  centre flagged                      
+  +357.30  2   37    2.61  centre flagged                      
+  +367.30  1   38    2.92  centre flagged                      
+  +367.30  2   38       -  cone refused                        
+  +377.30  1   39    2.13  centre flagged                      
+  +387.30  1   40    3.20  centre flagged                      
+  +397.30  1   41    4.63  centre flagged                      
+  +417.30  1   43    4.38  centre flagged                      
+  +467.30  2   48       -  cone refused                        
+  +477.30  2   49    2.20  centre flagged                      
+  +517.30  2   53   18.75  centre flagged                      
+  +527.30  2   54       -  cone refused                        
+  +547.30  2   56    9.60  centre flagged                      
+  +567.30  2   58    9.60  centre flagged                      
+  0 of 26 images oriented, 21 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 21 of 21 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 16 at 120.840 s, ball at rest X -43 Y +61 Z 293 mm: 3808 candidates
+  trajectory: rolling, cam1 + cam2, 21 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    -8.50  1    0    -41.6    +61.9    313.1   2.23
+    +1.50  1    1    -39.6    +61.8    312.1   0.77
+   +11.50  1    2    -37.5    +61.8    311.4   2.28
+   +21.50  1    3    -35.5    +61.8    311.0   2.56
+   +31.50  1    4    -33.5    +61.7    310.8   -
+   +41.50  1    5    -31.4    +61.7    311.0   3.45
+   +51.50  1    6    -29.3    +61.7    311.4   -
+   +71.50  1    8    -25.2    +61.8    313.0   3.72
+   +81.50  1    9    -23.1    +61.8    314.3   0.85
+   +91.50  1   10    -21.0    +61.8    315.8   3.15
+  +101.50  1   11    -18.9    +61.8    317.6   0.44
+  +111.50  1   12    -16.8    +61.9    319.6   2.67
+  +121.50  1   13    -14.7    +61.9    322.0   -
+  +131.50  1   14    -12.5    +62.0    324.6   -
+  +141.50  1   15    -10.4    +62.1    327.5   2.46
+  +151.50  1   16     -8.2    +62.1    330.6   2.83
+  +151.50  2   16     -8.2    +62.1    330.6   3.65
+  +161.50  1   17     -6.1    +62.2    334.1   3.62
+  +171.50  2   18     -3.9    +62.3    337.8   0.66
+  +191.50  2   20     +0.5    +62.5    346.0   0.99
+  +241.50  1   25    +11.5    +63.2    371.5   0.25
+  launch at +9.8 ms: 0.21 m/s (0.8 km/h), launch angle -0.0 deg, direction +16.6 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    -8.50  1    0    3.44  centre flagged                      
+    +1.50  1    1    1.07  centre flagged                      
+   +11.50  1    2    2.87  centre flagged                      
+   +21.50  1    3    3.02  centre flagged                      
+   +31.50  1    4       -  cone refused                        
+   +41.50  1    5    3.45  centre flagged                      
+   +51.50  1    6       -  cone refused                        
+   +71.50  1    8    3.83  centre flagged                      
+   +81.50  1    9    0.98  centre flagged                      
+   +91.50  1   10    3.65  centre flagged                      
+  +101.50  1   11    0.51  shot rejected                       
+  +111.50  1   12    3.04  centre flagged                      
+  +121.50  1   13       -  cone refused                        
+  +131.50  1   14       -  cone refused                        
+  +141.50  1   15    2.77  centre flagged                      
+  +151.50  1   16    3.12  centre flagged                      
+  +151.50  2   16    3.65  centre flagged                      
+  +161.50  1   17    4.11  centre flagged                      
+  +171.50  2   18    0.70  shot rejected                       
+  +191.50  2   20    1.17  centre flagged                      
+  +241.50  1   25    1.51  centre flagged                      
+  0 of 21 images oriented, 15 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 15 of 17 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 17 at 125.500 s, ball at rest X -88 Y +106 Z 452 mm: 616 candidates
+  trajectory: flight, cam1 + cam2, 14 images (12 in the fit), across-ray rms 0.19 mm, landed at +446.0 ms
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    +1.40  1    1    -48.3    +84.9    443.7   0.08
+    +1.40  2    1    -48.3    +84.9    443.7   0.07
+   +11.40  1    2     -3.2    +63.2    440.0   0.07
+   +11.40  2    2     -3.2    +63.2    440.0   0.12
+   +21.40  1    3    +41.9    +42.4    436.2   0.16
+   +21.40  2    3    +41.9    +42.4    436.2   0.05
+   +31.40  1    4    +87.0    +22.7    432.3   0.05
+   +31.40  2    4    +87.0    +22.7    432.3   4.60
+   +41.40  1    5   +132.1     +3.9    428.5   0.06
+   +41.40  2    5   +132.1     +3.9    428.5   0.20
+   +51.40  1    6   +177.2    -13.9    424.6   0.45
+   +51.40  2    6   +177.2    -13.9    424.6   0.21
+   +61.40  1    7   +222.3    -30.7    420.7   0.24
+   +71.40  1    8   +267.5    -46.5    416.8   1.25
+  launch at -7.6 ms: 5.08 m/s (18.3 km/h), launch angle +26.5 deg, direction +5.5 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    +1.40  1    1    0.17  oriented (4 marks, rms 0.76 deg)    used
+    +1.40  2    1    0.10  oriented (4 marks, rms 1.29 deg)    used
+   +11.40  1    2    0.09  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +11.40  2    2    0.16  oriented (5 marks, rms 1.16 deg)    used
+   +21.40  1    3    0.21  oriented (5 marks, rms 1.13 deg)    used
+   +21.40  2    3    0.07  oriented (4 marks, rms 0.93 deg)    used
+   +31.40  1    4    0.07  orientation refused: no two of 4 classified marks fit a pair of neighbouring sites  
+   +31.40  2    4    4.55  centre flagged                      
+   +41.40  1    5    0.07  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +41.40  2    5    0.26  orientation refused: best pose leaves a bar where a dot belongs  
+   +51.40  1    6    0.57  oriented (5 marks, rms 0.88 deg)    used
+   +51.40  2    6    0.30  oriented (5 marks, rms 0.48 deg)    used
+   +61.40  1    7    0.36  oriented (5 marks, rms 0.75 deg)    used
+   +71.40  1    8    1.25  centre flagged                      
+  8 of 14 images oriented, 2 not oriented for their centre (LOO > 0.8 mm)
+  assumption: rate < 3000 rpm (--max-rpm)
+  spin (flight model, 8 poses, rms 1.43 deg, 0 dropped), against the launch direction:
+  fine      937 rpm  back   +936  side    -32  tilt  -1.9 deg  rifle    +1
+  coarse    938 rpm +- 57  back   +937  side    -39  tilt  -2.4 deg  rifle   +14
+  compare at the window midpoint +36.4 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   4.901 m/s  angle +22.02 deg  direction +5.52 deg  across rms 0.19 mm
+  cone centres triangulated pairwise: 5 pairs
+    cone   4.912 m/s  angle +21.97 deg  direction +5.26 deg  across rms 0.19 mm
+    difference, judged against the cone centres: speed -0.22 %, angle +0.05 deg, direction +0.26 deg
+  stereo for the record (strobe_event.flight, Hough circles): 5 positions, 0 dropped by fit_motion, 5 inliers at the ray fit's periods
+    stereo 4.783 m/s  angle +22.27 deg  direction +8.82 deg  across rms 0.62 mm
+    difference against the Hough stereo: speed +2.48 %, angle -0.26 deg, direction -3.30 deg
+     t ms   k   cone point from: ray track mm  own fit mm
+    +1.40    1                           0.1         0.5
+   +11.40    2                           0.2         0.3
+   +21.40    3                           0.6         0.7
+   +41.40    5                           1.0         1.6
+   +51.40    6                           2.3         1.5
+     t ms   k   stereo point from: ray track mm  own fit mm
+   +11.40    2                           2.1         1.7
+   +21.40    3                           8.2         6.5
+   +31.40    4                           3.2         7.7
+   +41.40    5                           8.0         0.8
+   +51.40    6                          12.1         1.9
+exit 0

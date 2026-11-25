@@ -1,0 +1,121 @@
+2026-11-24 part 4 (trajectory and spin) - acceptance 1 and 2 on existing recordings
+Spec: docs/superpowers/specs/2026-11-22-trajectory-spin-design.md (amended 2026-11-24)
+Plan: docs/superpowers/plans/2026-11-22-trajectory-spin.md, Task 6
+Code: 2b38d47 (sp1_vision/ball_track.py, sp1_vision/strobe_spin.py)
+Run 6 on the Jetson, 2026-11-24 23:26 -> 2026-11-25 01:59, exit 0 both, no OOM:
+    python3 -m sp1_vision.strobe_spin 2026-11-12_chips_trigger --compare-stereo
+    python3 -m sp1_vision.strobe_spin 2026-11-18_line_ball_shots --compare-stereo --max-rpm 3000
+Full output: run6_chips_trigger.txt, run6_line_ball_shots.txt (this directory).
+Runs 1-5 (codes 114435f .. 34e6878) are superseded; their findings are below
+where they still matter.
+
+VERDICT: acceptance 2 passes. Acceptance 1 passes on every flight and on chip
+shot 4, and FAILS on 11-18 putt 3 in direction (+1.83 deg, limit 1.5 deg). By the
+plan that is a stop: the plane-vs-free question (section 3) is open and is
+decided by the owner's putts along a taped line, not by these recordings.
+
+0. Rules in force (owner rulings, 2026-11-23/24)
+   - Limits: speed 2 %, angle 1 deg, direction 1.5 deg (R24: neither method is
+     a reference for direction).
+   - Reference: the passing cone centres of both cameras at one instant,
+     triangulated pairwise, fitted with the same model and freedom as the
+     ray track (R32). This tests the ray method, not the cone fit: a centre
+     bias common to both goes unseen. The Hough stereo (strobe_event's
+     points) is printed for the record.
+   - Launch values at the start: the instant of closest approach to the rest
+     ball within t0 +- 30 ms (R36). Until 2b38d47 they were read where the
+     ball left the rest sphere, which put putt speeds 8-18 % low (review M2).
+   - Rolling fit free of the floor plane where rays of both cameras share at
+     least 3 periods (R37, section 3); association and one-camera fits keep
+     the plane through the rest ball.
+   - Excluded: 11-12 chips shot 2 and 11-18 putt 2 (slipper pushing the ball,
+     not a stroke; R34, R31). Both pass the shot gate - a pushed ball is
+     reported as a shot; that is a known limit.
+
+1. Acceptance 1 - midpoint velocity, rays against the cone reference
+   shot (recording, t)         model          speed    angle     direction  across rms rays / cone / Hough
+   chips 1   (11-12,  4.789)   flight        +0.16 %  -0.02 deg  -0.50 deg  0.21 / 0.26 / 0.36 mm   pass
+   chips 3   (11-12, 12.729)   flight        -0.01 %  +0.08 deg  +0.09 deg  0.25 / 0.16 / 0.86 mm   pass
+   chips 4   (11-12, 14.809)   rolling free  +0.07 %  +0.10 deg  -0.32 deg  0.35 / 0.27 /  -   mm   pass
+   chips 6   (11-12, 20.001)   flight        -0.45 %  +0.00 deg  +0.33 deg  0.35 / 0.42 / 0.79 mm   pass
+   putt 3    (11-18, 44.859)   rolling free  -1.41 %  +0.31 deg  +1.83 deg  0.30 / 0.24 / 0.73 mm   FAIL (direction)
+   chip      (11-18, 87.751)   flight        -0.71 %  +0.10 deg  +1.22 deg  0.35 / 0.71 / 1.01 mm   pass
+   chip      (11-18, 125.500)  flight        -0.22 %  +0.05 deg  +0.26 deg  0.19 / 0.19 / 0.62 mm   pass
+   For the record, excluded: chips 2 +24.7 % / -8.0 / -12.0 deg (pushed, 0.02 m/s
+   at the midpoint); putt 2 (16.011) -0.41 % / +0.20 / +1.09 deg.
+   The ray fit's across residual is below the Hough stereo's on every shot
+   that has one (second criterion of step 1: pass).
+   Putt 3 against the Hough stereo instead: +0.50 % / -0.22 / -0.11 deg. The
+   two references disagree by 1.9 deg in direction on this putt; under the
+   plane the rays agreed with the cone reference (+0.78 vs +0.37 deg, local
+   check on run-3 jsons, scratch free_check.py).
+
+   Not judged (no ray track):
+   - 11-18 putt 1 (8.719): rejected, 14 of 52 images fail the centre check
+     (27 % > 25 %, R23). With the impact given by hand (8.705) it was 12 of
+     58 and passed (run 2 local check). Unchanged since run 3.
+   - 11-18 putt at 54.431 (shot 11): rejected, 9 of 35 flagged (26 %). Under
+     the plane it was 8 of 35 and passed, but disagreed with the cone
+     triangulation by 5.7 deg in direction (+1.41 vs +7.08 deg).
+   - chips 5 and 11-18 shots 2, 7, 9: rejected, launch speed 0.03-0.25 m/s
+     (below 0.30): a ball rolling back or settling, not a shot. 11-18 shots 3,
+     5, 6, 10, 13-16: clutter or feet, rejected by the centre check. No
+     clutter track reached orientation.
+
+2. Acceptance 2 - putt spin from 0.1 s after impact (--max-rpm 3000)
+   putt 3 (44.859): rolling, switch +107.8 ms (sliding before, R30: those
+     poses not fitted), 60 images on the track, 22 oriented, 12 not oriented
+     for their centre (LOO > 0.8 mm), 22 refused by the orientation (11 "dot
+     where a cross belongs", 6 ambiguous, 3 "cross where a bar belongs", 2 no
+     neighbouring pair). Spin 9 poses, rms 0.83 deg, 2 dropped (both at
+     +150.3 ms, misses 1.4 / 2.2 deg). 515 rpm fine, 502 +- 15 coarse.
+     Rate against |v|/r: -2.0 .. -2.4 %; axis against up x v: <= 1.7 deg,
+     sign right on every pose.                                          PASS
+     (run 3, plane, launch at exit: -4.2 .. -1.9 %, axis <= 3.8 deg)
+   putt 1 (8.719): rejected at the gate (section 1) - no spin. Open.
+   putt 2 (16.011): excluded (R31); for the record 28 poses, rms 1.65 deg,
+     rate -3.2 .. +0.8 %, axis <= 1.9 deg.
+   Rolling model chosen for putt 3 and putt 2 (and putt 1 before the gate).
+   The misclassified limb marks (crosses read as dots, see
+   2026-11-21_orientation) are still the largest refusal cause.
+
+3. The floor plane (R26 -> R37)
+   Under R26 the rolling fit kept the ball centre in the plane through the
+   rest ball. Triangulated cone pairs leave that plane by 1-2 mm along the
+   path (chips 4: +0.7 -> -1.45 mm; 11-18 shot 11: -1.6 -> +0.3; putt 1 rises
+   +1.1; putt 3 flat +-0.6). The ray depth follows the plane with a lever of
+   ~5.7, so 1-2 mm of floor turned into 3-6 deg of direction on rolling
+   tracks (chips 4: -4.17 deg in run 4), while the flights, which have no
+   plane, agreed within 0.5 deg. Tilting the plane from the shot's own
+   triangulation recovered only part of it (floor not planar, or tilted
+   across the path).
+   R37 frees the plane: p = p0 + v tau + a tau^2 in 3D (9 parameters, 12 with
+   the slide/roll switch), whenever both cameras see the ball in >= 3
+   periods. Effect, rays against the cone reference, direction:
+       shot                 plane            free
+       chips 4              -4.17 deg        -0.32 deg
+       putt 3               +0.41 deg (*)    +1.83 deg
+       11-18 shot 11        (5.7 deg off)(*) rejected (9 of 35)
+   (*) local checks on run-3 jsons; chips 4 plane is run 4 (e7d27b3).
+   Jackknife over periods (scratch jack.py, rays only): the free fit's rms is
+   lower on every rolling shot (0.485 -> 0.353, 0.510 -> 0.328, 0.354 -> 0.298
+   mm), its direction noise is +-0.3..0.6 deg against +-0.15..0.4 for the
+   plane, and the free direction lies +0.8 .. +3.2 deg right of the plane on
+   all four rolling shots - a systematic difference with a constant sign. The
+   cone reference fitted free is itself noisy in depth, so this data cannot
+   say which side is right. Decider: putts along a taped line (direction
+   known), fitted both ways.
+
+4. Constants
+   Frozen at e7d27b3 (2026-11-24, comments at the constants): SPIN_TOL_DEG 4.0,
+   MIN_SPIN_POSES 4, ACROSS_TOL_M 0.004, ALONG_TOL_FRAC, SIZE_WEIGHT 0.05 -
+   start values kept, nothing tuned. New in 2b38d47, not part of the frozen
+   set: FREE_MIN_PERIODS 3.
+
+5. Open
+   - Plane or free for rolling (section 3): taped-line putts, then either
+     keep R37 or revert it; acceptance 1 is re-judged afterwards.
+   - Putt 1 and the 54.4 s putt rejected by R23 at 26-27 % flagged centres.
+   - Pushed balls pass the shot gate (chips 2, putt 2).
+   - Acceptances 3-5 need offset recordings (strobe_shot --trigger
+     --offset-us 1000) with the frozen constants.

@@ -357,6 +357,23 @@ Next SP1 items, in this order:
    `cv2.remap` rounds sample positions to 1/32 px - use an exact bilinear
    sample where subpixel matters. Next limit for orientation: marks near the
    limb misclassified (crosses read as dots).
+   **Part 4, trajectory and spin (branch `trajectory-spin`, not merged):**
+   `python3 -m sp1_vision.strobe_spin RUNDIR --compare-stereo [--max-rpm
+   3000]` fits the path to the cone-centre rays (`ball_track.py`: flight with
+   fixed gravity; rolling with a slide/roll switch) and the spin to the mark
+   poses (`spin_fit.py`). Launch values are read at the start (closest approach
+   to the rest ball). Run 6, 2026-11-24 (`2b38d47`,
+   `sp1_vision/strobe_runs/2026-11-24_part4/results.txt`): **acceptance 2
+   passes** (putt 3: rate −2.0..−2.4 % of |v|/r, axis ≤ 1.7°). Acceptance 1,
+   judged against triangulated cone centres with limits 2 % / 1° / 1.5°
+   direction: all flights and the rolling chip pass; **putt 3 fails in
+   direction (+1.83°)** since the rolling fit is free of the floor plane
+   where both cameras see the ball. Under the plane that putt passed and the
+   chip was 4.2° off: 1–2 mm of floor becomes 3–6° of direction. **Open,
+   next:** putts along a taped line decide plane vs free (scratch `jack.py`
+   compares both). Also open: two putts rejected at 26–27 % flagged centres
+   (limit 25 %); pushed balls pass the shot gate. The constants are frozen.
+   Acceptances 3–5 need offset recordings.
 
 **Setup check (2026-11-18, branch `setup-check`):** dashboard page "Aufbau"
 (`/setup`): one flash, ball position against the target 50 cm in front of

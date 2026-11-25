@@ -173,6 +173,20 @@ motion we have):
   ball (its centre ~1 ball radius from the rest position), not t_imp.
 - **Report:** launch speed, launch angle and direction in the floor frame at
   that instant; per image the across-ray residual (mm); rms.
+- **Amendments (owner, 2026-11-24), after the acceptance runs:**
+  - The launch quantities are read at the **start**, where the path comes
+    closest to the rest ball (within t0 ± `LAUNCH_WINDOW_S`), not where it
+    leaves the sphere: a putt that slides at ~3.7 m/s² had lost 8–18 % of
+    its speed by then (final review M2).
+  - Where both cameras see the ball (`ball_track.free_rolling`: rays of
+    both in at least 3 common periods), the fine rolling fit is **free of
+    the floor plane**: p = p0 + v τ + a τ² (9 unknowns, 12 with the slide →
+    roll switch). Pinned to the plane through the rest ball, a floor 1–2 mm
+    off it moved the depth 3–10 mm and the direction 3–6°. One camera
+    alone keeps the plane, and so does the association. The rolling
+    model had already become p = c + B(a + u τ + w τ²) in the plane
+    through the rest ball (6 unknowns, 8 with the switch) during the
+    acceptance work.
 - **Direction zero (my call, provisional):** no target-line yaw is measured
   yet. Direction is reported against camera 1's X axis projected onto the
   floor, positive to the right as seen from behind the ball, as
