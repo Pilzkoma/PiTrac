@@ -1,0 +1,79 @@
+2026-11-26 turntable about the axis towards the cameras, and putts along a tape
+Recordings (Jetson ~/recordings/, not in the repo):
+  2026-11-26_turn_facing/pos_000..pos_360   strobe_shot --trigger --seconds 2 per 15 deg click
+  2026-11-26_tape/band_links|mitte|rechts   static ball on the tape, 2 s each
+  2026-11-26_tape/putts_1                   strobe_shot --trigger --offset-us 1000 --seconds 60
+Analysis code: trajectory-spin at e0e0d2d (Jetson /home/brain/part4_accept), scripts here.
+
+1. Turntable, facing (disc axis towards the cameras = backspin-like axis)
+   Owner: turned counterclockwise as for the vertical series (numbers grow at
+   the tongue), i.e. counterclockwise seen from the cameras.
+   turn_series unchanged (turn_facing.txt) signs the turn about the vertical,
+   which is meaningless for this axis: its "WRONG" column is void. Rerun with
+   'down' set to the line ball -> camera 1 (turn_facing_axis.py, scratch, no
+   product change; turn_facing_axis.txt):
+                               cam1             cam2
+     positions with a pose     13 of 25         16 of 25
+     |angle error|             median 0.14,     median 0.21,
+                               max 0.50 deg     max 0.39 deg
+     signs right               11 of 11         14 of 14 (steps 12/12, 15/15)
+     axis vs line to camera 1  8.70 deg         8.33 deg  (camera 1 sits ~7 deg
+                                                           off the disc's axis)
+     closure 360 vs 0          0.50 deg         -
+     cam1/cam2 agreement       median 1.50, max 1.68 deg (6 positions)
+   Independent of the mark map (direction_facing.py, blob normals + Kabsch):
+   14.8-15.3 deg per click, axis . towards camera +0.98..+1.00 in both
+   cameras = counterclockwise seen from the cameras, as turned.
+   Acceptance 2 (ball-marks design) for this axis: MET. Remaining: the
+   side-on axis (along the flight, rifle-like).
+   Limit as before: each camera orients only about half the positions
+   (cam1 0-105 and 270-360, cam2 30-285); crosses read right 34-41 % at
+   20-50 deg from the view centre, bars at 0-20 deg lose 26 % as "no shape".
+
+2. Tape points
+   The outer points lie at the edge of the stereo overlap: band_links is cut
+   in cam2, band_rechts in cam1, and the stereo search finds neither. (The
+   instruction "as far out as both cameras still see it" was wrong - it
+   should have said whole in both cameras, with margin.) band_one_cam.py:
+   the ray of the camera that sees the ball whole, met with the floor
+   through band_mitte (1 mm floor height = 5.7 mm along that ray):
+     mitte  X -30.2 Y +104.2 Z 452.4 mm (stereo, cone MAD 0.1 px)
+     links  X +234.6 Z 458.1 (cam1)    rechts X -289.9 Z 457.0 (cam2)
+   The two halves of the tape differ by 2.2 deg (-1.22 / +1.01 deg against
+   camera 1's X): tape not straight, or the floor 1-2 mm uneven. The tape's
+   direction is known to about +-1 deg.
+
+3. Putts (putts_1.txt; offset recording, 1 ms pairs pin the spin rate)
+   Two putts found (11.630 s, 57.802 s); the other "shots" are clutter or
+   the hand, rejected. Owner: 28 and 36 cm long, ending 5.5 / 6 cm towards
+   the cameras from the tape, started mostly straight and curved.
+   Direction against the tape half the ball rolled into (mitte -> rechts),
+   + towards the cameras, at times after the detected impact (tape_compare.py):
+                       +141 ms   +291 ms   +441 ms   +591 ms   across rms
+     putt 1  plane     +1.82     +2.62     +3.47     +4.36     0.260 mm
+             free      +2.50     +2.77     +3.06     +3.36     0.253 mm
+     putt 2  plane     +3.99     +3.22     +2.40     +1.55     0.446 mm
+             free      +5.14     +4.21     +3.22     +2.17     0.265 mm
+   Against the whole tape line (rechts -> links) every value is 1.1 deg lower.
+   - The plane lies 0.7-1.2 deg closer to the tape on both putts, the free
+     fit fits putt 2 much better (0.45 -> 0.27 mm). Both differences are
+     inside the tape's +-1 deg: NOT decisive for plane vs free.
+   - The ball moves ~15 cm in view, slowly (0.23 / 0.29 m/s at the midpoint).
+   - Launch values: reported at -22 / -24 ms, before the first image of the
+     moving ball (-9 / -12 ms; the impact is detected late), so the start
+     direction is an extrapolation of the sliding phase: -7.6 and -20.9 deg,
+     plane and free 4-12 deg apart there. On slow putts the launch
+     direction is not usable as it stands (R36 reads it at the closest
+     approach to the rest ball, which here lies outside the data).
+   Spin (acceptance-2 criterion, from 0.1 s after impact): putt 1 106 rpm,
+   30 poses, rate within 2.1 %, axis 1.7 deg; putt 2 135 rpm, 38 poses, rate
+   within 3.3 %, axis 2.8 deg. First offset putts: both within the limits.
+
+4. Next
+   - A reference that decides plane vs free: the static ball at 4-5 points
+     along the tape INSIDE the stereo overlap (each whole in both cameras,
+     e.g. X -230..+170 mm), 2 s each. That gives the tape to ~0.2 deg and the
+     floor height along it to ~0.3 mm - directly whether the floor is the
+     plane the rolling fit assumed.
+   - Launch direction of slow putts (owner to decide how).
+   - Side-on turntable.

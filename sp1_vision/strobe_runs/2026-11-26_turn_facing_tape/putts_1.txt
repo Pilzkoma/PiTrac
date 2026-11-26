@@ -1,0 +1,680 @@
+flash centres cam1 950 us, cam2 1950 us after the edge
+rest ball at 169 sampled moments, 5 impact(s): 11.630 s 24.331 s 52.582 s 54.970 s 57.802 s
+
+shot 1 at 11.630 s, ball at rest X -89 Y +104 Z 454 mm: 1095 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 115 images (115 in the fit), across-ray rms 0.25 mm
+  sliding until +50.2 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+    -8.80  2    1    -85.5   +105.0    459.4   0.32
+    +0.20  1    2    -82.9   +104.9    459.7   0.31
+    +1.20  2    2    -82.6   +104.9    459.7   0.12
+   +10.20  1    3    -80.1   +104.8    459.9   0.29
+   +11.20  2    3    -79.9   +104.8    460.0   0.27
+   +21.20  2    4    -77.2   +104.7    460.1   0.10
+   +30.20  1    5    -74.9   +104.7    460.2   0.24
+   +41.20  2    6    -72.1   +104.6    460.3   0.04
+   +51.20  2    7    -69.7   +104.6    460.2   0.02
+   +60.20  1    8    -67.6   +104.5    460.2   0.37
+   +61.20  2    8    -67.3   +104.5    460.2   0.12
+   +71.20  2    9    -65.0   +104.5    460.2   0.10
+   +80.20  1   10    -62.8   +104.5    460.1   0.34
+   +81.20  2   10    -62.6   +104.5    460.1   0.19
+   +90.20  1   11    -60.5   +104.5    460.1   0.16
+   +91.20  2   11    -60.2   +104.5    460.1   0.06
+  +100.20  1   12    -58.1   +104.5    460.0   0.16
+  +101.20  2   12    -57.9   +104.4    460.0   0.09
+  +110.20  1   13    -55.7   +104.4    460.0   0.09
+  +111.20  2   13    -55.5   +104.4    460.0   0.24
+  +120.20  1   14    -53.4   +104.4    459.9   0.09
+  +121.20  2   14    -53.1   +104.4    459.9   0.27
+  +130.20  1   15    -51.0   +104.4    459.9   0.04
+  +131.20  2   15    -50.8   +104.4    459.9   0.07
+  +140.20  1   16    -48.7   +104.4    459.8   0.16
+  +141.20  2   16    -48.4   +104.4    459.8   0.40
+  +150.20  1   17    -46.3   +104.3    459.8   0.05
+  +151.20  2   17    -46.1   +104.3    459.8   0.28
+  +160.20  1   18    -44.0   +104.3    459.7   0.26
+  +161.20  2   18    -43.7   +104.3    459.7   0.59
+  +170.20  1   19    -41.6   +104.3    459.7   0.17
+  +171.20  2   19    -41.4   +104.3    459.7   0.22
+  +180.20  1   20    -39.3   +104.3    459.6   0.03
+  +181.20  2   20    -39.1   +104.3    459.6   0.12
+  +190.20  1   21    -37.0   +104.2    459.5   0.11
+  +191.20  2   21    -36.7   +104.2    459.5   0.15
+  +200.20  1   22    -34.6   +104.2    459.5   0.03
+  +201.20  2   22    -34.4   +104.2    459.5   0.45
+  +210.20  1   23    -32.3   +104.2    459.4   0.17
+  +211.20  2   23    -32.1   +104.2    459.4   0.18
+  +220.20  1   24    -30.0   +104.2    459.4   0.28
+  +221.20  2   24    -29.8   +104.2    459.4   0.18
+  +230.20  1   25    -27.7   +104.2    459.3   0.19
+  +231.20  2   25    -27.5   +104.2    459.3   0.29
+  +240.20  1   26    -25.4   +104.2    459.3   0.26
+  +241.20  2   26    -25.1   +104.1    459.3   0.20
+  +250.20  1   27    -23.1   +104.1    459.2   0.35
+  +251.20  2   27    -22.8   +104.1    459.2   0.31
+  +260.20  1   28    -20.8   +104.1    459.1   0.40
+  +261.20  2   28    -20.5   +104.1    459.1   0.07
+  +270.20  1   29    -18.5   +104.1    459.1   0.35
+  +271.20  2   29    -18.2   +104.1    459.1   0.18
+  +280.20  1   30    -16.2   +104.1    459.0   0.39
+  +281.20  2   30    -15.9   +104.1    459.0   0.19
+  +290.20  1   31    -13.9   +104.1    459.0   0.15
+  +291.20  2   31    -13.6   +104.1    459.0   0.27
+  +300.20  1   32    -11.6   +104.0    458.9   0.34
+  +301.20  2   32    -11.3   +104.0    458.9   0.24
+  +310.20  1   33     -9.3   +104.0    458.8   0.28
+  +311.20  2   33     -9.1   +104.0    458.8   0.22
+  +320.20  1   34     -7.0   +104.0    458.8   0.32
+  +321.20  2   34     -6.8   +104.0    458.8   0.05
+  +330.20  1   35     -4.7   +104.0    458.7   0.29
+  +331.20  2   35     -4.5   +104.0    458.7   0.04
+  +340.20  1   36     -2.5   +104.0    458.7   0.13
+  +341.20  2   36     -2.2   +104.0    458.6   0.38
+  +350.20  1   37     -0.2   +104.0    458.6   0.12
+  +351.20  2   37     +0.0   +104.0    458.6   0.27
+  +360.20  1   38     +2.1   +103.9    458.5   0.20
+  +361.20  2   38     +2.3   +103.9    458.5   0.16
+  +370.20  1   39     +4.3   +103.9    458.5   0.25
+  +371.20  2   39     +4.6   +103.9    458.4   0.12
+  +380.20  1   40     +6.6   +103.9    458.4   0.37
+  +381.20  2   40     +6.8   +103.9    458.4   0.15
+  +390.20  1   41     +8.9   +103.9    458.3   0.38
+  +391.20  2   41     +9.1   +103.9    458.3   0.17
+  +400.20  1   42    +11.1   +103.9    458.3   0.17
+  +401.20  2   42    +11.3   +103.9    458.2   0.06
+  +410.20  1   43    +13.4   +103.9    458.2   0.29
+  +411.20  2   43    +13.6   +103.9    458.2   0.16
+  +420.20  1   44    +15.6   +103.9    458.1   0.12
+  +421.20  2   44    +15.8   +103.9    458.1   0.15
+  +430.20  1   45    +17.8   +103.8    458.0   0.28
+  +431.20  2   45    +18.1   +103.8    458.0   0.33
+  +440.20  1   46    +20.1   +103.8    458.0   0.18
+  +441.20  2   46    +20.3   +103.8    458.0   0.25
+  +450.20  1   47    +22.3   +103.8    457.9   0.23
+  +451.20  2   47    +22.5   +103.8    457.9   0.46
+  +460.20  1   48    +24.5   +103.8    457.8   0.08
+  +461.20  2   48    +24.8   +103.8    457.8   0.27
+  +470.20  1   49    +26.8   +103.8    457.8   0.15
+  +471.20  2   49    +27.0   +103.8    457.8   0.35
+  +480.20  1   50    +29.0   +103.8    457.7   0.23
+  +481.20  2   50    +29.2   +103.8    457.7   0.26
+  +490.20  1   51    +31.2   +103.8    457.6   0.18
+  +491.20  2   51    +31.4   +103.8    457.6   0.49
+  +500.20  1   52    +33.4   +103.8    457.5   0.49
+  +501.20  2   52    +33.6   +103.8    457.5   0.57
+  +510.20  1   53    +35.6   +103.8    457.5   0.17
+  +511.20  2   53    +35.8   +103.8    457.5   0.21
+  +520.20  1   54    +37.8   +103.7    457.4   0.18
+  +521.20  2   54    +38.1   +103.7    457.4   0.32
+  +530.20  1   55    +40.0   +103.7    457.3   0.28
+  +531.20  2   55    +40.3   +103.7    457.3   0.22
+  +540.20  1   56    +42.2   +103.7    457.2   0.25
+  +541.20  2   56    +42.4   +103.7    457.2   0.23
+  +550.20  1   57    +44.4   +103.7    457.2   0.43
+  +551.20  2   57    +44.6   +103.7    457.1   0.26
+  +560.20  1   58    +46.6   +103.7    457.1   0.17
+  +561.20  2   58    +46.8   +103.7    457.1   0.35
+  +571.20  2   59    +49.0   +103.7    457.0   0.20
+  +580.20  1   60    +51.0   +103.7    456.9   0.19
+  +581.20  2   60    +51.2   +103.7    456.9   0.15
+  +590.20  1   61    +53.2   +103.7    456.8   0.17
+  +591.20  2   61    +53.4   +103.7    456.8   0.31
+  launch at -22.3 ms: 0.30 m/s (1.1 km/h), launch angle +2.1 deg, direction -7.6 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+    -8.80  2    1    0.62  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+    +0.20  1    2    0.49  orientation refused: best pose leaves a bar turned 62 deg against its site  
+    +1.20  2    2    0.17  orientation refused: best pose leaves a bar turned 62 deg against its site  
+   +10.20  1    3    0.33  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +11.20  2    3    0.30  orientation refused: best pose leaves a bar turned 61 deg against its site  
+   +21.20  2    4    0.11  orientation refused: best pose leaves a bar turned 63 deg against its site  
+   +30.20  1    5    0.28  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   +41.20  2    6    0.05  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +51.20  2    7    0.02  orientation refused: best pose leaves a bar turned 61 deg against its site  
+   +60.20  1    8    0.40  orientation refused: best pose leaves a bar turned 61 deg against its site  
+   +61.20  2    8    0.13  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +71.20  2    9    0.10  orientation refused: best pose leaves a bar turned 61 deg against its site  
+   +80.20  1   10    0.36  orientation refused: best pose leaves a bar turned 61 deg against its site  
+   +81.20  2   10    0.20  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +90.20  1   11    0.16  orientation refused: best pose leaves a bar turned 60 deg against its site  
+   +91.20  2   11    0.06  orientation refused: best pose leaves a bar where a dot belongs  
+  +100.20  1   12    0.17  orientation refused: best pose leaves a bar turned 62 deg against its site  
+  +101.20  2   12    0.09  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +110.20  1   13    0.09  orientation refused: best pose leaves a bar turned 59 deg against its site  
+  +111.20  2   13    0.25  orientation refused: best pose leaves a bar where a dot belongs  
+  +120.20  1   14    0.10  orientation refused: best pose leaves a bar turned 61 deg against its site  
+  +121.20  2   14    0.27  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +130.20  1   15    0.04  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +131.20  2   15    0.07  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +140.20  1   16    0.16  oriented (4 marks, rms 1.21 deg)    used
+  +141.20  2   16    0.41  orientation refused: only 2 classified marks  
+  +150.20  1   17    0.05  oriented (4 marks, rms 0.89 deg)    used
+  +151.20  2   17    0.29  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +160.20  1   18    0.26  oriented (4 marks, rms 1.01 deg)    used
+  +161.20  2   18    0.60  orientation refused: only 2 classified marks  
+  +170.20  1   19    0.17  oriented (5 marks, rms 1.31 deg)    used
+  +171.20  2   19    0.23  orientation refused: best pose leaves a bar where a dot belongs  
+  +180.20  1   20    0.03  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +181.20  2   20    0.12  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +190.20  1   21    0.11  orientation refused: best pose leaves a dot where a cross belongs  
+  +191.20  2   21    0.15  orientation refused: best pose leaves a bar turned 59 deg against its site  
+  +200.20  1   22    0.03  oriented (6 marks, rms 1.43 deg)    used
+  +201.20  2   22    0.46  orientation refused: best pose leaves a bar where a dot belongs  
+  +210.20  1   23    0.18  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +211.20  2   23    0.18  orientation refused: only 2 classified marks  
+  +220.20  1   24    0.28  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +221.20  2   24    0.18  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +230.20  1   25    0.19  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +231.20  2   25    0.30  orientation refused: best pose leaves a dot where a cross belongs  
+  +240.20  1   26    0.26  orientation refused: best pose leaves a bar where a dot belongs  
+  +241.20  2   26    0.20  orientation refused: ambiguous: 2 poses fit 3 marks  
+  +250.20  1   27    0.36  oriented (5 marks, rms 1.41 deg)    used
+  +251.20  2   27    0.31  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +260.20  1   28    0.41  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +261.20  2   28    0.07  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +270.20  1   29    0.36  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +271.20  2   29    0.18  orientation refused: best pose leaves a dot where a cross belongs  
+  +280.20  1   30    0.39  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +281.20  2   30    0.20  orientation refused: best pose leaves a dot where a cross belongs  
+  +290.20  1   31    0.15  orientation refused: best pose leaves a bar where a dot belongs  
+  +291.20  2   31    0.28  orientation refused: best pose leaves a bar where a dot belongs  
+  +300.20  1   32    0.35  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +301.20  2   32    0.24  orientation refused: best pose leaves a dot where a cross belongs  
+  +310.20  1   33    0.29  orientation refused: best pose leaves a bar where a dot belongs  
+  +311.20  2   33    0.23  orientation refused: best pose leaves a dot where a cross belongs  
+  +320.20  1   34    0.32  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +321.20  2   34    0.05  oriented (5 marks, rms 1.45 deg)    used
+  +330.20  1   35    0.29  oriented (5 marks, rms 1.04 deg)    used
+  +331.20  2   35    0.05  oriented (5 marks, rms 1.37 deg)    used
+  +340.20  1   36    0.13  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +341.20  2   36    0.39  orientation refused: best pose leaves a bar where a dot belongs  
+  +350.20  1   37    0.12  oriented (5 marks, rms 1.18 deg)    used
+  +351.20  2   37    0.28  orientation refused: best pose leaves a dot where a cross belongs  
+  +360.20  1   38    0.20  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +361.20  2   38    0.16  orientation refused: ambiguous: 2 poses fit 3 marks  
+  +370.20  1   39    0.25  oriented (5 marks, rms 1.29 deg)    used
+  +371.20  2   39    0.12  oriented (5 marks, rms 1.29 deg)    used
+  +380.20  1   40    0.37  oriented (5 marks, rms 1.24 deg)    used
+  +381.20  2   40    0.16  orientation refused: best pose leaves a dot where a cross belongs  
+  +390.20  1   41    0.39  oriented (5 marks, rms 1.20 deg)    used
+  +391.20  2   41    0.17  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +400.20  1   42    0.18  oriented (5 marks, rms 1.11 deg)    used
+  +401.20  2   42    0.06  oriented (5 marks, rms 1.49 deg)    used
+  +410.20  1   43    0.30  oriented (5 marks, rms 1.30 deg)    used
+  +411.20  2   43    0.17  oriented (5 marks, rms 1.57 deg)    used
+  +420.20  1   44    0.13  oriented (5 marks, rms 1.15 deg)    used
+  +421.20  2   44    0.15  oriented (4 marks, rms 1.02 deg)    used
+  +430.20  1   45    0.28  oriented (5 marks, rms 1.42 deg)    used
+  +431.20  2   45    0.34  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +440.20  1   46    0.19  oriented (5 marks, rms 1.34 deg)    used
+  +441.20  2   46    0.26  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +450.20  1   47    0.23  oriented (5 marks, rms 1.32 deg)    used
+  +451.20  2   47    0.47  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +460.20  1   48    0.08  oriented (5 marks, rms 1.83 deg)    used
+  +461.20  2   48    0.28  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +470.20  1   49    0.16  oriented (5 marks, rms 1.35 deg)    used
+  +471.20  2   49    0.36  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +480.20  1   50    0.23  oriented (5 marks, rms 1.29 deg)    used
+  +481.20  2   50    0.26  orientation refused: only 2 classified marks  
+  +490.20  1   51    0.19  oriented (5 marks, rms 1.26 deg)    used
+  +491.20  2   51    0.50  orientation refused: best pose leaves a bar where a cross belongs  
+  +500.20  1   52    0.50  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +501.20  2   52    0.59  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +510.20  1   53    0.18  oriented (4 marks, rms 1.04 deg)    used
+  +511.20  2   53    0.22  orientation refused: only 2 classified marks  
+  +520.20  1   54    0.19  oriented (4 marks, rms 0.86 deg)    used
+  +521.20  2   54    0.33  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +530.20  1   55    0.28  oriented (5 marks, rms 1.38 deg)    used
+  +531.20  2   55    0.23  orientation refused: only 2 classified marks  
+  +540.20  1   56    0.26  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +541.20  2   56    0.24  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +550.20  1   57    0.45  orientation refused: best pose leaves a bar turned 61 deg against its site  
+  +551.20  2   57    0.27  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +560.20  1   58    0.18  orientation refused: best pose leaves a bar where a cross belongs  
+  +561.20  2   58    0.37  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +571.20  2   59    0.22  orientation refused: best pose leaves a bar where a cross belongs  
+  +580.20  1   60    0.20  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+  +581.20  2   60    0.16  orientation refused: best pose leaves a bar turned 60 deg against its site  
+  +590.20  1   61    0.18  orientation refused: best pose leaves a bar turned 61 deg against its site  
+  +591.20  2   61    0.37  orientation refused: only 1 classified marks  
+  30 of 115 images oriented, 0 not oriented for their centre (LOO > 0.8 mm)
+  spin (rolling model, 30 poses, rms 1.67 deg, 0 dropped), against the launch direction:
+  fine      106 rpm  back   -104  side     -1  tilt -179.4 deg  rifle   +19
+  coarse     95 rpm +- 103  back    -95  side     -1  tilt -179.6 deg  rifle    +4
+  compare at the window midpoint +291.2 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   0.229 m/s  angle +0.03 deg  direction +1.55 deg  across rms 0.25 mm
+  cone centres triangulated pairwise: 0 pairs
+    too few cone pairs at one instant (0)
+  stereo for the record (strobe_event.flight, Hough circles): 44 positions, 2 dropped by fit_motion, 42 inliers at the ray fit's periods
+    stereo fit: rank-deficient system: 9 independent rows for 12 unknowns
+
+shot 2 at 24.331 s, ball at rest X -102 Y +39 Z 352 mm: 14930 candidates, 23 noise frames skipped
+  trajectory: flight, cam1 + cam2, 16 images (0 in the fit), across-ray rms - mm, landed at +387.5 ms
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   +30.00  1    5    -97.7    +30.1    346.5   0.98
+  +100.00  1   12    -88.3    -68.8    329.4   1.42
+  +101.00  2   12    -88.2    -69.8    329.2   2.87
+  +141.00  2   16    -82.6   -104.4    318.8   0.67
+  +151.00  2   17    -81.3   -110.6    316.2   3.49
+  +161.00  2   18    -79.8   -115.8    313.5   1.07
+  +211.00  2   23    -72.7   -127.1    299.6   12.35
+  +221.00  2   24    -71.3   -126.4    296.8   10.42
+  +241.00  2   26    -68.4   -122.1    291.0   8.94
+  +261.00  2   28    -65.5   -113.8    285.1   6.56
+  +300.00  1   32    -59.7    -86.5    273.3   0.79
+  +301.00  2   32    -59.6    -85.6    273.0   2.72
+  +321.00  2   34    -56.6    -65.6    266.8   3.08
+  +330.00  1   35    -55.2    -55.3    263.9   0.33
+  +340.00  1   36    -53.7    -43.0    260.8   -
+  +361.00  2   38    -50.5    -13.8    254.0   -
+  launch at +24.5 ms: 1.83 m/s (6.6 km/h), launch angle +80.0 deg, direction +63.1 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   +30.00  1    5    1.51  centre flagged                      
+  +100.00  1   12    1.89  centre flagged                      
+  +101.00  2   12    3.83  centre flagged                      
+  +141.00  2   16    0.87  centre flagged                      
+  +151.00  2   17    4.07  centre flagged                      
+  +161.00  2   18    1.23  centre flagged                      
+  +211.00  2   23   10.83  centre flagged                      
+  +221.00  2   24    9.62  centre flagged                      
+  +241.00  2   26    8.94  centre flagged                      
+  +261.00  2   28    7.86  centre flagged                      
+  +300.00  1   32    1.21  centre flagged                      
+  +301.00  2   32    3.85  centre flagged                      
+  +321.00  2   34    4.35  centre flagged                      
+  +330.00  1   35    0.44  shot rejected                       
+  +340.00  1   36       -  cone refused                        
+  +361.00  2   38       -  cone refused                        
+  0 of 16 images oriented, 13 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 13 of 14 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 3 at 52.582 s, ball at rest X +256 Y +123 Z 536 mm: 6161 candidates
+  trajectory: flight, cam1 + cam2, 14 images (0 in the fit), across-ray rms - mm, landed at +264.0 ms
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   +38.80  2    5   +207.1    +77.8    460.8   -
+   +77.80  1    9   +170.0    +48.3    422.0   1.49
+   +87.80  1   10   +160.4    +43.1    412.0   0.97
+   +88.80  2   10   +159.5    +42.7    411.0   1.78
+   +98.80  2   11   +150.0    +38.6    401.0   3.57
+  +118.80  2   13   +131.0    +33.3    380.8   1.39
+  +128.80  2   14   +121.5    +32.2    370.7   2.96
+  +137.80  1   15   +113.0    +32.0    361.5   2.38
+  +147.80  1   16   +103.5    +32.7    351.4   1.87
+  +157.80  1   17    +94.0    +34.4    341.2   0.42
+  +168.80  2   18    +83.6    +37.4    329.9   11.47
+  +178.80  2   19    +74.2    +41.1    319.7   8.87
+  +188.80  2   20    +64.7    +45.9    309.4   2.28
+  +198.80  2   21    +55.3    +51.6    299.1   4.91
+  launch at -12.9 ms: 2.00 m/s (7.2 km/h), launch angle +45.9 deg, direction -46.9 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   +38.80  2    5       -  cone refused                        
+   +77.80  1    9    2.23  centre flagged                      
+   +87.80  1   10    1.71  centre flagged                      
+   +88.80  2   10    2.50  centre flagged                      
+   +98.80  2   11    4.23  centre flagged                      
+  +118.80  2   13    1.56  centre flagged                      
+  +128.80  2   14    3.32  centre flagged                      
+  +137.80  1   15    2.98  centre flagged                      
+  +147.80  1   16    2.54  centre flagged                      
+  +157.80  1   17    0.79  shot rejected                       
+  +168.80  2   18   10.64  centre flagged                      
+  +178.80  2   19   10.63  centre flagged                      
+  +188.80  2   20    5.27  centre flagged                      
+  +198.80  2   21    4.91  centre flagged                      
+  0 of 14 images oriented, 12 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 12 of 13 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 4 at 54.970 s, ball at rest X -57 Y +80 Z 355 mm: 4262 candidates
+  trajectory: rolling, cam1 + cam2, 17 images (0 in the fit), across-ray rms - mm
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -18.60  2    0    -54.6    +79.6    357.8   -
+    -9.60  1    1    -50.8    +80.0    374.1   -
+    +1.40  2    2    -46.4    +80.5    393.1   0.70
+   +11.40  2    3    -42.6    +80.9    409.6   3.64
+   +21.40  2    4    -38.9    +81.4    425.2   2.34
+   +30.40  1    5    -35.6    +81.7    438.7   2.28
+   +31.40  2    5    -35.3    +81.8    440.1   -
+   +40.40  1    6    -32.2    +82.1    452.8   -
+   +41.40  2    6    -31.9    +82.1    454.2   0.43
+   +50.40  1    7    -28.9    +82.4    466.2   2.28
+   +60.40  1    8    -25.7    +82.8    478.8   6.83
+   +61.40  2    8    -25.4    +82.8    480.0   -
+   +70.40  1    9    -22.7    +83.1    490.6   1.68
+   +71.40  2    9    -22.4    +83.1    491.8   2.52
+   +80.40  1   10    -19.8    +83.4    501.7   2.49
+   +81.40  2   10    -19.5    +83.4    502.7   -
+  +391.40  2   41     -0.5    +81.9    452.3   34.33
+  launch at -20.2 ms: 1.90 m/s (6.8 km/h), launch angle -0.0 deg, direction -77.2 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -18.60  2    0       -  cone refused                        
+    -9.60  1    1       -  cone refused                        
+    +1.40  2    2    2.48  centre flagged                      
+   +11.40  2    3    4.81  centre flagged                      
+   +21.40  2    4    2.99  centre flagged                      
+   +30.40  1    5    3.59  centre flagged                      
+   +31.40  2    5       -  cone refused                        
+   +40.40  1    6       -  cone refused                        
+   +41.40  2    6    0.66  shot rejected                       
+   +50.40  1    7    3.53  centre flagged                      
+   +60.40  1    8    6.83  centre flagged                      
+   +61.40  2    8       -  cone refused                        
+   +70.40  1    9    2.33  centre flagged                      
+   +71.40  2    9    3.84  centre flagged                      
+   +80.40  1   10    4.42  centre flagged                      
+   +81.40  2   10       -  cone refused                        
+  +391.40  2   41   65.93  centre flagged                      
+  0 of 17 images oriented, 10 not oriented for their centre (LOO > 0.8 mm)
+  REJECTED: 10 of 11 images fail the centre check (at most 25 %) - not oriented, no spin
+
+shot 5 at 57.802 s, ball at rest X -90 Y +105 Z 460 mm: 958 candidates
+  trajectory: rolling free of the floor plane, cam1 + cam2, 123 images (118 in the fit), across-ray rms 0.26 mm
+  sliding until +45.5 ms, rolling after
+     t ms  cam   k     X mm     Y mm     Z mm   across mm
+   -12.00  1    0    -83.4   +104.3    456.5   0.09
+   -11.00  2    0    -83.1   +104.4    456.6   -
+    -2.00  1    1    -79.8   +104.5    457.6   0.31
+    -1.00  2    1    -79.4   +104.5    457.7   0.24
+    +8.00  1    2    -76.2   +104.5    458.4   0.16
+    +9.00  2    2    -75.9   +104.6    458.5   0.29
+   +18.00  1    3    -72.8   +104.6    458.9   0.28
+   +19.00  2    3    -72.5   +104.6    459.0   0.18
+   +28.00  1    4    -69.5   +104.6    459.3   0.31
+   +29.00  2    4    -69.2   +104.6    459.3   0.48
+   +38.00  1    5    -66.3   +104.6    459.3   0.08
+   +39.00  2    5    -66.0   +104.6    459.3   0.36
+   +48.00  1    6    -63.3   +104.6    459.2   0.34
+   +49.00  2    6    -63.0   +104.6    459.2   0.23
+   +58.00  1    7    -60.3   +104.6    458.9   0.23
+   +59.00  2    7    -60.0   +104.6    458.9   0.42
+   +68.00  1    8    -57.3   +104.5    458.7   0.10
+   +69.00  2    8    -57.0   +104.5    458.7   0.15
+   +78.00  1    9    -54.3   +104.5    458.5   0.26
+   +79.00  2    9    -54.0   +104.5    458.5   0.10
+   +88.00  1   10    -51.3   +104.4    458.3   0.16
+   +89.00  2   10    -51.0   +104.4    458.2   0.17
+   +98.00  1   11    -48.3   +104.4    458.1   0.05
+   +99.00  2   11    -48.0   +104.4    458.0   0.27
+  +108.00  1   12    -45.3   +104.4    457.8   0.19
+  +109.00  2   12    -45.0   +104.4    457.8   0.51
+  +118.00  1   13    -42.3   +104.3    457.6   0.09
+  +119.00  2   13    -42.0   +104.3    457.6   0.33
+  +128.00  1   14    -39.3   +104.3    457.4   0.10
+  +129.00  2   14    -39.0   +104.3    457.4   0.17
+  +138.00  1   15    -36.4   +104.3    457.2   0.09
+  +139.00  2   15    -36.1   +104.3    457.2   0.26
+  +148.00  1   16    -33.4   +104.2    457.0   0.12
+  +149.00  2   16    -33.1   +104.2    457.0   0.39
+  +158.00  1   17    -30.4   +104.2    456.8   0.10
+  +159.00  2   17    -30.1   +104.2    456.8   0.27
+  +168.00  1   18    -27.5   +104.1    456.6   0.36
+  +169.00  2   18    -27.2   +104.1    456.6   0.36
+  +178.00  1   19    -24.5   +104.1    456.4   0.23
+  +179.00  2   19    -24.2   +104.1    456.4   0.22
+  +188.00  1   20    -21.6   +104.1    456.2   0.26
+  +189.00  2   20    -21.3   +104.1    456.2   0.17
+  +198.00  1   21    -18.6   +104.0    456.1   0.22
+  +199.00  2   21    -18.3   +104.0    456.0   0.07
+  +208.00  1   22    -15.7   +104.0    455.9   0.14
+  +209.00  2   22    -15.4   +104.0    455.9   0.15
+  +218.00  1   23    -12.8   +104.0    455.7   0.20
+  +219.00  2   23    -12.5   +104.0    455.7   0.32
+  +228.00  1   24     -9.8   +103.9    455.5   0.26
+  +229.00  2   24     -9.6   +103.9    455.5   0.24
+  +238.00  1   25     -6.9   +103.9    455.4   0.18
+  +239.00  2   25     -6.6   +103.9    455.3   0.14
+  +248.00  1   26     -4.0   +103.9    455.2   0.09
+  +249.00  2   26     -3.7   +103.9    455.2   0.05
+  +258.00  1   27     -1.1   +103.8    455.0   0.18
+  +259.00  2   27     -0.8   +103.8    455.0   0.30
+  +268.00  1   28     +1.8   +103.8    454.9   0.05
+  +269.00  2   28     +2.1   +103.8    454.8   0.43
+  +278.00  1   29     +4.7   +103.8    454.7   0.31
+  +279.00  2   29     +5.0   +103.8    454.7   0.32
+  +288.00  1   30     +7.6   +103.7    454.6   0.32
+  +289.00  2   30     +7.9   +103.7    454.5   0.43
+  +298.00  1   31    +10.5   +103.7    454.4   0.47
+  +299.00  2   31    +10.8   +103.7    454.4   0.12
+  +308.00  1   32    +13.4   +103.7    454.3   0.24
+  +309.00  2   32    +13.6   +103.7    454.2   0.16
+  +318.00  1   33    +16.2   +103.6    454.1   0.22
+  +319.00  2   33    +16.5   +103.6    454.1   0.43
+  +328.00  1   34    +19.1   +103.6    454.0   0.22
+  +329.00  2   34    +19.4   +103.6    454.0   0.02
+  +338.00  1   35    +22.0   +103.6    453.8   0.12
+  +339.00  2   35    +22.3   +103.6    453.8   0.24
+  +348.00  1   36    +24.8   +103.5    453.7   0.26
+  +349.00  2   36    +25.1   +103.5    453.7   0.17
+  +358.00  1   37    +27.7   +103.5    453.6   0.12
+  +359.00  2   37    +28.0   +103.5    453.6   0.25
+  +368.00  1   38    +30.5   +103.5    453.5   0.21
+  +369.00  2   38    +30.8   +103.5    453.4   0.07
+  +378.00  1   39    +33.4   +103.4    453.3   0.12
+  +379.00  2   39    +33.7   +103.4    453.3   0.14
+  +388.00  1   40    +36.2   +103.4    453.2   0.23
+  +389.00  2   40    +36.5   +103.4    453.2   0.11
+  +398.00  1   41    +39.0   +103.4    453.1   0.14
+  +399.00  2   41    +39.3   +103.4    453.1   0.16
+  +408.00  1   42    +41.9   +103.3    453.0   0.09
+  +409.00  2   42    +42.2   +103.3    453.0   0.05
+  +418.00  1   43    +44.7   +103.3    452.9   0.23
+  +419.00  2   43    +45.0   +103.3    452.9   0.13
+  +428.00  1   44    +47.5   +103.3    452.8   0.33
+  +429.00  2   44    +47.8   +103.3    452.8   0.13
+  +438.00  1   45    +50.3   +103.2    452.7   0.40
+  +439.00  2   45    +50.6   +103.2    452.7   0.15
+  +448.00  1   46    +53.1   +103.2    452.6   0.01
+  +449.00  2   46    +53.4   +103.2    452.6   0.13
+  +458.00  1   47    +55.9   +103.2    452.5   0.29
+  +459.00  2   47    +56.2   +103.2    452.5   0.21
+  +468.00  1   48    +58.7   +103.2    452.4   0.21
+  +469.00  2   48    +59.0   +103.2    452.4   0.41
+  +478.00  1   49    +61.5   +103.1    452.3   2.69
+  +479.00  2   49    +61.8   +103.1    452.3   5.40
+  +488.00  1   50    +64.3   +103.1    452.2   0.34
+  +489.00  2   50    +64.6   +103.1    452.2   0.28
+  +498.00  1   51    +67.1   +103.1    452.1   0.08
+  +499.00  2   51    +67.4   +103.1    452.1   0.60
+  +508.00  1   52    +69.9   +103.0    452.1   0.36
+  +509.00  2   52    +70.1   +103.0    452.0   0.27
+  +518.00  1   53    +72.6   +103.0    452.0   0.06
+  +519.00  2   53    +72.9   +103.0    452.0   0.55
+  +528.00  1   54    +75.4   +103.0    451.9   0.48
+  +529.00  2   54    +75.7   +103.0    451.9   0.12
+  +538.00  1   55    +78.1   +103.0    451.8   0.36
+  +539.00  2   55    +78.4   +103.0    451.8   0.11
+  +548.00  1   56    +80.9   +102.9    451.8   0.33
+  +549.00  2   56    +81.2   +102.9    451.8   0.39
+  +558.00  1   57    +83.6   +102.9    451.7   0.38
+  +559.00  2   57    +83.9   +102.9    451.7   0.23
+  +568.00  1   58    +86.4   +102.9    451.7   0.58
+  +569.00  2   58    +86.7   +102.9    451.7   0.43
+  +578.00  1   59    +89.1   +102.8    451.6   4.45
+  +579.00  2   59    +89.4   +102.8    451.6   0.17
+  +588.00  1   60    +91.9   +102.8    451.6   3.40
+  +589.00  2   60    +92.1   +102.8    451.6   0.16
+  +599.00  2   61    +94.9   +102.8    451.5   0.20
+  launch at -23.8 ms: 0.41 m/s (1.5 km/h), launch angle -2.0 deg, direction -20.9 deg (provisional zero: camera 1 X on the floor, + right)
+     t ms  cam   k  LOO mm  image                               spin
+   -12.00  1    0    0.24  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+   -11.00  2    0       -  cone refused                        
+    -2.00  1    1    0.39  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+    -1.00  2    1    0.29  orientation refused: only 1 classified marks  
+    +8.00  1    2    0.18  orientation refused: no two of 3 classified marks fit a pair of neighbouring sites  
+    +9.00  2    2    0.33  orientation refused: only 2 classified marks  
+   +18.00  1    3    0.29  orientation refused: only 2 classified marks  
+   +19.00  2    3    0.19  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +28.00  1    4    0.33  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+   +29.00  2    4    0.52  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +38.00  1    5    0.09  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +39.00  2    5    0.39  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +48.00  1    6    0.37  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+   +49.00  2    6    0.25  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +58.00  1    7    0.24  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +59.00  2    7    0.45  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +68.00  1    8    0.10  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +69.00  2    8    0.17  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +78.00  1    9    0.27  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +79.00  2    9    0.10  orientation refused: only 1 classified marks  
+   +88.00  1   10    0.17  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+   +89.00  2   10    0.18  orientation refused: only 2 classified marks  
+   +98.00  1   11    0.05  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+   +99.00  2   11    0.27  orientation refused: only 2 classified marks  
+  +108.00  1   12    0.20  orientation refused: only 2 classified marks  
+  +109.00  2   12    0.52  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +118.00  1   13    0.09  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +119.00  2   13    0.34  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +128.00  1   14    0.11  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +129.00  2   14    0.18  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +138.00  1   15    0.10  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +139.00  2   15    0.27  oriented (4 marks, rms 0.94 deg)    used
+  +148.00  1   16    0.13  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +149.00  2   16    0.40  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +158.00  1   17    0.10  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +159.00  2   17    0.28  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +168.00  1   18    0.37  oriented (5 marks, rms 0.59 deg)    used
+  +169.00  2   18    0.37  oriented (5 marks, rms 0.69 deg)    used
+  +178.00  1   19    0.23  oriented (5 marks, rms 0.61 deg)    used
+  +179.00  2   19    0.22  oriented (5 marks, rms 0.77 deg)    used
+  +188.00  1   20    0.27  oriented (5 marks, rms 0.72 deg)    used
+  +189.00  2   20    0.18  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +198.00  1   21    0.22  oriented (5 marks, rms 0.74 deg)    used
+  +199.00  2   21    0.07  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +208.00  1   22    0.14  oriented (5 marks, rms 0.71 deg)    used
+  +209.00  2   22    0.15  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +218.00  1   23    0.21  oriented (5 marks, rms 0.70 deg)    used
+  +219.00  2   23    0.32  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +228.00  1   24    0.27  oriented (5 marks, rms 0.81 deg)    used
+  +229.00  2   24    0.25  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +238.00  1   25    0.19  oriented (5 marks, rms 0.87 deg)    used
+  +239.00  2   25    0.15  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +248.00  1   26    0.09  oriented (5 marks, rms 0.88 deg)    used
+  +249.00  2   26    0.05  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +258.00  1   27    0.19  oriented (5 marks, rms 0.91 deg)    used
+  +259.00  2   27    0.30  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +268.00  1   28    0.05  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +269.00  2   28    0.44  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +278.00  1   29    0.31  oriented (5 marks, rms 0.85 deg)    used
+  +279.00  2   29    0.33  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +288.00  1   30    0.33  oriented (5 marks, rms 0.83 deg)    used
+  +289.00  2   30    0.44  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +298.00  1   31    0.48  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +299.00  2   31    0.13  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +308.00  1   32    0.24  oriented (4 marks, rms 0.83 deg)    used
+  +309.00  2   32    0.16  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +318.00  1   33    0.22  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +319.00  2   33    0.44  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +328.00  1   34    0.23  oriented (4 marks, rms 0.78 deg)    used
+  +329.00  2   34    0.02  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +338.00  1   35    0.12  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +339.00  2   35    0.25  oriented (4 marks, rms 0.71 deg)    used
+  +348.00  1   36    0.26  oriented (4 marks, rms 0.78 deg)    used
+  +349.00  2   36    0.17  orientation refused: only 2 classified marks  
+  +358.00  1   37    0.12  oriented (4 marks, rms 0.73 deg)    used
+  +359.00  2   37    0.26  orientation refused: only 2 classified marks  
+  +368.00  1   38    0.21  oriented (4 marks, rms 0.63 deg)    used
+  +369.00  2   38    0.07  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +378.00  1   39    0.12  oriented (5 marks, rms 0.63 deg)    used
+  +379.00  2   39    0.15  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +388.00  1   40    0.24  oriented (4 marks, rms 0.76 deg)    used
+  +389.00  2   40    0.12  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +398.00  1   41    0.15  oriented (4 marks, rms 0.73 deg)    used
+  +399.00  2   41    0.17  orientation refused: only 2 classified marks  
+  +408.00  1   42    0.10  oriented (5 marks, rms 0.71 deg)    used
+  +409.00  2   42    0.06  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +418.00  1   43    0.23  oriented (4 marks, rms 0.60 deg)    used
+  +419.00  2   43    0.14  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +428.00  1   44    0.34  oriented (4 marks, rms 0.85 deg)    used
+  +429.00  2   44    0.14  orientation refused: only 2 classified marks  
+  +438.00  1   45    0.41  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +439.00  2   45    0.16  orientation refused: only 1 classified marks  
+  +448.00  1   46    0.01  oriented (5 marks, rms 1.13 deg)    used
+  +449.00  2   46    0.13  orientation refused: only 2 classified marks  
+  +458.00  1   47    0.30  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +459.00  2   47    0.22  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +468.00  1   48    0.22  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +469.00  2   48    0.42  orientation refused: only 1 classified marks  
+  +478.00  1   49    2.69  centre flagged                      
+  +479.00  2   49    5.18  centre flagged                      
+  +488.00  1   50    0.35  oriented (5 marks, rms 0.90 deg)    used
+  +489.00  2   50    0.29  orientation refused: only 2 classified marks  
+  +498.00  1   51    0.08  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +499.00  2   51    0.62  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +508.00  1   52    0.38  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +509.00  2   52    0.28  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +518.00  1   53    0.06  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +519.00  2   53    0.57  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +528.00  1   54    0.50  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +529.00  2   54    0.12  orientation refused: only 1 classified marks  
+  +538.00  1   55    0.38  oriented (5 marks, rms 1.00 deg)    used
+  +539.00  2   55    0.11  orientation refused: ambiguous: one misread mark from another pose (3 marks)  
+  +548.00  1   56    0.35  oriented (5 marks, rms 0.96 deg)    used
+  +549.00  2   56    0.41  oriented (4 marks, rms 1.04 deg)    used
+  +558.00  1   57    0.40  oriented (5 marks, rms 0.87 deg)    used
+  +559.00  2   57    0.25  oriented (5 marks, rms 0.94 deg)    used
+  +568.00  1   58    0.63  oriented (5 marks, rms 0.86 deg)    used
+  +569.00  2   58    0.47  oriented (5 marks, rms 1.04 deg)    used
+  +578.00  1   59    3.66  centre flagged                      
+  +579.00  2   59    0.19  oriented (5 marks, rms 0.92 deg)    used
+  +588.00  1   60    3.29  centre flagged                      
+  +589.00  2   60    0.17  orientation refused: ambiguous: one misread mark from another pose (4 marks)  
+  +599.00  2   61    0.25  oriented (5 marks, rms 0.88 deg)    used
+  38 of 123 images oriented, 4 not oriented for their centre (LOO > 0.8 mm)
+  spin (rolling model, 38 poses, rms 0.84 deg, 0 dropped), against the launch direction:
+  fine      135 rpm  back   -122  side     -2  tilt -179.3 deg  rifle   +56
+  coarse    161 rpm +- 107  back    -50  side     -1  tilt -179.0 deg  rifle  +153
+  compare at the window midpoint +293.5 ms (across rms: each about its own track, references across camera 1's line of sight):
+    rays   0.289 m/s  angle +0.22 deg  direction +2.98 deg  across rms 0.26 mm
+  cone centres triangulated pairwise: 0 pairs
+    too few cone pairs at one instant (0)
+  stereo for the record (strobe_event.flight, Hough circles): 51 positions, 4 dropped by fit_motion, 47 inliers at the ray fit's periods
+    stereo 0.285 m/s  angle +0.15 deg  direction +4.19 deg  across rms 0.83 mm
+    difference against the Hough stereo: speed +1.51 %, angle +0.07 deg, direction -1.21 deg
+     t ms   k   stereo point from: ray track mm  own fit mm
+   -12.00    0                           4.0         3.0
+    -2.00    1                           6.1         3.5
+   +18.00    3                          10.4         2.7
+   +38.00    5                           8.0         1.5
+   +58.00    7                           2.1         7.0
+   +78.00    9                           7.1         1.5
+   +88.00   10                          12.6         5.3
+   +98.00   11                          12.3         5.2
+  +118.00   13                           9.1         2.6
+  +138.00   15                           3.0         8.8
+  +148.00   16                           5.6         0.5
+  +158.00   17                           2.4         2.9
+  +168.00   18                           7.9         3.1
+  +178.00   19                           4.7         0.8
+  +198.00   21                           4.6         1.1
+  +208.00   22                           6.8         2.4
+  +218.00   23                           1.0         3.4
+  +228.00   24                           0.9         3.5
+  +238.00   25                           3.4         0.9
+  +248.00   26                           0.4         3.8
+  +258.00   27                           5.8         1.7
+  +268.00   28                           8.3         4.2
+  +278.00   29                          11.0         7.0
+  +288.00   30                           5.2         1.3
+  +298.00   31                           2.1         2.3
+  +308.00   32                           7.3         3.1
+  +318.00   33                           4.3         0.1
+  +328.00   34                          12.5         8.1
+  +338.00   35                          12.1         7.5
+  +348.00   36                           3.7         1.7
+  +368.00   38                           1.0         5.0
+  +378.00   39                           0.4         5.3
+  +388.00   40                           5.3         0.9
+  +398.00   41                           2.4         7.0
+  +408.00   42                          10.5         4.4
+  +418.00   43                           4.8         1.9
+  +438.00   45                           4.7        11.8
+  +448.00   46                          12.1         4.5
+  +468.00   48                          11.6         3.2
+  +478.00   49                           3.6         5.5
+  +508.00   52                           7.9         3.0
+  +528.00   54                          15.8         4.4
+  +538.00   55                          12.7         0.7
+  +558.00   57                          20.6         7.3
+  +568.00   58                          23.5         9.8
+  +578.00   59                           9.1         5.5
+  +588.00   60                           9.2         6.2
+exit 0

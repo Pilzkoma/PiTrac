@@ -1,0 +1,101 @@
+positions
+ deg  frames  cam1 n  spread   cam2 n  spread   agree  note
+   0      32    23/23   0.10     0/1        -       -  
+  15      32    32/32   0.10     0/0        -       -  
+  30      32    32/32   0.11     6/6    0.10   1.68  
+  45      32    31/31   0.10     3/3    0.10   1.54  
+  60      32    31/31   0.10     2/2    0.04   1.45  
+  75      32    30/30   0.14     3/3    0.10   1.27  
+  90      32    26/26   0.12     0/0        -       -  
+ 105      32     5/5    0.07     4/4    0.12   1.68  
+ 120      32     0/0        -    32/32   0.14       -  
+ 135      32     0/0        -    25/25   0.17       -  
+ 150      32     0/0        -    26/26   0.26       -  
+ 165      32     0/0        -     8/8    0.15       -  
+ 180      32     0/0        -    17/17   0.13       -  
+ 195      32     0/0        -    23/23   0.13       -  
+ 210      32     0/0        -    16/16   0.17       -  
+ 225      32     0/0        -     3/3    0.07       -  
+ 240      32     0/0        -     0/0        -       -  
+ 255      32     0/0        -     5/5    0.11       -  
+ 270      32     3/3    0.06     5/5    0.11   1.37  
+ 285      32     0/1        -     4/4    0.09       -  
+ 300      32     0/0        -     0/0        -       -  
+ 315      32     3/3    0.09     0/0        -       -  
+ 330      32    21/21   0.13     0/0        -       -  
+ 345      32    16/16   0.11     0/0        -       -  
+ 360      32    26/26   0.10     0/0        -       -  
+  (n = poses averaged / frames oriented; spread = their median angle to the mean, deg)
+
+cam1 against its first position (turn about down = clockwise from above)
+ deg  expected  measured   error  axis err  sign
+   0       0.0       0.0    +0.0       -  .
+  15      15.0     -15.1   -30.1      87.4  WRONG
+  30      30.0     -29.9   -59.9      88.8  WRONG
+  45      45.0     -44.7   -89.7      89.3  WRONG
+  60      60.0     -59.7  -119.7      89.7  WRONG
+  75      75.0     -74.9  -149.9      89.9  WRONG
+  90      90.0     -89.9  -179.9      89.6  WRONG
+ 105     105.0    -104.5  +150.5      89.9  WRONG
+ 270     -90.0      90.1  -179.9      89.9  WRONG
+ 315     -45.0      44.9   +89.9      89.9  WRONG
+ 330     -30.0     -30.0    +0.0      90.0  +
+ 345     -15.0     -14.8    +0.2      89.3  +
+ 360       0.0       0.5    +0.5       -  .
+  |error| median 89.77, max 179.86 deg; signs right 2 of 11
+  steps: error median -0.25, max |330.31| deg; step signs right 7 of 12
+  common axis 89.52 deg from the floor normal (the disc's lean); closure 0.50 deg
+
+cam2 against its first position (turn about down = clockwise from above)
+ deg  expected  measured   error  axis err  sign
+  30       0.0       0.0    +0.0       -  .
+  45      15.0     -14.7   -29.7      87.4  WRONG
+  60      30.0     -29.8   -59.8      89.0  WRONG
+  75      45.0     -45.1   -90.1      88.6  WRONG
+ 105      75.0     -75.3  -150.3      89.3  WRONG
+ 120      90.0     -90.1  +179.9      89.2  WRONG
+ 135     105.0    -105.2  +149.8      89.0  WRONG
+ 150     120.0    -120.4  +119.6      89.1  WRONG
+ 165     135.0    -135.3   +89.7      89.2  WRONG
+ 180     150.0    -150.2   +59.8      89.2  WRONG
+ 195     165.0    -165.2   +29.8      89.0  WRONG
+ 210     180.0     179.8    -0.2      88.8  .
+ 225    -165.0     165.1   -29.9      89.0  WRONG
+ 255    -135.0     135.2   -89.8      88.9  WRONG
+ 270    -120.0     120.0  -120.0      88.9  WRONG
+ 285    -105.0     104.8  -150.2      88.7  WRONG
+  |error| median 89.77, max 179.89 deg; signs right 0 of 14
+  steps: error median -29.95, max |59.85| deg; step signs right 4 of 15
+  common axis 88.97 deg from the floor normal (the disc's lean); closure      - deg
+
+cam1/cam2 agree: median 1.50, max 1.68 deg over 6 positions, 0 over 3 deg
+
+refusals by reason
+  cam1  209  no two of # classified marks fit a pair of neighbouring sites
+  cam2  195  ambiguous: one misread mark from another pose
+  cam2  166  no two of # classified marks fit a pair of neighbouring sites
+  cam1  162  only # classified marks
+  cam2  154  only # classified marks
+  cam1   85  ambiguous: one misread mark from another pose
+  cam1   50  best pose leaves a dot where a cross belongs
+  cam2   39  best pose leaves a bar where a cross belongs
+  cam2   33  best pose leaves a dot where a cross belongs
+  cam2   19  best pose leaves a bar turned # deg against its site
+  cam2   11  best pose leaves a dot where a bar belongs
+  cam1    8  best pose leaves a dot where a bar belongs
+  cam1    4  best pose leaves a bar where a cross belongs
+  cam1    2  best pose leaves a bar turned # deg against its site
+
+marks under the position's pose, by true shape and angle from the view centre
+ shape  theta        n  read right  read as dot/bar/cross/none  area/ink  solidity
+ dot    40-50     647        100%   647/0/0/0      0.75      0.96
+ dot    50-55     605        100%   605/0/0/0      0.72      0.96
+ dot    55-60    1016        100%  1016/0/0/0      0.75      0.95
+ bar     0-20    1156         74%     0/852/0/304      0.66      0.93
+ bar    20-40     804        100%     0/804/0/0      0.73      0.91
+ bar    40-50     668        100%     0/668/0/0      0.72      0.91
+ cross  20-40     832         41%    96/0/345/391      0.60      0.84
+ cross  40-50     640         34%   216/0/219/205      0.60      0.84
+
+mark table: run7/marks_facing.csv (6368 rows)
+exit 0
