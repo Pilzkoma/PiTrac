@@ -1,0 +1,7 @@
+plain auto pass                              cam1 +135.0 (surround  32.0)   cam2 +133.0 (surround  31.0)
+brightness=+64 during the pass               cam1 +136.0 (surround  32.0)   cam2 +133.0 (surround  31.0)
+brightness=-64 during the pass               cam1 +135.5 (surround  32.5)   cam2 +133.5 (surround  31.0)
+backlight_compensation=2 during the pass     cam1  +10.0 (surround  10.0)   cam2   +9.0 (surround  10.0)
+backlight_compensation=0 during the pass     cam1 +136.0 (surround  33.0)   cam2 +134.0 (surround  31.0)
+brightness=+64 and backlight 2               cam1  +10.0 (surround  10.0)   cam2   +9.0 (surround  10.0)
+plain auto pass again                        cam1 +136.0 (surround  33.0)   cam2 +133.5 (surround  31.5)

@@ -1,0 +1,52 @@
+NORMAL: 3 s streamed on auto, then manual 0.5 ms   (cam1 exposure_absolute: 5, cam2 exposure_absolute: 5)
+   flash at  500 us: cam1 ball   9.5 surround  10.0   cam2 ball   8.0 surround   9.0
+   flash at  650 us: cam1 ball  10.0 surround  10.0   cam2 ball   8.0 surround   9.0
+   flash at  750 us: cam1 ball  42.0 surround  13.0   cam2 ball  40.0 surround  13.0
+   flash at  800 us: cam1 ball 101.0 surround  20.0   cam2 ball  98.0 surround  19.0
+   flash at  850 us: cam1 ball 101.0 surround  20.0   cam2 ball  99.0 surround  18.5
+   flash at  900 us: cam1 ball 101.0 surround  20.0   cam2 ball  99.0 surround  19.0
+   flash at 1000 us: cam1 ball 102.0 surround  20.0   cam2 ball  99.0 surround  19.0
+   flash at 1100 us: cam1 ball 102.0 surround  20.0   cam2 ball  99.0 surround  19.0
+   flash at 1200 us: cam1 ball 102.0 surround  20.0   cam2 ball 100.0 surround  19.0
+   flash at 1300 us: cam1 ball 102.0 surround  20.0   cam2 ball  99.0 surround  19.0
+   flash at 1500 us: cam1 ball  10.0 surround  11.0   cam2 ball   9.0 surround  10.0
+   flash at 2000 us: cam1 ball  10.0 surround  11.0   cam2 ball   9.0 surround  10.0
+WEAK: exposure_auto 3 -> 1, nothing streamed, exposure_absolute=5   (cam1 exposure_absolute: 5, cam2 exposure_absolute: 5)
+   flash at  500 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at  650 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at  750 us: cam1 ball  11.0 surround   8.0   cam2 ball  10.0 surround   7.0
+   flash at  800 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at  850 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at  900 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1000 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1100 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1200 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1300 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1500 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at 2000 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+AFTER exposure_absolute 6 -> 5 written   (cam1 exposure_absolute: 5, cam2 exposure_absolute: 5)
+   flash at  500 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at  650 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at  750 us: cam1 ball  11.0 surround   8.0   cam2 ball  10.0 surround   7.0
+   flash at  800 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at  850 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at  900 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1000 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1100 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1200 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1300 us: cam1 ball  14.0 surround  10.0   cam2 ball  13.0 surround   8.0
+   flash at 1500 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+   flash at 2000 us: cam1 ball   8.0 surround   8.0   cam2 ball   7.0 surround   7.0
+exposure_absolute=20 (2 ms) in that state   (cam1 exposure_absolute: 20, cam2 exposure_absolute: 20)
+   flash at  500 us: cam1 ball  10.0 surround  10.0   cam2 ball   7.0 surround   8.0
+   flash at  650 us: cam1 ball  10.0 surround  10.0   cam2 ball   7.0 surround   8.0
+   flash at  750 us: cam1 ball  11.0 surround  10.0   cam2 ball  11.0 surround   8.0
+   flash at  800 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround  10.0
+   flash at  850 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround  10.0
+   flash at  900 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround   9.5
+   flash at 1000 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround  10.0
+   flash at 1100 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround   9.0
+   flash at 1200 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround   9.0
+   flash at 1300 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround   8.0
+   flash at 1500 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround  10.0
+   flash at 2000 us: cam1 ball  15.0 surround  11.0   cam2 ball  14.0 surround   8.0

@@ -1,0 +1,6 @@
+/dev/video0 unit 3 sel  1 info 0x03 (get set) len   4  cur 00000100
+/dev/video0 unit 3 sel  2 info 0x03 (get set) len   8  cur 3100626285450100
+/dev/video0 unit 3 sel  3 info 0x03 (get set) len  11  cur 0000d06285450100000000
+/dev/video0 unit 3 sel  4 info 0x03 (get set) len  11  cur 0000006285450100000000
+/dev/video0 unit 3 sel  5 info 0x03 (get set) len  11  cur 3904016285450100000000
+/dev/video0 unit 3 sel 17 info 0x03 (get set) len  64  cur 4000016285450100000000000000000000004d421f00000c0000c0e1e40003000000530042002000430061006d00650072006100740064002e000105010e0200

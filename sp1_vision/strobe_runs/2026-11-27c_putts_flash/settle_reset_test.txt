@@ -1,0 +1,10 @@
+(run by the owner in the dark, phone lamp into both lenses during the auto pass; output pasted)
+ball at cam1 (458, 600), cam2 (638, 611); flash on the ball minus surround (frames):
+  A  after the lamp-lit auto pass, nothing written               cam1 +136.0 (122)   cam2 +133.0 (122)
+  B  gain=1 then gain=0 written                                  cam1 +135.0 (122)   cam2 +132.0 (122)
+  C  gain=50 (does gain act at all?)                             cam1 +192.0 (122)   cam2 +193.0 (122)
+  D  gain=0 again                                                cam1 +136.5 (122)   cam2 +133.0 (122)
+  E  backlight_compensation=0                                    cam1 +136.0 (122)   cam2 +133.0 (122)
+  F  backlight_compensation=1 (default) again                    cam1 +136.0 (122)   cam2 +133.5 (122)
+  G  exposure_auto=3 then =1 at once (no streaming on auto)      cam1  +10.0 (122)   cam2   +9.0 (122)
+  H  after an auto pass in the dark                              cam1 +137.0 (122)   cam2 +134.0 (122)

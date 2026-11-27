@@ -1,0 +1,20 @@
+spin_shot1.json: rest X -93.4 Z 475.3 mm (-12.6 mm off the tape centre line), 116 rays, t -8..+593 ms after impact
+  plane launch  -16ms  +3.62 |   -8ms  +3.67  +142ms  +3.84  +292ms  +3.25  +443ms  +2.62  +593ms  +1.94 | |v| mid 0.28 m/s | rms 0.475 mm
+        rest->path chord:   20mm  -7.42   30mm  -3.56   50mm  -0.54   80mm  +1.04  120mm  +1.75   (first ray at 5.1 mm from rest)
+  free  launch  -15ms  +9.21 |   -8ms  +8.96  +142ms  +5.38  +292ms  +4.14  +443ms  +2.80  +593ms  +1.36 | |v| mid 0.28 m/s | rms 0.332 mm
+        rest->path chord:   20mm  -1.39   30mm  +1.17   50mm  +2.98   80mm  +3.74  120mm  +3.82   (first ray at 4.6 mm from rest)
+spin_shot6.json: rest X -89.1 Z 457.7 mm (5.1 mm off the tape centre line), 114 rays, t -10..+601 ms after impact
+  plane launch  -20ms  -5.60 |  -10ms  -4.10  +143ms  +5.63  +295ms  +5.07  +448ms  +4.46  +601ms  +3.80 | |v| mid 0.31 m/s | rms 0.347 mm
+        rest->path chord:   20mm  -6.21   30mm  -2.29   50mm  +0.96   80mm  +2.68  120mm  +3.49   (first ray at 4.9 mm from rest)
+  free  launch  -20ms -18.45 |  -10ms -15.53  +143ms  +6.51  +295ms  +6.09  +448ms  +5.63  +601ms  +5.13 | |v| mid 0.31 m/s | rms 0.320 mm
+        rest->path chord:   20mm  -6.73   30mm  -2.58   50mm  +1.12   80mm  +3.12  120mm  +4.13   (first ray at 4.7 mm from rest)
+spin_shot8.json: rest X -84.8 Z 451.6 mm (11.3 mm off the tape centre line), 117 rays, t -20..+591 ms after impact
+  plane launch  -19ms  +5.61 |  -20ms  +5.61  +133ms  +5.84  +286ms  +5.81  +438ms  +5.78  +591ms  +5.75 | |v| mid 0.26 m/s | rms 0.302 mm
+        rest->path chord:   20mm -20.67   30mm -11.50   50mm  -4.47   80mm  -0.59  120mm  +1.55   (first ray at 8.9 mm from rest)
+  free  launch  -17ms  +7.35 |  -20ms  +7.35  +133ms  +7.08  +286ms  +6.56  +438ms  +6.01  +591ms  +5.40 | |v| mid 0.26 m/s | rms 0.289 mm
+        rest->path chord:   20mm -26.63   30mm -14.52   50mm  -5.65   80mm  -0.94  120mm  +1.50   (first ray at 11.3 mm from rest)
+spin_shot11.json: rest X -88.9 Z 460.1 mm (2.7 mm off the tape centre line), 96 rays, t -3..+558 ms after impact
+  plane launch  -20ms  +0.09 |   -3ms  +0.53  +138ms  +3.30  +278ms  +1.84  +418ms  +0.31  +558ms  -1.30 | |v| mid 0.41 m/s | rms 0.398 mm
+        rest->path chord:   20mm  -0.64   30mm  +0.01   50mm  +0.96   80mm  +1.93  120mm  +2.20   (first ray at 10.2 mm from rest)
+  free  launch  -20ms  -5.80 |   -3ms  -4.48  +138ms  +5.07  +278ms  +3.47  +418ms  +1.76  +558ms  -0.07 | |v| mid 0.41 m/s | rms 0.323 mm
+        rest->path chord:   20mm  +1.64   30mm  +0.38   50mm  +0.66   80mm  +2.37  120mm  +3.06   (first ray at 10.4 mm from rest)

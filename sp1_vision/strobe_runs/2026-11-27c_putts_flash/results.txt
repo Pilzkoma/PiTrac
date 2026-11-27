@@ -1,0 +1,101 @@
+2026-11-27c putts along the re-laid tape, the putt start from a precise rest ball, and the hidden gain
+Recordings (Jetson ~/recordings/, not in the repo), strobe_shot --trigger --offset-us 1000
+(0.5 ms exposure, 100 us flash 900 us after each camera's edge, gamma 72), evening, dark room:
+  2026-11-27c_tape_empty     the tape without a ball (tape edges)
+  2026-11-27c_putts          2 min, four putts by the owner from the same spot on the tape
+  2026-11-27d_lampe_auto     5 s, phone lamp into the lenses during the 3 s auto pass (run twice
+                             into the same directory: 1020 / 870 frames are two runs, not doubled frames)
+  2026-11-27d_lampe_ohne     5 s, --no-settle
+  2026-11-27d_dunkel         5 s, plain
+Analysis: trajectory-spin at 0fc8462 for the putts run (Jetson /home/brain/part4_accept/run8),
+the recheck with 4f8a937 locally on copied rest frames and the run's json rays. Scripts here.
+
+1. The tape (tape_edges.py, tape_edges.txt)
+   Each tape edge found per column in the mean of 160 frames (darkest strip row, strongest
+   gradient above / below, parabolic subpixel), the edge pixels' rays intersected with the
+   rolling plane through the six tape points' floor (the tape lies almost along the baseline,
+   so stereo cannot place it in depth). Four edge lines: cam1 top -1.08, bottom -0.74, cam2
+   -0.67, -0.63 deg; mean -0.78 deg (camera 1 X on the floor, + right), spread 0.45 deg; width
+   48.7 mm in both cameras. Main uncertainty the floor slope common to both: ~0.3 deg. The ball
+   points of the afternoon gave -0.39 +- 0.6 deg, consistent.
+
+2. The four putts (putts_c_summary.txt; strobe_spin found 11 impacts, the other 7 are the
+   ball being put down, all rejected by the centre check)
+     owner's notes            shot   launch   at ~0.3 s   spin (rolling)    v/r expected
+     1: 34.5 cm, 4.5 cm right   1    0.43     0.28 m/s    132 rpm           125 rpm
+     2: 36.7 cm, 7.5 cm right   6    0.48     0.31        none (12 of 120 images oriented)
+     3: 29.5 cm, 7.5 cm right   8    0.39     0.26        123 rpm           116
+     4: 58 cm,   8 cm right     11   0.62     0.41        191 rpm           183
+   ("right" = towards the cameras; launch speeds as the run reported them). Spin 5 % above
+   pure rolling on all three. The ball is followed ~0.6 s / ~17 cm, the putts' ends are out of
+   view, and the balls did not roll on the tape (4.5-8 cm off at the end): the tape is no
+   reference for the path, and the owner's point stands that only the start matters - the
+   simulator's green does the rest.
+
+3. Why the start direction swung (tape_chord.py/.txt, rest_spike.py/.txt)
+   Start direction as the line from the rest ball to the path 2/3/5/8/12 cm on: with the run's
+   rest ball -7.4..+1.8 (putt 1) and -20.7..+1.5 deg (putt 3) - the path started 2-11 mm beside
+   the rest ball. That rest ball comes from strobe_event.find_rest_balls, one Hough pair, whole-
+   pixel disparity: against cone fits on the 90 rest frames before each impact (MAD 0.12-0.22
+   px) it lay 1.8 / 1.9 / 10.0 / 0.2 mm off in depth, which for a putt along the baseline is
+   sideways. It also set the rolling plane's height (Floor.through). With the cone-fit rest:
+   path start within 0.2-1.6 mm of it, the chords settle (putt 3 plane +5.0..+5.7 deg from 2
+   to 12 cm), plane rms 0.475 -> 0.406 and 0.398 -> 0.355 mm on putts 1 and 4.
+
+4. Product change (4f8a937, owner 2026-11-27 "mach die erste")
+   - rest_ball.rest_position: cone fit on up to 40 frames per camera from 1.0-0.1 s before the
+     impact, seeded at the coarse position, size gate 1.5 px, median, triangulated; the coarse
+     position stays when fewer than 3 cones per camera survive, with the reason. strobe_spin
+     analyses the shot from it and prints / stores the note and the coarse position.
+   - ball_track.launch, rolling paths: direction = line in the floor from the rest ball to the
+     path 40 mm on (LAUNCH_CHORD_M; 0.3 mm across there is 0.4 deg); speed and the vertical part
+     from the fit at the start as before (R36); a path that stops or turns back before 40 mm
+     keeps the velocity. Flights unchanged.
+   Recheck (launch_recheck.py/.txt), direction against the tape, + towards the cameras:
+                     run (old)          new, run's fit (free)   new, plane
+     putt 1          +8.4 (cam1 X)      +4.99                   +2.60
+     putt 2          -19.2              +2.60                   +3.24
+     putt 3          +6.6               +4.35                   +5.35
+     putt 4          -6.6               +0.33                   +3.37
+   Speeds unchanged (0.43 / 0.47 / 0.41 / 0.61 m/s). Plane and free now 0.6-3.0 deg apart with
+   no constant sign (before the fix free was +0.8..+3.2 deg right of plane on every rolling
+   shot: that "plane bias" was the coarse rest ball's height). The free fit's launch angles are
+   +1.2 / -2.9 / +0.2 / -1.5 deg - a putt cannot start into the floor, so the free fit carries
+   ~2 deg of noise in the vertical, and depth (sideways here) is the weaker stereo direction.
+   With the floor flat to 0.5 mm along the tape (tape points), this argues for the plane for a
+   putt's start; for the owner to decide (R37).
+
+5. The weak flash: a hidden gain set by the auto pass (flash_level.py, settle_reset_test,
+   exposure_window_test, gain_state_test, settle_target_test; all in the dark, ball still)
+   - 2026-11-27d: lamp during the auto pass +8 / +17; --no-settle right after it cam1 +107,
+     cam2 +7 (the state of the run before survives closing the device); plain auto pass in the
+     dark +107 / +110.
+   - settle_reset_test (owner, lamp): this time the lamp-lit pass gave a normal +136; gain 50
+     +192 (gain acts); backlight 0/1 nothing; exposure_auto 3 -> 1 with no frames streamed on
+     auto: +10; an auto pass in the dark restores +137.
+   - exposure_window_test: the exposure window is the same in the weak and the normal state
+     (flash seen from 750 to 1300 us after the edge in both); only the response is ~13x lower;
+     re-writing exposure_absolute changes nothing, 2 ms exposure in the weak state +4.
+   - gain_state_test: V4L2 gain multiplies on top of the hidden factor - normal 0/10/25/50/100
+     -> +136/+158/+189/saturated, weak -> +10/+12/+14/+19/+28. 1, 5 or 30 frames on auto do not
+     restore it; 3 s do.
+   - settle_target_test: brightness +-64 during the pass changes nothing; backlight_compensation
+     2 during the pass drops it to +10.
+   So: the module's auto exposure sets a gain over seconds from the scene (dark high, daylight
+   low, nothing streamed: minimum) and manual mode keeps it; that is the daylight +31..+5 of
+   the afternoon. Arducam forum thread 14205 (B0332) says the same: auto adjusts exposure and
+   gain, the gain is not exposed in manual mode. Even dark it is not fixed: +135 tonight, +168
+   on 2026-11-26.
+   Fixed values: no documented way. The module (Sonix bridge, USB 0c45:6366) has extension
+   unit 3 {28f03370-...} with selectors 1 (4 bytes), 2 (8), 3-5 (11) and 17 (64) answering
+   GET_CUR (xu_probe.py/.txt, read only, nothing written); unit 4 answered nothing. Arducam
+   (forum 5809, 13964): sensor register access only as a paid customisation via sales. An
+   e-mail to sales was drafted for the owner. Until then: cover the lenses during the 3 s on
+   auto in daylight (not yet tried).
+   strobe_shot --no-settle (da10989) stays, its help now says it keeps the last pass's gain.
+
+6. Next
+   - Owner: plane or free for a putt's start (section 4).
+   - The putts run once more on the Jetson with 4f8a937 (the recheck here used the run's rays,
+     not a fresh association from the refined rest).
+   - Daylight: covered-lens auto pass; Arducam's answer.

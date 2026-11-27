@@ -1,0 +1,9 @@
+cam1 top edge:  481 of  484 columns, x  176.. 906 px, line rms 0.680 px, on the floor X -244.4..+143.5 mm Z 487.0 mm, direction -1.08 deg
+cam1 bot edge:  475 of  484 columns, x  176.. 930 px, line rms 0.472 px, on the floor X -219.3..+140.2 mm Z 438.3 mm, direction -0.74 deg
+cam2 top edge:  233 of  237 columns, x  361.. 965 px, line rms 0.385 px, on the floor X -233.4.. +87.7 mm Z 487.6 mm, direction -0.67 deg
+cam2 bot edge:  232 of  237 columns, x  361.. 965 px, line rms 0.428 px, on the floor X -217.9.. +70.9 mm Z 438.9 mm, direction -0.63 deg
+TAPE_U = (-0.999876, 0.007467, -0.013861)  TAPE_C_MM = (-41.3, 125.6, 462.9)  (mean edge direction, towards -X; centre)
+mean of 4 edge lines: direction -0.78 deg, spread 0.45 deg
+cam1 tape width on the floor (centroid Z difference) 48.7 mm
+cam2 tape width on the floor (centroid Z difference) 48.7 mm
+floor slope used along the tape -1.57 mm/m; ball line from the points -0.39 deg

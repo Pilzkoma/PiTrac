@@ -1,0 +1,12 @@
+spin_shot1.json: rest X -93.4 Z 475.3 mm (-12.6 mm off the tape centre line), 116 rays, t -8..+593 ms after impact
+  plane launch  -16ms  +3.62 |   -8ms  +3.67  +142ms  +3.84  +292ms  +3.25  +443ms  +2.62  +593ms  +1.94 | |v| mid 0.28 m/s | rms 0.475 mm
+  free  launch  -15ms  +9.21 |   -8ms  +8.96  +142ms  +5.38  +292ms  +4.14  +443ms  +2.80  +593ms  +1.36 | |v| mid 0.28 m/s | rms 0.332 mm
+spin_shot6.json: rest X -89.1 Z 457.7 mm (5.1 mm off the tape centre line), 114 rays, t -10..+601 ms after impact
+  plane launch  -20ms  -5.60 |  -10ms  -4.10  +143ms  +5.63  +295ms  +5.07  +448ms  +4.46  +601ms  +3.80 | |v| mid 0.31 m/s | rms 0.347 mm
+  free  launch  -20ms -18.45 |  -10ms -15.53  +143ms  +6.51  +295ms  +6.09  +448ms  +5.63  +601ms  +5.13 | |v| mid 0.31 m/s | rms 0.320 mm
+spin_shot8.json: rest X -84.8 Z 451.6 mm (11.3 mm off the tape centre line), 117 rays, t -20..+591 ms after impact
+  plane launch  -19ms  +5.61 |  -20ms  +5.61  +133ms  +5.84  +286ms  +5.81  +438ms  +5.78  +591ms  +5.75 | |v| mid 0.26 m/s | rms 0.302 mm
+  free  launch  -17ms  +7.35 |  -20ms  +7.35  +133ms  +7.08  +286ms  +6.56  +438ms  +6.01  +591ms  +5.40 | |v| mid 0.26 m/s | rms 0.289 mm
+spin_shot11.json: rest X -88.9 Z 460.1 mm (2.7 mm off the tape centre line), 96 rays, t -3..+558 ms after impact
+  plane launch  -20ms  +0.09 |   -3ms  +0.53  +138ms  +3.30  +278ms  +1.84  +418ms  +0.31  +558ms  -1.30 | |v| mid 0.41 m/s | rms 0.398 mm
+  free  launch  -20ms  -5.80 |   -3ms  -4.48  +138ms  +5.07  +278ms  +3.47  +418ms  +1.76  +558ms  -0.07 | |v| mid 0.41 m/s | rms 0.323 mm

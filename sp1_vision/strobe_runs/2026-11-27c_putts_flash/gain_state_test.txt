@@ -1,0 +1,17 @@
+NORMAL (3 s streamed on auto in the dark), 100 us flash at 900 us
+   gain   0: cam1 ball 167.0 surround  31.5 (+135.5)   cam2 ball 163.0 surround  31.0 (+132.0)
+   gain  10: cam1 ball 195.0 surround  37.0 (+158.0)   cam2 ball 190.0 surround  36.0 (+154.0)
+   gain  25: cam1 ball 237.0 surround  48.0 (+189.0)   cam2 ball 232.0 surround  46.0 (+186.0)
+   gain  50: cam1 ball 255.0 surround  65.0 (+190.0)   cam2 ball 255.0 surround  63.0 (+192.0)
+   gain 100: cam1 ball 255.0 surround  99.0 (+156.0)   cam2 ball 255.0 surround  96.0 (+159.0)
+   gain   0: cam1 ball 169.0 surround  32.5 (+136.5)   cam2 ball 165.0 surround  31.0 (+134.0)
+WEAK (exposure_auto 3 -> 1, nothing streamed)
+   gain   0: cam1 ball  20.0 surround  10.0 ( +10.0)   cam2 ball  19.0 surround  10.0 (  +9.0)
+   gain  10: cam1 ball  25.0 surround  13.0 ( +12.0)   cam2 ball  23.0 surround  13.0 ( +10.0)
+   gain  25: cam1 ball  32.0 surround  18.0 ( +14.0)   cam2 ball  30.0 surround  17.0 ( +13.0)
+   gain  50: cam1 ball  44.0 surround  25.0 ( +19.0)   cam2 ball  42.0 surround  24.0 ( +18.0)
+   gain 100: cam1 ball  68.0 surround  40.0 ( +28.0)   cam2 ball  66.0 surround  39.0 ( +27.0)
+   gain   0: cam1 ball  20.0 surround  10.0 ( +10.0)   cam2 ball  19.0 surround  10.0 (  +9.0)
+auto with  1 frames streamed, then manual: cam1  +10.0   cam2   +9.0
+auto with  5 frames streamed, then manual: cam1  +10.0   cam2   +9.0
+auto with 30 frames streamed, then manual: cam1  +11.0   cam2   +9.0

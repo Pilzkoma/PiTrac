@@ -1,0 +1,43 @@
+5:shot 1 at 3.680 s, ball at rest X -93 Y +106 Z 475 mm: 937 candidates
+6:  trajectory: rolling free of the floor plane, cam1 + cam2, 120 images (116 in the fit), across-ray rms 0.33 mm
+129:  launch at -15.5 ms: 0.43 m/s (1.6 km/h), launch angle +1.2 deg, direction +8.4 deg (provisional zero: camera 1 X on the floor, + right)
+253:  fine      132 rpm  back   -131  side     -0  tilt -179.9 deg  rifle   -13
+256:shot 2 at 20.140 s, ball at rest X -25 Y +28 Z 349 mm: 6541 candidates
+257:  trajectory: rolling, cam1, 33 images (0 in the fit), across-ray rms - mm
+292:  launch at +30.0 ms: 0.04 m/s (0.1 km/h), launch angle -0.0 deg, direction +11.5 deg (provisional zero: camera 1 X on the floor, + right)
+328:  REJECTED: 23 of 25 images fail the centre check (at most 25 %) - not oriented, no spin
+330:shot 3 at 33.500 s, ball at rest X -155 Y +111 Z 882 mm: 4103 candidates
+331:  trajectory: flight, cam1 + cam2, 9 images (0 in the fit), across-ray rms - mm, landed at +305.5 ms
+342:  launch at -27.3 ms: 2.23 m/s (8.0 km/h), launch angle +62.7 deg, direction +53.7 deg (provisional zero: camera 1 X on the floor, + right)
+354:  REJECTED: 5 of 5 images fail the centre check (at most 25 %) - not oriented, no spin
+356:shot 4 at 34.560 s, ball at rest X -51 Y +61 Z 464 mm: 11003 candidates
+357:  trajectory: rolling, cam1 + cam2, 42 images (0 in the fit), across-ray rms - mm
+401:  launch at +30.0 ms: 0.38 m/s (1.4 km/h), launch angle +0.0 deg, direction -79.0 deg (provisional zero: camera 1 X on the floor, + right)
+446:  REJECTED: 30 of 33 images fail the centre check (at most 25 %) - not oriented, no spin
+448:shot 5 at 35.572 s, ball at rest X -49 Y +59 Z 483 mm: 6401 candidates
+449:  trajectory: rolling, cam1 + cam2, 18 images (0 in the fit), across-ray rms - mm
+469:  launch at +30.0 ms: 0.35 m/s (1.3 km/h), launch angle +0.0 deg, direction -66.2 deg (provisional zero: camera 1 X on the floor, + right)
+490:  REJECTED: 11 of 11 images fail the centre check (at most 25 %) - not oriented, no spin
+492:shot 6 at 40.472 s, ball at rest X -89 Y +105 Z 458 mm: 988 candidates
+493:  trajectory: rolling free of the floor plane, cam1 + cam2, 120 images (114 in the fit), across-ray rms 0.32 mm
+616:  launch at -19.6 ms: 0.48 m/s (1.7 km/h), launch angle -3.0 deg, direction -19.2 deg (provisional zero: camera 1 X on the floor, + right)
+741:shot 7 at 74.593 s, ball at rest X -20 Y +89 Z 252 mm: 15081 candidates
+742:  trajectory: rolling, cam1 + cam2, 22 images (0 in the fit), across-ray rms - mm
+766:  launch at +30.0 ms: 0.40 m/s (1.4 km/h), launch angle -0.0 deg, direction +22.2 deg (provisional zero: camera 1 X on the floor, + right)
+791:  REJECTED: 14 of 14 images fail the centre check (at most 25 %) - not oriented, no spin
+793:shot 8 at 79.100 s, ball at rest X -85 Y +104 Z 452 mm: 942 candidates
+794:  trajectory: rolling free of the floor plane, cam1 + cam2, 119 images (117 in the fit), across-ray rms 0.29 mm
+916:  launch at -16.7 ms: 0.39 m/s (1.4 km/h), launch angle +0.3 deg, direction +6.6 deg (provisional zero: camera 1 X on the floor, + right)
+1039:  fine      123 rpm  back   -123  side     -1  tilt -179.7 deg  rifle    -1
+1042:shot 9 at 102.441 s, ball at rest X -49 Y +119 Z 308 mm: 15142 candidates
+1043:  trajectory: rolling, cam1 + cam2, 21 images (0 in the fit), across-ray rms - mm
+1066:  launch at -18.1 ms: 0.79 m/s (2.8 km/h), launch angle +0.0 deg, direction -78.6 deg (provisional zero: camera 1 X on the floor, + right)
+1090:  REJECTED: 18 of 19 images fail the centre check (at most 25 %) - not oriented, no spin
+1092:shot 10 at 103.360 s, ball at rest X -47 Y +66 Z 281 mm: 11698 candidates
+1093:  trajectory: rolling, cam1 + cam2, 43 images (0 in the fit), across-ray rms - mm
+1138:  launch at +30.0 ms: 0.17 m/s (0.6 km/h), launch angle +0.0 deg, direction -54.5 deg (provisional zero: camera 1 X on the floor, + right)
+1184:  REJECTED: 33 of 34 images fail the centre check (at most 25 %) - not oriented, no spin
+1186:shot 11 at 107.033 s, ball at rest X -89 Y +105 Z 460 mm: 1095 candidates
+1187:  trajectory: rolling free of the floor plane, cam1 + cam2, 114 images (96 in the fit), across-ray rms 0.32 mm
+1304:  launch at -19.6 ms: 0.62 m/s (2.2 km/h), launch angle -1.5 deg, direction -6.6 deg (provisional zero: camera 1 X on the floor, + right)
+1422:  fine      191 rpm  back   -189  side     -3  tilt -179.2 deg  rifle   +33
