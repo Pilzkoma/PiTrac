@@ -73,13 +73,15 @@ def trigger_run_commands(period_ms, delay_us, pulse_us, max_ms, offset_us):
             "SEQ_RUN,{},{}".format(period_us, max_ms)]
 
 
-def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us):
-    """What trigger.json records: each camera's edge and flash in the period."""
+def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us, settled=True):
+    """What trigger.json records: each camera's edge and flash in the period,
+    and whether the cameras settled on auto exposure before going manual."""
     off = offset_us or 0
     return {"period_us": int(round(period_ms * 1000)), "delay_us": delay_us,
             "pulse_us": pulse_us, "exposure_units": exposure_units, "offset_us": offset_us,
             "cam_edge_us": {"1": 0, "2": off},
-            "cam_flash_us": {"1": delay_us, "2": off + delay_us}}
+            "cam_flash_us": {"1": delay_us, "2": off + delay_us},
+            "settle_on_auto": bool(settled)}
 
 
 def status_led(mode):
@@ -236,7 +238,7 @@ def analyse(out, got, seconds):
         print("  saved %d motion frames to %s" % (len(keep), d))
 
 
-def main(argv=None):
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--interval-ms", type=float, default=2.0,
@@ -253,6 +255,10 @@ def main(argv=None):
                     help="with --trigger: edge cam2 this much after cam1, each camera "
                          "its own flash (firmware v0.4; 1000 = part 3 of the spin design)")
     ap.add_argument("--gamma", type=int, default=sc.MEASURE_GAMMA)
+    ap.add_argument("--no-settle", dest="settle", action="store_false",
+                    help="go to manual exposure without the %g s on auto first (test: in "
+                         "daylight the flash added a third of what it adds in the dark)"
+                         % sc.AUTO_SETTLE_S)
     ap.add_argument("--out", required=True)
     ap.add_argument("--analyse", action="store_true",
                     help="analyse the recording already in --out, record nothing")
@@ -261,6 +267,11 @@ def main(argv=None):
         args.exposure = 5 if args.trigger else 80
     if args.offset_us is not None and not args.trigger:
         ap.error("--offset-us needs --trigger")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
 
     if args.analyse:
@@ -283,7 +294,12 @@ def main(argv=None):
             teensy.cmd("BAUD,10000")
             teensy.cmd("MODE,FAST")
         sc.set_gamma(caps, args.gamma)
-        sc.settle_on_auto(caps)
+        if args.settle:
+            print("cameras on auto exposure for %g s ..." % sc.AUTO_SETTLE_S, flush=True)
+            sc.settle_on_auto(caps)
+            print("... manual now", flush=True)
+        else:
+            print("--no-settle: straight to manual exposure", flush=True)
         for _, dev in caps.values():
             set_manual_exposure(dev, args.exposure)
         time.sleep(sc.SETTLE_S)
@@ -330,7 +346,7 @@ def main(argv=None):
     if args.trigger:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:
             json.dump(trigger_info(args.trigger_period_ms, args.trigger_delay_us, args.pulse_us,
-                                   args.exposure, args.offset_us), fh, indent=1)
+                                   args.exposure, args.offset_us, args.settle), fh, indent=1)
     analyse(args.out, load_raw(args.out), args.seconds)
     return 0
 
