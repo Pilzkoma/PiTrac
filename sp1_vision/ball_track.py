@@ -360,6 +360,11 @@ TOP_SEEDS = 5
 MIN_KEPT = 3
 MIN_TRAVEL_M = 0.03
 PERIOD_S = 0.01
+# A rolling start's direction: the line from the rest ball to the path this
+# far on in the floor (launch). 2026-11-27c putts, precise rest: the chord
+# settles within 1-2 deg from 30 mm on; 0.3 mm across at 40 mm is 0.4 deg.
+LAUNCH_CHORD_M = 0.04
+CHORD_SEARCH_S = 1.0
 
 
 def _positions(model, floor, params, taus, tau_switch=None, free=False):
@@ -636,6 +641,21 @@ def associate(obs, rest_xyz, t_imp, floor, seed=0):
     return tr, kept, info
 
 
+def _rolling_chord(track, rest, t_l, v_l):
+    """The floor-plane offset of the path from rest where it first lies
+    LAUNCH_CHORD_M away, searched forward from t_l while the path still runs
+    the way it started; None if it stops or turns back before."""
+    up = track.floor.up
+    for t in t_l + np.arange(LAUNCH_STEP_S, CHORD_SEARCH_S + 1e-9, LAUNCH_STEP_S / 5.0):
+        if float(track.velocity(t) @ v_l) <= 0.0:
+            return None
+        h = track.position(t) - rest
+        h = h - (h @ up) * up
+        if float(np.linalg.norm(h)) >= LAUNCH_CHORD_M:
+            return h
+    return None
+
+
 def launch(track, rest_xyz):
     """Launch time, speed, angle and direction from the fitted path.
 
@@ -647,6 +667,14 @@ def launch(track, rest_xyz):
     path leaves the ball-sized sphere round the rest position - a putt
     sliding at ~3.7 m/s^2 had lost 8-18 % by then, and the start is the
     number a putting user expects.
+    Rolling paths (owner 2026-11-27, "mach die erste"): the direction is the
+    line in the floor from the rest ball to the path LAUNCH_CHORD_M on, not
+    the fitted velocity at the start - a slow putt is first seen 5-11 mm out,
+    and how the fit extrapolates before that swung the direction by 4-13 deg
+    between plane and free fits (2026-11-27c). The returned velocity keeps
+    the fitted speed and vertical part, its horizontal part turned onto the
+    chord. A path that stops or turns back before LAUNCH_CHORD_M keeps the
+    velocity. Flights keep the velocity.
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
@@ -668,6 +696,12 @@ def launch(track, rest_xyz):
     v = track.velocity(t_l)
     speed = float(np.linalg.norm(v))
     up = floor.up
+    if track.model == "rolling" and speed > 0.0:
+        chord = _rolling_chord(track, rest, t_l, v)
+        if chord is not None:
+            vv = float(v @ up)
+            vh_len = float(np.linalg.norm(v - vv * up))
+            v = vh_len * chord / float(np.linalg.norm(chord)) + vv * up
     launch_deg = 0.0 if speed == 0.0 else math.degrees(
         math.asin(float(v @ up) / speed))
     vh = v - (v @ up) * up

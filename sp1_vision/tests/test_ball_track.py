@@ -605,6 +605,69 @@ class TestLaunch(AssocBase):
         self.assertEqual(L["speed_mps"], 0.0)
         self.assertEqual(L["launch_deg"], 0.0)
 
+    def _curving_putt(self, lat_w):
+        # leaves the rest ball along B[:,0] at 0.5 m/s, braking 2 m/s^2,
+        # and drifts sideways lat_w * tau^2 (the fitted sliding phase)
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        params = np.array([qr[0], qr[1], 0.5, 0.0, -1.0, lat_w])
+        return bt.Track("rolling", params, 0.0, f)
+
+    def _chord_deg(self, tr, chord_m):
+        # independent: the first sample at chord_m in the floor, its angle
+        for t in np.arange(0.0, 1.0, 1e-5):
+            h = self.B.T @ (tr.position(t) - self.rest)
+            if np.hypot(*h) >= chord_m:
+                return -np.degrees(np.arctan2(h[1], h[0]))
+        raise AssertionError("never reached")
+
+    def test_rolling_direction_is_the_chord_from_the_rest_ball(self):
+        # 2026-11-27c: the start direction of a slow putt read from the
+        # fitted velocity at the start swung by 4-13 deg between plane and
+        # free fits; the line from the rest ball through the path a few cm
+        # on does not depend on how the fit extrapolates before the first
+        # image. Owner 2026-11-27: "mach die erste".
+        tr = self._curving_putt(0.2)
+        L = bt.launch(tr, self.rest)
+        want = self._chord_deg(tr, bt.LAUNCH_CHORD_M)
+        self.assertAlmostEqual(L["direction_deg"], want, delta=0.05)
+        # and not the velocity at the start (heading 0 there)
+        self.assertGreater(abs(want), 1.0)
+
+    def test_rolling_velocity_points_along_the_chord(self):
+        tr = self._curving_putt(-0.2)
+        L = bt.launch(tr, self.rest)
+        v = L["velocity"]
+        self.assertAlmostEqual(float(np.linalg.norm(v)), L["speed_mps"], places=9)
+        h = self.B.T @ v
+        self.assertAlmostEqual(-np.degrees(np.arctan2(h[1], h[0])), L["direction_deg"],
+                               delta=0.01)
+
+    def test_a_straight_putt_keeps_its_direction(self):
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        d = np.array([np.cos(np.radians(4.0)), np.sin(np.radians(4.0))])
+        tr = bt.Track("rolling", np.concatenate([qr, 0.6 * d, -1.0 * d]), 0.0, f)
+        L = bt.launch(tr, self.rest)
+        self.assertAlmostEqual(L["direction_deg"], -4.0, delta=0.05)
+        self.assertAlmostEqual(L["speed_mps"], 0.6, delta=0.002)
+
+    def test_a_putt_too_slow_to_reach_the_chord_keeps_the_velocity(self):
+        # 0.05 m/s braking 0.5 m/s^2 stops after 2.5 mm; the quadratic then
+        # runs back past the rest ball, which is not a chord
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        d = np.array([np.cos(np.radians(4.0)), np.sin(np.radians(4.0))])
+        tr = bt.Track("rolling", np.concatenate([qr, 0.05 * d, -0.25 * d]), 0.0, f)
+        L = bt.launch(tr, self.rest)
+        self.assertAlmostEqual(L["direction_deg"], -4.0, delta=0.05)
+
+    def test_a_flight_keeps_the_velocity_direction(self):
+        f = self.floor
+        v = 3.0 * (np.cos(np.radians(30)) * self._horiz(1, 5.0) + np.sin(np.radians(30)) * f.up)
+        L = bt.launch(self._track(v), self.rest)
+        np.testing.assert_allclose(L["velocity"], v, atol=1e-6)
+
 
 class TestPairSampling(unittest.TestCase):
     """2026-11-23: the Jetson ran out of memory on a window with thousands of

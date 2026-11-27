@@ -1,0 +1,115 @@
+"""rest_ball: the rest position from cone fits on the frames before the impact.
+
+2026-11-27c putts: strobe_spin took the rest ball from one Hough pair (whole-
+pixel disparity), up to 10 mm off in depth, which is sideways for a putt
+along the baseline; the fitted path then started 2-11 mm beside it and the
+start direction from the rest ball swung -20..+2 deg. The cone fit on the
+rest frames is 0.1-0.2 px per camera (tape points, same day)."""
+
+import unittest
+
+import cv2
+import numpy as np
+
+from sp1_vision import mark_map, rest_ball, stereo_geometry
+from sp1_vision.tests.render_ball import render_ball
+
+
+class RestBallBase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = stereo_geometry.load_rig()
+        cls.m = mark_map.load_map()
+        # where the putts lay: 9 cm left of camera 1, 46 cm out, on the floor
+        cls.truth = np.array([-0.089, 0.105, 0.460])
+
+    def frame(self, cam, centre_cam1):
+        rig = self.rig
+        if cam == 1:
+            K, d, c = rig.k1, rig.d1, centre_cam1
+        else:
+            K, d, c = rig.k2, rig.d2, rig.r @ centre_cam1 + rig.t_m.reshape(3)
+        return render_ball(self.m, K, d, np.asarray(c, float), np.eye(3), ball_grey=170,
+                           ink_grey=170, background=20, oversample=4)
+
+    def frames(self, n, centre=None):
+        centre = self.truth if centre is None else centre
+        f1, f2 = self.frame(1, centre), self.frame(2, centre)
+        return [f1] * n, [f2] * n
+
+
+class RefineRest(RestBallBase):
+    def test_a_seed_8_mm_off_in_depth_is_refined_to_the_ball(self):
+        f1, f2 = self.frames(4)
+        xyz, info = rest_ball.refine_rest(self.rig, f1, f2, self.truth + [0.0, 0.0, 0.008])
+        self.assertIsNotNone(xyz, info)
+        self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.0005)
+        self.assertEqual(info["kept"], {1: 4, 2: 4})
+
+    def test_frames_whose_outline_has_the_wrong_size_are_dropped(self):
+        # the double outline seen at p1/p2 (2026-11-27b): some frames lock on a
+        # larger circle; here 3 of 7 cam1 frames show a ball 40 mm nearer
+        f1, f2 = self.frames(7)
+        near = self.frame(1, self.truth * (1.0 - 0.04 / np.linalg.norm(self.truth)))
+        f1 = f1[:4] + [near] * 3
+        xyz, info = rest_ball.refine_rest(self.rig, f1, f2, self.truth)
+        self.assertIsNotNone(xyz, info)
+        self.assertEqual(info["kept"][1], 4)
+        self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.0005)
+
+    def test_no_ball_in_the_frames_refines_nothing(self):
+        blank = np.full((800, 1280), 20, np.uint8)
+        xyz, why = rest_ball.refine_rest(self.rig, [blank] * 3, [blank] * 3, self.truth)
+        self.assertIsNone(xyz)
+        self.assertIn("cam1", why)
+
+    def test_too_few_frames_kept_refines_nothing(self):
+        f1, f2 = self.frames(rest_ball.MIN_FRAMES - 1)
+        xyz, why = rest_ball.refine_rest(self.rig, f1, f2, self.truth)
+        self.assertIsNone(xyz)
+
+
+class FramesBefore(unittest.TestCase):
+    def test_takes_the_rest_window_before_the_impact_evenly(self):
+        ok, buf = cv2.imencode(".jpg", np.full((8, 8), 100, np.uint8))
+        got = [(0.01 * i, buf) for i in range(300)]        # 0 .. 2.99 s
+        sel = rest_ball.frames_before(got, 2.0, n=10)
+        self.assertEqual(len(sel), 10)
+        ts = [t for t, _ in sel]
+        lo, hi = 2.0 - rest_ball.WINDOW_S[0], 2.0 - rest_ball.WINDOW_S[1]
+        self.assertTrue(all(lo - 1e-9 <= t <= hi + 1e-9 for t in ts), ts)
+        self.assertGreater(ts[-1] - ts[0], 0.6 * (hi - lo))
+        self.assertEqual(sel[0][1].shape, (8, 8))            # decoded grey
+
+    def test_an_impact_near_the_recording_start_takes_what_there_is(self):
+        ok, buf = cv2.imencode(".jpg", np.full((8, 8), 100, np.uint8))
+        got = [(0.01 * i, buf) for i in range(300)]
+        sel = rest_ball.frames_before(got, 0.3, n=10)
+        self.assertTrue(0 < len(sel) <= 10)
+        self.assertTrue(all(t <= 0.3 - rest_ball.WINDOW_S[1] + 1e-9 for t, _ in sel))
+
+
+class RestPosition(RestBallBase):
+    def _got(self, n, centre=None, t_imp=1.0):
+        f1, f2 = self.frames(1, centre)
+        b1, b2 = cv2.imencode(".jpg", f1[0])[1], cv2.imencode(".jpg", f2[0])[1]
+        ts = np.arange(0.0, t_imp + 0.2, 0.01)
+        return {1: [(t, b1) for t in ts], 2: [(t + 0.001, b2) for t in ts]}
+
+    def test_refined_when_the_frames_show_the_ball(self):
+        got = self._got(1)
+        xyz, note = rest_ball.rest_position(self.rig, got, 1.0, self.truth + [0.0, 0.0, 0.006])
+        self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.001)
+        self.assertTrue(note.startswith("refined"), note)
+
+    def test_falls_back_to_the_seed_and_says_why(self):
+        blank = cv2.imencode(".jpg", np.full((800, 1280), 20, np.uint8))[1]
+        got = {1: [(0.01 * i, blank) for i in range(120)], 2: [(0.01 * i, blank) for i in range(120)]}
+        seed = self.truth + [0.0, 0.0, 0.006]
+        xyz, note = rest_ball.rest_position(self.rig, got, 1.0, seed)
+        np.testing.assert_allclose(xyz, seed)
+        self.assertTrue(note.startswith("not refined"), note)
+
+
+if __name__ == "__main__":
+    unittest.main()

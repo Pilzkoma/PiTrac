@@ -256,8 +256,10 @@ def parse_args(argv=None):
                          "its own flash (firmware v0.4; 1000 = part 3 of the spin design)")
     ap.add_argument("--gamma", type=int, default=sc.MEASURE_GAMMA)
     ap.add_argument("--no-settle", dest="settle", action="store_false",
-                    help="go to manual exposure without the %g s on auto first (test: in "
-                         "daylight the flash added a third of what it adds in the dark)"
+                    help="go to manual exposure without the %g s on auto first. The module "
+                         "then keeps the hidden gain of its last auto pass (2026-11-27: the "
+                         "auto pass sets a gain from the scene that manual mode keeps and V4L2 "
+                         "gain only multiplies; dark scene ~+135 flash, daylight +5..+44)"
                          % sc.AUTO_SETTLE_S)
     ap.add_argument("--out", required=True)
     ap.add_argument("--analyse", action="store_true",

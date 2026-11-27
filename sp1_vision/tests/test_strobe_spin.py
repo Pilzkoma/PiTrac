@@ -328,6 +328,38 @@ class RenderedShots(unittest.TestCase):
         self.assertEqual(calls, [1, 2])
         self.assertIn("shot 1 failed: RuntimeError: boom", out.getvalue())
 
+    def test_the_shot_is_analysed_from_the_refined_rest_ball(self):
+        # 2026-11-27c: the Hough rest ball lay up to 10 mm off in depth; the
+        # shot starts from rest_ball's cone-fit position, the coarse one and
+        # the note go into the report and the json
+        seen = {}
+
+        def shot(rig, mmap, frames, grid, info, rest_xyz, t_grid, floor, max_rpm=None):
+            seen["rest"] = np.asarray(rest_xyz, float)
+            return {"t_imp": t_grid, "rest_xyz": np.asarray(rest_xyz, float), "track": None,
+                    "spin": None, "status": "no track: test", "n_obs": 0, "noise_frames": 0}
+
+        ball0 = types.SimpleNamespace(xyz_m=np.array([-0.09, 0.10, 0.47]))
+        fine = np.array([-0.09, 0.10, 0.46])
+        args = types.SimpleNamespace(max_rpm=None, compare_stereo=False, sheet=False)
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(strobe_spin, "shot_window",
+                                   return_value={"frames": {}, "grid": [], "base": 0.5}):
+                with mock.patch.object(strobe_spin.rest_ball, "rest_position",
+                                       return_value=(fine, "refined from test")) as rp:
+                    with mock.patch.object(strobe_spin, "analyse_shot", side_effect=shot):
+                        with redirect_stdout(out):
+                            strobe_spin.analyse_recorded_shot(args, d, "rig", None, None, None,
+                                                              {1: [], 2: []}, 1, 3.0, ball0)
+            with open(os.path.join(d, "spin_shot1.json")) as fh:
+                js = json.load(fh)
+        self.assertEqual(rp.call_args[0][2], 3.0)          # the impact in recording time
+        np.testing.assert_allclose(seen["rest"], fine)
+        np.testing.assert_allclose(js["rest_hough_xyz"], ball0.xyz_m)
+        self.assertEqual(js["rest_note"], "refined from test")
+        self.assertIn("rest ball refined from test", out.getvalue())
+
     def test_spin_of_a_putt_is_fitted_on_the_rolling_phase(self):
         # 2026-11-18 putt 3: poses from +11 to +131 ms through slide -> roll,
         # one constant-deceleration rate overshot v/r by 12 % at the end

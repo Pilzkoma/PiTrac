@@ -66,7 +66,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sp1_vision import ball_orientation, ball_pair, ball_track  # noqa: E402
 from sp1_vision import frame_analysis, mark_map, orientation_check  # noqa: E402
-from sp1_vision import shot_times, sphere_fit, spin_fit, stereo_geometry  # noqa: E402
+from sp1_vision import rest_ball, shot_times, sphere_fit, spin_fit, stereo_geometry  # noqa: E402
 from sp1_vision import strobe_event, strobe_shot, triangulate  # noqa: E402
 
 FLIGHT_FROM_S = 0.02        # window starts this long before impact (as flight)
@@ -570,6 +570,8 @@ def print_shot(n, res):
         n, "" if t_rec is None else " at %.3f s" % t_rec, rest[0], rest[1], rest[2],
         res["n_obs"],
         ", %d noise frames skipped" % res["noise_frames"] if res["noise_frames"] else ""))
+    if res.get("rest_note"):
+        print("  rest ball %s" % res["rest_note"])
     if res["track"] is None:
         print("  %s" % res["status"])
         return
@@ -721,10 +723,15 @@ def analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball
         print("\nshot %d at %.3f s: no cam1 frames in the flight window" % (n, t_imp))
         return
     t_grid = t_imp - window["base"]
+    # the Hough pair's rest ball is +-5 mm in depth; the shot starts from the
+    # cone fits on the frames before the impact (rest_ball, 2026-11-27c)
+    rest_xyz, rest_note = rest_ball.rest_position(rig, got, t_imp, ball0.xyz_m)
     res = analyse_shot(rig, mmap, window["frames"], window["grid"], info,
-                       ball0.xyz_m, t_grid, floor, max_rpm=args.max_rpm)
+                       rest_xyz, t_grid, floor, max_rpm=args.max_rpm)
     res["t_impact_recording_s"] = t_imp
     res["grid_base_s"] = window["base"]
+    res["rest_hough_xyz"] = np.asarray(ball0.xyz_m, float)
+    res["rest_note"] = rest_note
     print_shot(n, res)
     if (args.compare_stereo and res["track"] is not None
             and not res["status"].startswith("rejected")):
