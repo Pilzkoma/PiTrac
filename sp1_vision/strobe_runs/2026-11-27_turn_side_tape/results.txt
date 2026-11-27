@@ -1,0 +1,88 @@
+2026-11-27 turntable side-on (axis along the flight), tape points, and the weak flash in daylight
+Recordings (Jetson ~/recordings/, not in the repo), all strobe_shot --trigger
+(0.5 ms exposure, 100 us flash 900 us after the edge, gamma 72):
+  2026-11-27_tape_points, 2026-11-27_turn_side   daylight, flash ~+5 grey: not analysable
+  2026-11-27_flash_test, _light_on, _light_off    daylight (owner changed nothing between
+                                                  _light_on and _light_off)
+  2026-11-27_dark, 2026-11-27_roomlight           dark room / room lamps
+  2026-11-27b_tape_points/p1..p6 (+ p1_2, p2_2)   dark, p1/p2 repeated by the owner: p1_2 and
+                                                  p2_2 are the points used
+  2026-11-27b_turn_side/pos_000..pos_360          dark
+Analysis code: trajectory-spin at 294b245 (Jetson /home/brain/part4_accept), scripts here.
+
+1. The flash is weak in daylight - the camera, not the LEDs
+   Ball median grey before the first trigger (room only) -> with flash, cam1 / cam2,
+   ball at the same place except where noted:
+     2026-11-26 band_mitte, night           6      -> 174          +168 (cam1)
+     tape_points 12:55, sun                 17     -> 22           +5
+     flash_test 14:03 (ball elsewhere)      17/19  -> 69/90        +52 / +71
+     light_on / light_off 14:06, daylight   25/17  -> 56/54        +31 / +37
+     dark 17:45                             6/4    -> 97/98        +91 / +94
+     roomlight 17:47 (lamps on)             16/13  -> 97/87        +81 / +74
+   Every frame of a recording gives the same value (208 of 208 within 1-2 grey),
+   the Teensy stayed enumerated and both cameras got every trigger edge. Same
+   flash, same exposure: daylight cuts what the flash adds to about a third,
+   room lamps hardly at all. Probable mechanism: strobe_shot streams 3 s on
+   auto exposure before going manual (settle_on_auto, added 2026-11-11 against
+   a stuck dark patch in cam2); the module's processor sets an internal gain
+   there that the visible V4L2 controls do not show (gain reads 0) and keeps it
+   on manual. Not proven by a covered-lens run. Not explained: the dark run
+   gives +91 where the 26-11 night gave +168 (other position in the beam, or
+   the module's history - the Jetson had just booted). No code changed; a fix
+   for garage daylight is to be agreed with the owner.
+
+2. Turntable, side-on (disc axis across the line of sight = along the flight)
+   Owner: counterclockwise as before, disc face to the right seen from the
+   cameras, i.e. counterclockwise seen from the cameras' right: rotation
+   vector along camera 1 +X. turn_side_axis.py sets 'down' = camera 1 +X
+   (scratch wrapper; turn_series calls it "the floor normal" in its report).
+                               cam1               cam2
+     positions with a pose     21 of 25           15 of 25
+     axis vs camera 1 +X       0.83 deg           0.54 deg
+     step signs right          20 of 20           14 of 14
+     closure 360 vs 0          14.91 deg          15.20 deg   (see below)
+     cam1/cam2 orientation     median 2.11, max 2.92 deg (15 positions)
+   The disc went two clicks between pos_225 and pos_240: both cameras measure
+   a 29.3 deg step there, every later position is +14.3..+15.7 deg off, and
+   360 closes on 15 deg - the disc turned 375 deg. With the positions from
+   pos_240 on shifted by one click the error against the nominal click is
+   within 2.0 deg everywhere; it rises to +1.4..+1.9 at 105-180 and drops at
+   the 180->195 click, which both cameras and the blob check measure 13.5-14.1
+   deg: the disc's clicks are not exactly 15 deg. Against each other the two
+   cameras agree on the turn within 0.4 deg at all 14 common positions.
+   Independent of the mark map (direction_side.py, blob normals + Kabsch):
+   13.5-16.1 deg per click (one pair 9.1 deg in cam2), axis . cameras' right
+   +0.98..+1.00 in both cameras = counterclockwise seen from the right, as
+   turned.
+   Acceptance 2 (ball-marks design) for this axis: MET. With the vertical
+   (2026-11-22) and the facing axis (2026-11-26) all three axes are done.
+   Same limit as before: crosses read right only 48-73 %, the leading cause of
+   refusals.
+
+3. Tape points (dark, 2026-11-27b; tape_points.py, tape_points.txt)
+   Seeded cone fit per camera on 60 frames, kept only where the cone radius
+   is within 1.5 px of what the ball must have at the triangulated range: in
+   cam1 the ball at p1/p2 has a double outline and some fits lock onto a 43-47
+   px circle (a first pass without that gate put p1/p2 5-10 mm wrong). All
+   points then MAD 0.1-0.2 px.
+     p1 X +179.6 Z 468.4   p2 +89.6 466.2   p3 -7.0 468.0
+     p4 -89.2 460.2        p5 -192.9 470.2  p6 -266.4 462.7 mm (Y 102.4..105.8)
+   Line p1..p6: direction -0.39 deg (camera 1 X on the floor), across scatter
+   rms 4.0 mm, zigzag -0.8/+0.7/-1.8/+5.5/-5.3/+1.7 mm: the hand placement on
+   the tape, not the measurement (the owner's two placements of p2 lie 12 mm
+   apart along and 3.6 mm across). Direction therefore +-0.6 deg (1 sigma),
+   not the 0.2 deg hoped for.
+   Floor height along the tape: within +0.6..-0.4 mm over 45 cm, slope -1.6
+   mm/m (-0.09 deg) against the default floor, rms 0.23 mm about that line.
+   Along this strip the floor is the plane the rolling fit assumes to about
+   0.5 mm.
+   The 2026-11-26 band_mitte lies 13.1 mm off this line (height -0.4 mm): the
+   tape was re-laid when it was shortened, so this line is not a reference
+   for the 2026-11-26 putts.
+
+4. Next
+   - Plane vs free (R37): putts along this tape, unit and tape untouched, in
+     the dark (or room lamps). Better tape reference than hand-placed balls:
+     the tape edge itself in both images, or a guide for the ball.
+   - Launch direction of slow putts (owner to decide how).
+   - Daylight: how strobe_shot settles the cameras (owner to agree).

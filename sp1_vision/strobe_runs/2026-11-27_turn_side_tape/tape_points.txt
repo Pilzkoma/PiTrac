@@ -1,0 +1,42 @@
+p1_2  cam1 42 of 60 cones kept  u  991.61 v 587.25 r 39.21 (expected 38.24)  MAD 0.20 0.15 px
+p1_2  cam2 55 of 60 cones kept  u 1163.39 v 600.00 r 36.76 (expected 35.77)  MAD 0.22 0.17 px
+p1_2  X  +179.6 Y  +102.4 Z  468.4 mm
+p2_2  cam1 49 of 58 cones kept  u  814.93 v 589.08 r 40.32 (expected 40.30)  MAD 0.16 0.23 px
+p2_2  cam2 50 of 60 cones kept  u  985.44 v 601.17 r 38.57 (expected 38.47)  MAD 0.14 0.21 px
+p2_2  X   +89.6 Y  +103.2 Z  466.2 mm
+p3    cam1 60 of 60 cones kept  u  624.68 v 590.57 r 40.46 (expected 40.83)  MAD 0.09 0.09 px
+p3    cam2 60 of 60 cones kept  u  793.15 v 601.55 r 39.91 (expected 40.17)  MAD 0.10 0.11 px
+p3    X    -7.0 Y  +104.5 Z  468.0 mm
+p4    cam1 60 of 60 cones kept  u  460.99 v 594.10 r 40.59 (expected 40.76)  MAD 0.08 0.13 px
+p4    cam2 59 of 60 cones kept  u  631.97 v 604.18 r 40.89 (expected 41.27)  MAD 0.13 0.12 px
+p4    X   -89.2 Y  +104.7 Z  460.2 mm
+p5    cam1 58 of 60 cones kept  u  262.70 v 590.96 r 38.15 (expected 37.71)  MAD 0.15 0.16 px
+p5    cam2 60 of 60 cones kept  u  431.12 v 599.81 r 39.76 (expected 39.38)  MAD 0.17 0.11 px
+p5    X  -192.9 Y  +105.5 Z  470.2 mm
+p6    cam1 57 of 60 cones kept  u  111.40 v 594.37 r 36.66 (expected 35.96)  MAD 0.16 0.16 px
+p6    cam2 56 of 60 cones kept  u  282.57 v 602.98 r 38.70 (expected 38.25)  MAD 0.18 0.14 px
+p6    X  -266.4 Y  +105.8 Z  462.7 mm
+p1    size gate left nothing
+p2    cam1 60 of 60 cones kept  u  793.24 v 590.70 r 41.22 (expected 40.76)  MAD 0.11 0.18 px
+p2    cam2 60 of 60 cones kept  u  964.75 v 602.58 r 39.48 (expected 39.01)  MAD 0.19 0.17 px
+p2    X   +78.0 Y  +103.2 Z  462.6 mm
+line through p1_2,p2_2,p3,p4,p5,p6,p2: direction -0.22 deg (camera 1 X on the floor, + right; from p1_2 to p2)
+  p1_2  along  -209.3  across  -2.05  height  +0.50 mm
+  p2_2  along  -119.4  across  -0.25  height  +0.30 mm
+  p3    along   -22.8  across  -2.43  height  -0.41 mm
+  p4    along   +59.5  across  +5.01  height  -0.31 mm
+  p5    along  +163.2  across  -5.43  height  -0.13 mm
+  p6    along  +236.7  across  +1.82  height  -0.21 mm
+  p2    along  -107.8  across  +3.32  height  +0.25 mm
+  across rms 3.98 mm -> direction +- 0.58 deg (1 sigma, from the scatter)
+  height slope -1.58 mm/m (-0.090 deg against the default floor), rms about it 0.22 mm
+line through p1_2,p2_2,p3,p4,p5,p2: direction +0.10 deg (camera 1 X on the floor, + right; from p1_2 to p2)
+  p1_2  along  -169.9  across  -2.69  height  +0.47 mm
+  p2_2  along   -80.0  across  -0.38  height  +0.27 mm
+  p3    along   +16.7  across  -2.04  height  -0.45 mm
+  p4    along   +98.9  across  +5.86  height  -0.34 mm
+  p5    along  +202.6  across  -4.00  height  -0.16 mm
+  p2    along   -68.4  across  +3.25  height  +0.22 mm
+  across rms 4.26 mm -> direction +- 0.81 deg (1 sigma, from the scatter)
+  height slope -2.09 mm/m (-0.120 deg against the default floor), rms about it 0.22 mm
+2026-11-26 band_mitte against this line: across +13.1 mm, height -0.4 mm
