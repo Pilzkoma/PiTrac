@@ -291,7 +291,19 @@ bool V4L2Capture::ensure_streaming() {
                             + std::strerror(errno) + " (continuing with driver default FPS)");
     }
 
-    // 3. Apply queued controls (exposure, gain, …) — non-fatal, warn only
+    // 3. Manual exposure first, always: the module's auto exposure must never
+    // start (kV4L2FixedGain in v4l2_interface.h); then the queued controls
+    // (exposure, gain, …) — non-fatal, warn only
+    {
+        v4l2_control c{};
+        c.id    = V4L2_CID_EXPOSURE_AUTO;
+        c.value = V4L2_EXPOSURE_MANUAL;
+        if (::ioctl(fd_, VIDIOC_S_CTRL, &c) < 0) {
+            GS_LOG_MSG(warning, std::string("V4L2Capture::ensure_streaming - manual exposure "
+                                            "(V4L2_CID_EXPOSURE_AUTO) failed: ")
+                                + std::strerror(errno));
+        }
+    }
     for (const auto& [id, val] : pending_ctrls_) {
         v4l2_control c{};
         c.id    = id;
@@ -757,13 +769,13 @@ namespace golf_sim {
         app->device_path     = path;
         app->width           = 1280;
         app->height          = 800;
+        // one fixed V4L2 gain for both cameras, never PiTrac's libcamera gains
+        app->gain                = kV4L2FixedGain;
         if (slot == 0) {
-            app->gain            = LibCameraInterface::kCamera1Gain;
             app->contrast        = LibCameraInterface::kCamera1Contrast;
             app->saturation      = LibCameraInterface::kCamera1Saturation;
             app->shutter_time_us = LibCameraInterface::kCamera1StillShutterTimeuS;
         } else {
-            app->gain            = LibCameraInterface::kCamera2Gain;
             app->contrast        = LibCameraInterface::kCamera2Contrast;
             app->saturation      = LibCameraInterface::kCamera2Saturation;
             app->shutter_time_us = LibCameraInterface::kCamera2StillShutterTimeuS;

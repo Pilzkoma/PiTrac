@@ -200,9 +200,13 @@ So (2026-11-28, owner: software only, no covering the lenses):
   on, and after a reset the modules misbehave until replugged.
 - `strobe_spin` reports the flash on the rest ball per shot and warns below
   +50 grey.
-- Not yet covered: `pitrac_lm` (`v4l2_interface.cpp` writes exposure and gain
-  but never `V4L2_CID_EXPOSURE_AUTO`), and the dashboard service runs from
-  `~/JetsonLM`, so it keeps the old behaviour until that checkout is updated.
+- `pitrac_lm`: `V4L2Capture` writes `V4L2_CID_EXPOSURE_AUTO = MANUAL` before
+  STREAMON and both cameras run at `kV4L2FixedGain = 50` (PiTrac's
+  `kCameraNGain` are libcamera gains and no longer used). Checked 2026-11-28:
+  a `camera1_test_standalone` run left cam1 manual at gain 50 and the state
+  at its power-on value.
+- The dashboard service runs from `~/JetsonLM`, so it keeps the old
+  behaviour until that checkout is updated.
 
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the

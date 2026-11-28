@@ -92,6 +92,17 @@ private:
 // v4l2_interface.cpp.
 // ---------------------------------------------------------------------------
 
+// The B0332 (UVC, OV9281) cameras are never put on auto exposure: the
+// module's auto exposure leaves a hidden gain behind that manual mode keeps
+// and V4L2 does not show (flash +5..+44 grey in daylight, ~+135 in the dark).
+// Never started, the module keeps its power-on gain, the same by day and by
+// night, and V4L2 gain scales it evenly. So V4L2Capture puts every stream on
+// manual exposure before STREAMON, and both cameras run at this V4L2 gain
+// (same rule and value as sp1_vision calibration_capture.FIXED_GAIN,
+// 2026-11-28; PiTrac's kCameraNGain are libcamera analogue gains and do not
+// apply to these cameras).
+constexpr int kV4L2FixedGain = 50;
+
 struct JetsonCaptureApp {
     V4L2Capture cap;               // the V4L2 capture engine (was cv::VideoCapture)
     std::string device_path;       // e.g. "/dev/video0" for this camera slot
