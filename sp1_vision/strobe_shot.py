@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sp1_vision import frame_analysis  # noqa: E402
 from sp1_vision import strobe_capture as sc  # noqa: E402
 from sp1_vision import trigger_seq  # noqa: E402
-from sp1_vision.calibration_capture import set_manual_exposure  # noqa: E402
+from sp1_vision.calibration_capture import FIXED_GAIN, set_manual_exposure  # noqa: E402
 
 REFERENCE_SKIP_S = 0.3      # after the strobe starts: still settling, not searched
 REFERENCE_STRIDE = 8        # every 8th frame goes into the median reference
@@ -73,15 +73,15 @@ def trigger_run_commands(period_ms, delay_us, pulse_us, max_ms, offset_us):
             "SEQ_RUN,{},{}".format(period_us, max_ms)]
 
 
-def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us, settled=True):
+def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us):
     """What trigger.json records: each camera's edge and flash in the period,
-    and whether the cameras settled on auto exposure before going manual."""
+    and the fixed V4L2 gain the cameras ran at (never auto, FIXED_GAIN)."""
     off = offset_us or 0
     return {"period_us": int(round(period_ms * 1000)), "delay_us": delay_us,
             "pulse_us": pulse_us, "exposure_units": exposure_units, "offset_us": offset_us,
             "cam_edge_us": {"1": 0, "2": off},
             "cam_flash_us": {"1": delay_us, "2": off + delay_us},
-            "settle_on_auto": bool(settled)}
+            "gain": FIXED_GAIN}
 
 
 def status_led(mode):
@@ -255,12 +255,6 @@ def parse_args(argv=None):
                     help="with --trigger: edge cam2 this much after cam1, each camera "
                          "its own flash (firmware v0.4; 1000 = part 3 of the spin design)")
     ap.add_argument("--gamma", type=int, default=sc.MEASURE_GAMMA)
-    ap.add_argument("--no-settle", dest="settle", action="store_false",
-                    help="go to manual exposure without the %g s on auto first. The module "
-                         "then keeps the hidden gain of its last auto pass (2026-11-27: the "
-                         "auto pass sets a gain from the scene that manual mode keeps and V4L2 "
-                         "gain only multiplies; dark scene ~+135 flash, daylight +5..+44)"
-                         % sc.AUTO_SETTLE_S)
     ap.add_argument("--out", required=True)
     ap.add_argument("--analyse", action="store_true",
                     help="analyse the recording already in --out, record nothing")
@@ -296,12 +290,6 @@ def main(argv=None):
             teensy.cmd("BAUD,10000")
             teensy.cmd("MODE,FAST")
         sc.set_gamma(caps, args.gamma)
-        if args.settle:
-            print("cameras on auto exposure for %g s ..." % sc.AUTO_SETTLE_S, flush=True)
-            sc.settle_on_auto(caps)
-            print("... manual now", flush=True)
-        else:
-            print("--no-settle: straight to manual exposure", flush=True)
         for _, dev in caps.values():
             set_manual_exposure(dev, args.exposure)
         time.sleep(sc.SETTLE_S)
@@ -339,16 +327,15 @@ def main(argv=None):
             except Exception:  # noqa: BLE001
                 pass
         sc.set_gamma(caps, sc.DEFAULT_GAMMA)
-        for cap, dev in caps.values():
-            cap.release()
-            set_manual_exposure(dev, None)
+        for cap, _ in caps.values():
+            cap.release()              # left on manual (calibration_capture.FIXED_GAIN)
         teensy.close()
 
     save_raw(args.out, got, t0)
     if args.trigger:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:
             json.dump(trigger_info(args.trigger_period_ms, args.trigger_delay_us, args.pulse_us,
-                                   args.exposure, args.offset_us, args.settle), fh, indent=1)
+                                   args.exposure, args.offset_us), fh, indent=1)
     analyse(args.out, load_raw(args.out), args.seconds)
     return 0
 

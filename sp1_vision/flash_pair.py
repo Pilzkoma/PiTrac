@@ -4,8 +4,9 @@ function other tools (the dashboard's setup check) can call.
 
 Capture settings are the ones strobe_runs/README.md settled on: 8 ms
 exposure (every flash lands, in both cameras, although they are not in
-phase), a short flash, gamma 72, and an auto-exposure pass first to clear the
-image processor's stuck states. What callers analyse is the DIFFERENCE flash
+phase), a short flash, gamma 72, the fixed gain and never auto exposure
+(calibration_capture.FIXED_GAIN; until 2026-11-28 an auto pass came first,
+which left a gain behind that depended on the room light). What callers analyse is the DIFFERENCE flash
 minus ambient: everything the flash does not light drops out (on the first
 try, 2026-11-11, room lamps on, the patterned carpet in the plain flash frame
 gave two "ball-shaped objects").
@@ -77,9 +78,8 @@ def capture_flash_pairs(count=3, pulse_us=100, exposure_units=80, gamma=sc.MEASU
                         release=sc.release_dashboard):
     """Fire `count` flashes in ONE camera session; return a FlashPair each.
 
-    The cameras are opened and settled on auto exposure once (the slow part,
-    ~3 s); each flash then costs one Teensy pulse setup and one ~0.5 s
-    capture run. `release` hands the cameras over first: the default asks
+    The cameras are opened once, on manual exposure with the fixed gain;
+    each flash then costs one Teensy pulse setup and one ~0.5 s capture run. `release` hands the cameras over first: the default asks
     the dashboard over HTTP; the dashboard itself passes its own session's
     release.
     """
@@ -92,7 +92,6 @@ def capture_flash_pairs(count=3, pulse_us=100, exposure_units=80, gamma=sc.MEASU
             runs = []
             try:
                 sc.set_gamma(caps, gamma)
-                sc.settle_on_auto(caps)
                 for _, dev in caps.values():
                     set_manual_exposure(dev, exposure_units)
                 time.sleep(sc.SETTLE_S)
@@ -102,9 +101,8 @@ def capture_flash_pairs(count=3, pulse_us=100, exposure_units=80, gamma=sc.MEASU
                     runs.append((pulse, t_fire, got))
             finally:
                 sc.set_gamma(caps, sc.DEFAULT_GAMMA)
-                for cap, dev in caps.values():
-                    cap.release()
-                    set_manual_exposure(dev, None)
+                for cap, _ in caps.values():
+                    cap.release()      # left on manual (calibration_capture.FIXED_GAIN)
         finally:
             fire_pin.close()
     finally:

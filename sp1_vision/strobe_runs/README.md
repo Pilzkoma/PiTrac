@@ -151,6 +151,12 @@ Two different things were mixed up in this table, and the first reading
 
 Consequences, now built into `strobe_capture.py`:
 - **Settle on auto exposure before every switch to manual** (against 1).
+  *Superseded 2026-11-28:* the auto pass sets a hidden gain from the scene
+  that manual mode keeps (daylight +5..+44 of flash, dark ~+135); the code
+  now never turns auto exposure on and runs at a fixed gain from the
+  module's power-on state (`2026-11-27c_putts_flash/`, CLAUDE.md "Capture:
+  never auto exposure"). If the dark patch of 1 comes back, power-cycle the
+  cameras.
 - **Measure at gamma 72**, the straightest curve the control offers; 100 is
   restored afterwards. With all lamps on: 0.1 ms +65, 0.2 ms +115.
 - Grey-level differences are not proportional to light. Comparing flash

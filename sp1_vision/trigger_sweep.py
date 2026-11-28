@@ -234,7 +234,6 @@ def capture(args):
     threads = []
     try:
         sc.set_gamma(caps, args.gamma)
-        sc.settle_on_auto(caps)
         for _, dev in caps.values():
             set_manual_exposure(dev, args.exposure)
         time.sleep(sc.SETTLE_S)
@@ -270,9 +269,8 @@ def capture(args):
         except Exception:                  # noqa: BLE001
             pass
         sc.set_gamma(caps, sc.DEFAULT_GAMMA)
-        for cap, dev in caps.values():
-            cap.release()
-            set_manual_exposure(dev, None)
+        for cap, _ in caps.values():
+            cap.release()              # left on manual (calibration_capture.FIXED_GAIN)
         teensy.close()
 
     os.makedirs(args.out, exist_ok=True)

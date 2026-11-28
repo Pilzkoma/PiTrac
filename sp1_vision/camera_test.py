@@ -21,6 +21,10 @@ import os
 import glob
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sp1_vision.calibration_capture import (  # noqa: E402
+    PREVIEW_EXPOSURE_UNITS, set_manual_exposure)
+
 
 def run_cmd(cmd):
     """Run a shell command and return output."""
@@ -90,6 +94,7 @@ def capture_frame(device_idx):
     device = f"/dev/video{device_idx}"
     print(f"\n[Capture] Opening {device} ...")
 
+    set_manual_exposure(device, PREVIEW_EXPOSURE_UNITS)   # never auto (FIXED_GAIN)
     cap = cv2.VideoCapture(device_idx, cv2.CAP_V4L2)
     if not cap.isOpened():
         print(f"[Capture] ERROR: Cannot open {device}")
@@ -149,6 +154,7 @@ def monitor_camera(device_idx):
     device = f"/dev/video{device_idx}"
     print(f"\n[Monitor] Opening {device} — press 'q' to quit ...")
 
+    set_manual_exposure(device, PREVIEW_EXPOSURE_UNITS)   # never auto (FIXED_GAIN)
     cap = cv2.VideoCapture(device_idx, cv2.CAP_V4L2)
     if not cap.isOpened():
         print(f"[Monitor] ERROR: Cannot open {device}")

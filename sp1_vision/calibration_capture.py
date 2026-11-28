@@ -62,11 +62,25 @@ BARRIER_TIMEOUT_S = 5.0
 STALE_FRAMES = 2
 
 
-def set_manual_exposure(device, exposure_units):
-    """Force manual exposure so a capture series is consistently lit.
+# The cameras are never put on auto exposure (2026-11-28). The B0332's auto
+# exposure sets a gain from the scene that manual mode then keeps and that the
+# V4L2 controls do not show: the flash added +5..+44 grey in daylight and
+# ~+135 in the dark, +10 after an auto start without frames. Never started,
+# the module keeps its power-on gain - +61 / +60 at V4L2 gain 0 by day and by
+# night and after every replug - and V4L2 gain scales that evenly. So every
+# stream starts on manual exposure with FIXED_GAIN and nothing hands the
+# cameras back on auto (strobe_runs/2026-11-27c_putts_flash). Only a power
+# cycle (replug, Jetson off) undoes an auto start; a USB reset does not.
+FIXED_GAIN = 50                  # +112 / +109 grey for the 100 us flash at 46 cm
+PREVIEW_EXPOSURE_UNITS = 80      # 8 ms: the dashboard's view and calibration default
+
+
+def set_manual_exposure(device, exposure_units, gain=FIXED_GAIN):
+    """Manual exposure and the fixed gain, so every capture is lit the same.
 
     exposure_units are 100 us steps, matching V4L2's exposure_absolute
-    (range 1..5000 on these modules). Pass None to restore auto.
+    (range 1..5000 on these modules). None is refused: auto exposure is
+    never used (FIXED_GAIN above).
 
     Done through v4l2-ctl rather than cv2.CAP_PROP_AUTO_EXPOSURE because the
     OpenCV property semantics vary across versions on the V4L2 backend.
@@ -76,9 +90,9 @@ def set_manual_exposure(device, exposure_units):
     would be far worse than that, so it is bounded.
     """
     if exposure_units is None:
-        ctrl = "exposure_auto=3"
-    else:
-        ctrl = "exposure_auto=1,exposure_absolute={}".format(int(exposure_units))
+        raise ValueError("auto exposure is never used: it leaves a hidden gain behind "
+                         "(calibration_capture.FIXED_GAIN)")
+    ctrl = "exposure_auto=1,exposure_absolute={},gain={}".format(int(exposure_units), int(gain))
     try:
         subprocess.run(
             ["v4l2-ctl", "--device={}".format(device), "--set-ctrl={}".format(ctrl)],
@@ -92,15 +106,16 @@ class CameraPair:
     """Both cameras, opened together, grabbed together."""
 
     def __init__(self, exposure_units=None):
-        self.exposure_units = exposure_units
+        # None: the preview exposure - never auto (FIXED_GAIN)
+        self.exposure_units = (PREVIEW_EXPOSURE_UNITS if exposure_units is None
+                               else exposure_units)
         self._caps = {}
         self._devices = {}
 
     def open(self):
         self._devices = camera_paths.all_devices()
         for n, dev in self._devices.items():
-            if self.exposure_units is not None:
-                set_manual_exposure(dev, self.exposure_units)
+            set_manual_exposure(dev, self.exposure_units)     # before the first frame
             cap = cv2.VideoCapture(dev, cv2.CAP_V4L2)
             if not cap.isOpened():
                 self.release()
@@ -188,9 +203,8 @@ class CameraPair:
         for n, cap in list(self._caps.items()):
             cap.release()
             del self._caps[n]
-        if self.exposure_units is not None:
-            for dev in self._devices.values():
-                set_manual_exposure(dev, None)
+        # the cameras stay on manual: handing them back on auto would start
+        # the module's auto exposure the next time anything streams
 
     def __enter__(self):
         return self.open()

@@ -22,27 +22,26 @@ class TriggerInfo(unittest.TestCase):
                                 "exposure_units": 5, "offset_us": 1000,
                                 "cam_edge_us": {"1": 0, "2": 1000},
                                 "cam_flash_us": {"1": 900, "2": 1900},
-                                "settle_on_auto": True})
+                                "gain": 50})
 
     def test_no_offset_means_both_cameras_on_one_edge(self):
         info = ss.trigger_info(10.0, 900, 100, 5, None)
         self.assertEqual(info["cam_edge_us"], {"1": 0, "2": 0})
         self.assertEqual(info["cam_flash_us"], {"1": 900, "2": 900})
 
-    def test_records_whether_the_cameras_settled_on_auto(self):
-        info = ss.trigger_info(10.0, 900, 100, 5, None, settled=False)
-        self.assertIs(info["settle_on_auto"], False)
+    def test_records_the_fixed_gain(self):
+        # 2026-11-28: the cameras run at their power-on state with a fixed
+        # V4L2 gain, never on auto; trigger.json says which gain
+        info = ss.trigger_info(10.0, 900, 100, 5, None)
+        self.assertEqual(info["gain"], ss.FIXED_GAIN)
+        self.assertNotIn("settle_on_auto", info)
 
 
 class ParseArgs(unittest.TestCase):
-    """--no-settle (2026-11-27): the flash added a third in daylight; test
-    whether the 3 s on auto before manual is what sets that."""
-
-    def test_settles_on_auto_by_default(self):
-        self.assertTrue(ss.parse_args(["--out", "x"]).settle)
-
-    def test_no_settle_skips_it(self):
-        self.assertFalse(ss.parse_args(["--out", "x", "--no-settle"]).settle)
+    def test_there_is_no_auto_pass_to_skip_any_more(self):
+        # --no-settle (da10989) is gone with the auto pass itself
+        with self.assertRaises(SystemExit):
+            ss.parse_args(["--out", "x", "--no-settle"])
 
     def test_exposure_default_still_depends_on_trigger(self):
         self.assertEqual(ss.parse_args(["--out", "x", "--trigger"]).exposure, 5)

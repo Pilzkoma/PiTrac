@@ -47,14 +47,14 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sp1_vision import camera_paths  # noqa: E402
 from sp1_vision.calibration_capture import (  # noqa: E402
-    FOURCC, FRAME_HEIGHT, FRAME_RATE, FRAME_WIDTH, set_manual_exposure)
+    FIXED_GAIN, FOURCC, FRAME_HEIGHT, FRAME_RATE, FRAME_WIDTH, PREVIEW_EXPOSURE_UNITS,
+    set_manual_exposure)
 
 TEENSY = "/dev/serial/by-id/usb-Teensyduino_USB_Serial_19530120-if00"
 FIRE_PIN_BOARD = 29
 DASHBOARD_RELEASE = "http://127.0.0.1:5000/calibration/release"
 
 PRE_S = 0.25            # streaming before the fire
-AUTO_SETTLE_S = 3.0     # streaming on auto exposure before going manual
 
 # The modules' output follows a compressive tone curve: the higher the ambient
 # level on the ball, the fewer grey levels the same flash adds. gamma=72, the
@@ -140,9 +140,13 @@ def release_dashboard():
         pass
 
 
-def open_cameras():
+def open_cameras(exposure_units=PREVIEW_EXPOSURE_UNITS):
+    """{n: (cap, dev)}, each camera put on manual exposure with the fixed gain
+    BEFORE its stream opens, so the module's auto exposure never starts
+    (calibration_capture.FIXED_GAIN). Callers set their own exposure after."""
     caps = {}
     for n, dev in camera_paths.all_devices().items():
+        set_manual_exposure(dev, exposure_units)
         cap = cv2.VideoCapture(dev, cv2.CAP_V4L2)
         if not cap.isOpened():
             raise RuntimeError("camera {} ({}) would not open".format(n, dev))
@@ -188,23 +192,6 @@ def set_trigger_mode(caps, on):
                            check=False, capture_output=True, timeout=5)
         except (subprocess.TimeoutExpired, OSError):
             pass
-
-
-def settle_on_auto(caps, seconds=AUTO_SETTLE_S):
-    """Let each module's image processor re-converge on auto exposure.
-
-    The modules keep adapting internally with exposure on manual and can get
-    stuck: on 2026-11-11 cam2 sat with a dark patch over the image centre and
-    reported a sixth of the flash, while every visible V4L2 control was
-    identical to cam1. One auto-exposure pass reset it. So every switch to
-    manual is preceded by a few seconds of streaming on auto.
-    """
-    for _, dev in caps.values():
-        set_manual_exposure(dev, None)
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        for cap, _ in caps.values():
-            cap.read()
 
 
 # ------------------------------------------------------------------ capture
@@ -343,7 +330,6 @@ def main():
     try:
         set_gamma(caps, args.gamma)
         for e in exposures:
-            settle_on_auto(caps)
             for _, dev in caps.values():
                 set_manual_exposure(dev, e)
             time.sleep(SETTLE_S)
@@ -371,9 +357,8 @@ def main():
                     time.sleep(0.2)
     finally:
         set_gamma(caps, DEFAULT_GAMMA)
-        for cap, dev in caps.values():
-            cap.release()
-            set_manual_exposure(dev, None)
+        for cap, _ in caps.values():
+            cap.release()              # left on manual (calibration_capture.FIXED_GAIN)
         fire_pin.close()
         teensy.close()
 

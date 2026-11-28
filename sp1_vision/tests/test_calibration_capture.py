@@ -60,8 +60,9 @@ class CameraPairTest(unittest.TestCase):
             time.sleep(1.0)
             now = self.pair.grab()
         finally:
-            for dev in devices:
-                calibration_capture.set_manual_exposure(dev, None)
+            for dev in devices:     # back to the preview exposure, never auto
+                calibration_capture.set_manual_exposure(
+                    dev, calibration_capture.PREVIEW_EXPOSURE_UNITS)
         for n in (1, 2):
             self.assertGreater(
                 now[n].mean(), 1.4 * dark[n].mean(),

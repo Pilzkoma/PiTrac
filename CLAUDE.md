@@ -181,6 +181,29 @@ may pass `fresh=False`. Any new capture path that reads on demand must keep the
 default. Test for staleness by changing exposure between grabs, not by comparing
 frames of a static scene.
 
+## Capture: never auto exposure
+The B0332's auto exposure sets a **hidden gain** from the scene that manual
+mode keeps and the V4L2 controls do not show; V4L2 `gain` only multiplies on
+top. The same 100 µs flash added +5..+44 grey in daylight and ~+135 in the
+dark after a 3 s auto pass, +10 after an auto start without frames
+(`sp1_vision/strobe_runs/2026-11-27c_putts_flash/`). Never started, the
+module keeps its **power-on value: +61 / +60 at gain 0, by day and by night
+and after every replug**, and gain scales it evenly in both cameras.
+So (2026-11-28, owner: software only, no covering the lenses):
+- No code writes `exposure_auto=3`; `set_manual_exposure(dev, None)` raises.
+  Every stream is put on manual exposure with `FIXED_GAIN = 50`
+  (`calibration_capture`) **before** it opens; nothing hands the cameras back
+  on auto. `test_fixed_camera_state` guards this across `sp1_vision`.
+- Once an auto start has happened, only a **power cycle** undoes it (replug,
+  Jetson off). A USB reset (`USBDEVFS_RESET`) and the hub's port power
+  switch do not: the VIA hub reports per-port power switching but keeps VBUS
+  on, and after a reset the modules misbehave until replugged.
+- `strobe_spin` reports the flash on the rest ball per shot and warns below
+  +50 grey.
+- Not yet covered: `pitrac_lm` (`v4l2_interface.cpp` writes exposure and gain
+  but never `V4L2_CID_EXPOSURE_AUTO`), and the dashboard service runs from
+  `~/JetsonLM`, so it keeps the old behaviour until that checkout is updated.
+
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the
 finished enclosure (bypass test passed 2026-11, both arrays fire); the Jetson
@@ -214,9 +237,10 @@ Next SP1 items, in this order:
    cam2 with a dark patch** over the image centre until an auto-exposure pass
    reset it, and the output follows a **compressive tone curve**, so the same
    flash adds fewer grey levels on a brighter background (all lamps on: +72
-   instead of +120). `strobe_capture.py` therefore settles on auto exposure
-   before going manual and measures at **gamma 72** (the straightest curve
-   offered; `pitrac_lm` still runs at the default 100). The 2026-11-10
+   instead of +120). `strobe_capture.py` measures at **gamma 72** (the
+   straightest curve offered; `pitrac_lm` still runs at the default 100).
+   The auto-exposure pass it used to run before going manual is gone since
+   2026-11-28 (see "Capture: never auto exposure"). The 2026-11-10
    calibration reaches the C++ (trace 2026-11-11: matrix 916.85…, focal
    2.751 mm). Still open: garage daylight.
 2. **World geometry.** Three live constants still hold PiTrac's numbers, and they are

@@ -75,10 +75,10 @@ class SeveralFlashes(unittest.TestCase):
             frames = [(0, 0.5 + 0.05 * i, dark) for i in range(5)] + [(0, 1.02, lit)]
             return 1.0, {1: frames, 2: frames}
 
-        with mock.patch.object(strobe_capture, "Teensy", Teensy),                 mock.patch.object(strobe_capture, "FirePin", FirePin),                 mock.patch.object(strobe_capture, "open_cameras", lambda: {1: (Cap(), "/dev/a"), 2: (Cap(), "/dev/b")}),                 mock.patch.object(strobe_capture, "set_gamma", lambda caps, v: None),                 mock.patch.object(strobe_capture, "settle_on_auto", lambda caps: calls.append("settle")),                 mock.patch.object(strobe_capture, "one_run", one_run),                 mock.patch.object(strobe_capture, "decode", lambda b: b),                 mock.patch.object(flash_pair, "set_manual_exposure", lambda dev, units: None),                 mock.patch.object(flash_pair.time, "sleep", lambda s: None):
+        with mock.patch.object(strobe_capture, "Teensy", Teensy),                 mock.patch.object(strobe_capture, "FirePin", FirePin),                 mock.patch.object(strobe_capture, "open_cameras", lambda: {1: (Cap(), "/dev/a"), 2: (Cap(), "/dev/b")}),                 mock.patch.object(strobe_capture, "set_gamma", lambda caps, v: None),                 mock.patch.object(strobe_capture, "one_run", one_run),                 mock.patch.object(strobe_capture, "decode", lambda b: b),                 mock.patch.object(flash_pair, "set_manual_exposure", lambda dev, units: calls.append(("manual", units))),                 mock.patch.object(flash_pair.time, "sleep", lambda s: None):
             pairs = flash_pair.capture_flash_pairs(3, pulse_us=100, release=lambda: calls.append("release"))
         self.assertEqual(len(pairs), 3)
-        self.assertEqual(calls.count("settle"), 1)
+        self.assertEqual(calls.count(("manual", 80)), 2)     # once per camera, never auto
         self.assertEqual(calls.count("run"), 3)
         self.assertEqual(calls.count("pulse"), 3)
         self.assertEqual(calls[0], "release")

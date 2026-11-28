@@ -47,7 +47,6 @@ def main(argv=None):
     threads = []
     rows = []
     try:
-        sc.settle_on_auto(caps)
         for _, dev in caps.values():
             set_manual_exposure(dev, args.exposure)
         time.sleep(sc.SETTLE_S)
@@ -85,9 +84,8 @@ def main(argv=None):
             teensy.cmd("TRIG_DISARM")
         except Exception:        # noqa: BLE001
             pass
-        for cap, dev in caps.values():
-            cap.release()
-            set_manual_exposure(dev, None)
+        for cap, _ in caps.values():
+            cap.release()              # left on manual (calibration_capture.FIXED_GAIN)
         teensy.close()
     return 0
 

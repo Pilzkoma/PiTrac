@@ -23,18 +23,18 @@ class RestBallBase(unittest.TestCase):
         # where the putts lay: 9 cm left of camera 1, 46 cm out, on the floor
         cls.truth = np.array([-0.089, 0.105, 0.460])
 
-    def frame(self, cam, centre_cam1):
+    def frame(self, cam, centre_cam1, ball_grey=170):
         rig = self.rig
         if cam == 1:
             K, d, c = rig.k1, rig.d1, centre_cam1
         else:
             K, d, c = rig.k2, rig.d2, rig.r @ centre_cam1 + rig.t_m.reshape(3)
-        return render_ball(self.m, K, d, np.asarray(c, float), np.eye(3), ball_grey=170,
-                           ink_grey=170, background=20, oversample=4)
+        return render_ball(self.m, K, d, np.asarray(c, float), np.eye(3), ball_grey=ball_grey,
+                           ink_grey=ball_grey, background=20, oversample=4)
 
-    def frames(self, n, centre=None):
+    def frames(self, n, centre=None, ball_grey=170):
         centre = self.truth if centre is None else centre
-        f1, f2 = self.frame(1, centre), self.frame(2, centre)
+        f1, f2 = self.frame(1, centre, ball_grey), self.frame(2, centre, ball_grey)
         return [f1] * n, [f2] * n
 
 
@@ -102,8 +102,8 @@ class FramesBefore(unittest.TestCase):
 
 
 class RestPosition(RestBallBase):
-    def _got(self, n, centre=None, t_imp=1.0):
-        f1, f2 = self.frames(1, centre)
+    def _got(self, n, centre=None, t_imp=1.0, ball_grey=170):
+        f1, f2 = self.frames(1, centre, ball_grey)
         b1, b2 = cv2.imencode(".jpg", f1[0])[1], cv2.imencode(".jpg", f2[0])[1]
         ts = np.arange(0.0, t_imp + 0.2, 0.01)
         return {1: [(t, b1) for t in ts], 2: [(t + 0.001, b2) for t in ts]}
@@ -113,6 +113,17 @@ class RestPosition(RestBallBase):
         xyz, note = rest_ball.rest_position(self.rig, got, 1.0, self.truth + [0.0, 0.0, 0.006])
         self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.001)
         self.assertTrue(note.startswith("refined"), note)
+
+    def test_reports_the_flash_on_the_rest_ball(self):
+        _, note = rest_ball.rest_position(self.rig, self._got(1), 1.0, self.truth)
+        self.assertIn("flash +", note)
+        self.assertNotIn("WEAK FLASH", note)
+
+    def test_warns_when_the_flash_is_weak(self):
+        # 2026-11-27: a camera whose hidden gain an auto pass had set low
+        # showed the flash at +5..+35; the shot report must say so
+        xyz, note = rest_ball.rest_position(self.rig, self._got(1, ball_grey=50), 1.0, self.truth)
+        self.assertIn("WEAK FLASH", note)
 
     def test_falls_back_to_the_seed_and_says_why(self):
         blank = cv2.imencode(".jpg", np.full((800, 1280), 20, np.uint8))[1]

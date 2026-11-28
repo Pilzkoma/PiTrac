@@ -32,6 +32,11 @@ GATE_ROUNDS = 3
 # A ball lying still gives 0.1-0.2 px; 2026-11-28 a ball being put down left
 # 4 cones at 7.5 px that moved the "rest" 39 mm.
 MAX_MAD_PX = 1.0
+# The flash on the rest ball, ball disc minus the ring round it, reported per
+# shot. At the fixed gain (calibration_capture.FIXED_GAIN 50) the 100 us flash
+# gives ~+110 at 46 cm; a camera whose hidden gain an auto start had set low
+# gave +5..+44 (2026-11-27/28). Below FLASH_WARN_GREY the report says so.
+FLASH_WARN_GREY = 50.0
 
 
 def _project(rig, cam, xyz):
@@ -57,22 +62,25 @@ def refine_rest(rig, frames1, frames2, seed_xyz):
     MIN_FRAMES cones. frames1/frames2: grey images of the ball lying still."""
     seed = np.asarray(seed_xyz, float).reshape(3)
     exp = _expected_radius(rig, seed)
-    allc = {}
+    allc, imgs = {}, {}
     for cam, frames in ((1, frames1), (2, frames2)):
         K, d = (rig.k1, rig.d1) if cam == 1 else (rig.k2, rig.d2)
         (u, v), _ = _project(rig, cam, seed)
-        cones = [sphere_fit.refine_ball_cone(f, u, v, exp[cam], K, d) for f in frames]
-        allc[cam] = np.array([c for c in cones if c is not None], float).reshape(-1, 3)
+        cones = [(f, sphere_fit.refine_ball_cone(f, u, v, exp[cam], K, d)) for f in frames]
+        allc[cam] = np.array([c for _, c in cones if c is not None], float).reshape(-1, 3)
+        imgs[cam] = [f for f, c in cones if c is not None]
         if len(allc[cam]) < MIN_FRAMES:
             return None, "cam%d: %d of %d frames gave a cone (need %d)" % (
                 cam, len(allc[cam]), len(frames), MIN_FRAMES)
     keep = allc
+    sel = {cam: np.ones(len(allc[cam]), bool) for cam in (1, 2)}
     xyz = None
     for _ in range(GATE_ROUNDS):
         m = {cam: np.median(keep[cam], axis=0) for cam in (1, 2)}
         xyz = np.asarray(triangulate.triangulate_point(rig, m[1][:2], m[2][:2]), float)
         exp = _expected_radius(rig, xyz)
-        keep = {cam: allc[cam][np.abs(allc[cam][:, 2] - exp[cam]) <= GATE_PX] for cam in (1, 2)}
+        sel = {cam: np.abs(allc[cam][:, 2] - exp[cam]) <= GATE_PX for cam in (1, 2)}
+        keep = {cam: allc[cam][sel[cam]] for cam in (1, 2)}
         for cam in (1, 2):
             if len(keep[cam]) < MIN_FRAMES:
                 return None, "cam%d: %d of %d cones within %.1f px of the ball's size" % (
@@ -86,8 +94,26 @@ def refine_rest(rig, frames1, frames2, seed_xyz):
     xyz = np.asarray(triangulate.triangulate_point(rig, m[1][:2], m[2][:2]), float)
     info = {"kept": {cam: len(keep[cam]) for cam in (1, 2)},
             "fitted": {cam: len(allc[cam]) for cam in (1, 2)},
-            "mad_px": {cam: tuple(float(x) for x in mad[cam]) for cam in (1, 2)}}
+            "mad_px": {cam: tuple(float(x) for x in mad[cam]) for cam in (1, 2)},
+            "flash_grey": {cam: float(np.median([
+                flash_grey(f, *c) for f, c, ok in zip(imgs[cam], allc[cam], sel[cam]) if ok]))
+                for cam in (1, 2)}}
     return xyz, info
+
+
+def flash_grey(frame, u, v, r):
+    """The ball's brightness above its surround: median of the disc within
+    0.6 r minus the median of the ring 1.4-1.8 r round it."""
+    h, w = frame.shape[:2]
+    x0, x1 = max(0, int(u - 2 * r)), min(w, int(u + 2 * r) + 1)
+    y0, y1 = max(0, int(v - 2 * r)), min(h, int(v + 2 * r) + 1)
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    rr = np.hypot(xx - u, yy - v)
+    patch = frame[y0:y1, x0:x1].astype(np.float32)
+    disc, ring = patch[rr < 0.6 * r], patch[(rr > 1.4 * r) & (rr < 1.8 * r)]
+    if disc.size == 0 or ring.size == 0:
+        return 0.0
+    return float(np.median(disc) - np.median(ring))
 
 
 def frames_before(frames, t_imp, n=MAX_FRAMES):
@@ -113,7 +139,12 @@ def rest_position(rig, got, t_imp, seed_xyz):
     if xyz is None:
         return seed, "not refined: %s" % info
     d = 1000 * (xyz - seed)
-    return xyz, ("refined from %d/%d + %d/%d cones, MAD %.2f/%.2f px, moved X %+.1f Y %+.1f "
-                 "Z %+.1f mm" % (info["kept"][1], info["fitted"][1], info["kept"][2],
-                                 info["fitted"][2], max(info["mad_px"][1]),
-                                 max(info["mad_px"][2]), d[0], d[1], d[2]))
+    fl = info["flash_grey"]
+    note = ("refined from %d/%d + %d/%d cones, MAD %.2f/%.2f px, moved X %+.1f Y %+.1f "
+            "Z %+.1f mm; flash +%.0f/+%.0f grey" % (
+                info["kept"][1], info["fitted"][1], info["kept"][2], info["fitted"][2],
+                max(info["mad_px"][1]), max(info["mad_px"][2]), d[0], d[1], d[2], fl[1], fl[2]))
+    if min(fl.values()) < FLASH_WARN_GREY:
+        note += (" - WEAK FLASH (below +%.0f): a camera's gain is not at its power-on value? "
+                 "Power-cycle the cameras (calibration_capture.FIXED_GAIN)" % FLASH_WARN_GREY)
+    return xyz, note

@@ -25,6 +25,12 @@ from typing import Optional
 
 import cv2
 
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sp1_vision.calibration_capture import (  # noqa: E402
+    PREVIEW_EXPOSURE_UNITS, set_manual_exposure)
+
 DEVICES = [0, 2]              # odd-numbered /dev/video* are UVC metadata, skip them
 TARGET_W, TARGET_H = 1280, 800
 TARGET_FPS = 120
@@ -54,24 +60,11 @@ def fourcc_to_str(code: float) -> str:
 def set_exposure(device: int, exposure_units: Optional[int]) -> None:
     """Set V4L2 exposure controls before OpenCV opens the device.
 
-    exposure_units=None → restore auto-exposure (exposure_auto=3).
-    exposure_units=N    → manual mode (exposure_auto=1) with exposure_absolute=N
-                          (units of 100µs).
-    Done via v4l2-ctl subprocess because OpenCV's CAP_PROP_AUTO_EXPOSURE
-    semantics vary across versions and are unreliable on V4L2 backend.
+    exposure_units=None → the preview exposure; auto exposure is never used
+    (calibration_capture.FIXED_GAIN, 2026-11-28).
     """
-    dev = f"/dev/video{device}"
-    if exposure_units is None:
-        ctrl = "exposure_auto=3"
-    else:
-        ctrl = f"exposure_auto=1,exposure_absolute={exposure_units}"
-    try:
-        subprocess.run(
-            ["v4l2-ctl", f"--device={dev}", f"--set-ctrl={ctrl}"],
-            check=True, capture_output=True, text=True,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"WARNING: failed to set exposure on {dev}: {e}")
+    set_manual_exposure(f"/dev/video{device}",
+                        PREVIEW_EXPOSURE_UNITS if exposure_units is None else exposure_units)
 
 
 def capture_worker(device: int, duration_s: float,
@@ -121,16 +114,14 @@ def main():
     parser.add_argument(
         "--exposure", type=int, default=None, metavar="N",
         help="Manual exposure in units of 100µs (e.g. 10 = 1ms). "
-             "If omitted, auto-exposure is used.",
+             "If omitted, the preview exposure (8 ms); never auto.",
     )
     args = parser.parse_args()
 
-    if args.exposure is not None:
-        for d in DEVICES:
-            set_exposure(d, args.exposure)
-        exposure_desc = f"manual {args.exposure} ({args.exposure * 100}µs)"
-    else:
-        exposure_desc = "auto"
+    for d in DEVICES:
+        set_exposure(d, args.exposure)
+    units = PREVIEW_EXPOSURE_UNITS if args.exposure is None else args.exposure
+    exposure_desc = f"manual {units} ({units * 100}µs)"
 
     results = [CameraResult(device=d) for d in DEVICES]
     barrier = threading.Barrier(len(DEVICES))
@@ -151,9 +142,7 @@ def main():
         for t in threads:
             t.join()
     finally:
-        if args.exposure is not None:
-            for d in DEVICES:
-                set_exposure(d, None)
+        pass                     # the cameras stay on manual (calibration_capture.FIXED_GAIN)
 
     print()
     print("=" * 70)
