@@ -165,6 +165,9 @@ bool ball_watcher_event_loop(JetsonCaptureApp& app, bool& motion_detected)
 		app.cap.set(cv::CAP_PROP_FRAME_WIDTH,  app.width);
 		app.cap.set(cv::CAP_PROP_FRAME_HEIGHT, app.height);
 	}
+	// exposure and the fixed gain, as TakeRawPicture: never the module's
+	// power-on exposure (kV4L2FixedGain in v4l2_interface.h)
+	ApplyCaptureControls(app);
 
 	const float framerate = static_cast<float>(app.cap.get(cv::CAP_PROP_FPS));
 

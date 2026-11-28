@@ -18,8 +18,9 @@ ball's NEAR edge, the side facing the unit, from the same zero every time.
 
 Capture settings are the ones strobe_runs/README.md settled on: 8 ms
 exposure (every flash lands, in both cameras, although they are not in
-phase), a 0.1 ms flash (ball mid-range, nothing clipped), gamma 72, and an
-auto-exposure pass first to clear the image processor's stuck states.
+phase), a 0.1 ms flash (ball mid-range, nothing clipped), gamma 72, the
+fixed gain and never auto exposure (calibration_capture.FIXED_GAIN; until
+2026-11-28 an auto pass came first, which left a room-dependent gain).
 """
 
 import argparse

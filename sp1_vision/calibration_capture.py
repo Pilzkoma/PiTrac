@@ -82,24 +82,44 @@ def set_manual_exposure(device, exposure_units, gain=FIXED_GAIN):
     (range 1..5000 on these modules). None is refused: auto exposure is
     never used (FIXED_GAIN above).
 
-    Done through v4l2-ctl rather than cv2.CAP_PROP_AUTO_EXPOSURE because the
-    OpenCV property semantics vary across versions on the V4L2 backend.
+    Done through v4l2-ctl rather than OpenCV's exposure properties because
+    their semantics vary across versions on the V4L2 backend. Exposure and
+    gain go in two calls, exposure first: in one call v4l2-ctl sends the
+    user-class gain before the camera-class exposure, i.e. while the module
+    may still be on its power-on auto mode.
 
-    Best-effort: a failure here means the exposure is not what was asked for,
-    which is a worse capture series, not a broken one. Hanging the caller
-    would be far worse than that, so it is bounded.
+    Not best-effort any more (review 2026-11-28): a stream opened on the
+    module's default auto mode would lose the fixed gain until a power
+    cycle, so a failed or timed-out write, or exposure_auto not reading back
+    as manual, raises RuntimeError and the caller must not open the stream.
+    Each call is bounded (EXPOSURE_CTL_TIMEOUT_S), a wedged driver does not
+    hang the caller.
     """
     if exposure_units is None:
         raise ValueError("auto exposure is never used: it leaves a hidden gain behind "
                          "(calibration_capture.FIXED_GAIN)")
-    ctrl = "exposure_auto=1,exposure_absolute={},gain={}".format(int(exposure_units), int(gain))
+
+    def ctl(arg):
+        try:
+            r = subprocess.run(["v4l2-ctl", "--device={}".format(device), arg],
+                               check=False, capture_output=True, universal_newlines=True,
+                               timeout=EXPOSURE_CTL_TIMEOUT_S)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            raise RuntimeError("v4l2-ctl %s on %s: %s" % (arg, device, e))
+        if r.returncode != 0:
+            raise RuntimeError("v4l2-ctl %s on %s failed: %s" % (arg, device,
+                                                                (r.stderr or "").strip()))
+        return r.stdout or ""
+
+    ctl("--set-ctrl=exposure_auto=1,exposure_absolute={}".format(int(exposure_units)))
+    ctl("--set-ctrl=gain={}".format(int(gain)))
+    got = ctl("--get-ctrl=exposure_auto")
     try:
-        subprocess.run(
-            ["v4l2-ctl", "--device={}".format(device), "--set-ctrl={}".format(ctrl)],
-            check=False, capture_output=True, timeout=EXPOSURE_CTL_TIMEOUT_S,
-        )
-    except (subprocess.TimeoutExpired, OSError):
-        pass
+        mode = int(got.split(":")[-1])
+    except ValueError:
+        raise RuntimeError("exposure_auto on %s reads %r" % (device, got))
+    if mode != 1:
+        raise RuntimeError("%s still on exposure_auto=%d after the manual write" % (device, mode))
 
 
 class CameraPair:
@@ -115,7 +135,11 @@ class CameraPair:
     def open(self):
         self._devices = camera_paths.all_devices()
         for n, dev in self._devices.items():
-            set_manual_exposure(dev, self.exposure_units)     # before the first frame
+            try:
+                set_manual_exposure(dev, self.exposure_units)     # before the first frame
+            except RuntimeError:
+                self.release()
+                raise
             cap = cv2.VideoCapture(dev, cv2.CAP_V4L2)
             if not cap.isOpened():
                 self.release()
@@ -266,6 +290,11 @@ class CalibrationSession:
             self._last_use = time.monotonic()
             if self._pair is None:
                 self._pair = CameraPair(exposure_units=exposure_units).open()
+                # the open itself (~2 s, more with the manual-exposure
+                # read-back) is not idle time: without this the watchdog
+                # released a pair the moment it was opened, before the caller's
+                # first grab, whenever the open outlasted idle_timeout_s
+                self._last_use = time.monotonic()
             if self._watchdog is None:
                 self._watchdog = threading.Thread(target=self._watch, daemon=True)
                 self._watchdog.start()

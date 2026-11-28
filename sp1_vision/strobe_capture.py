@@ -146,9 +146,16 @@ def open_cameras(exposure_units=PREVIEW_EXPOSURE_UNITS):
     (calibration_capture.FIXED_GAIN). Callers set their own exposure after."""
     caps = {}
     for n, dev in camera_paths.all_devices().items():
-        set_manual_exposure(dev, exposure_units)
+        try:
+            set_manual_exposure(dev, exposure_units)
+        except RuntimeError:
+            for cap, _ in caps.values():
+                cap.release()
+            raise
         cap = cv2.VideoCapture(dev, cv2.CAP_V4L2)
         if not cap.isOpened():
+            for c, _ in caps.values():
+                c.release()
             raise RuntimeError("camera {} ({}) would not open".format(n, dev))
         cap.set(cv2.CAP_PROP_FOURCC, FOURCC)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)

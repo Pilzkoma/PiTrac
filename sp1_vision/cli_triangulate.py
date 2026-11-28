@@ -709,7 +709,8 @@ def main(argv=None):
                         help="run directory for --shots (default: %(default)s)")
     parser.add_argument("--exposure", type=int, metavar="N",
                         help="manual exposure in 100 us units (1-5000); "
-                             "omit for auto")
+                             "omit for the preview exposure (8 ms) - never auto, "
+                             "gain fixed (calibration_capture.FIXED_GAIN)")
     parser.add_argument("--analyse", metavar="RUNDIR",
                         help="analyse a captured run directory")
     parser.add_argument("--extrinsics",

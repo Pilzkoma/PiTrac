@@ -102,7 +102,8 @@ def main(argv=None):
                              "where the dashboard writes too)")
     parser.add_argument("--exposure", type=int, metavar="N",
                         help="manual exposure in 100 us units (1-5000); "
-                             "omit for auto")
+                             "omit for the preview exposure (8 ms) - never auto, "
+                             "gain fixed (calibration_capture.FIXED_GAIN)")
     args = parser.parse_args(argv)
 
     if args.focus and args.shots:

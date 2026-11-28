@@ -365,6 +365,10 @@ PERIOD_S = 0.01
 # settles within 1-2 deg from 30 mm on; 0.3 mm across at 40 mm is 0.4 deg.
 LAUNCH_CHORD_M = 0.04
 CHORD_SEARCH_S = 1.0
+# The chord is drawn only from a rest ball the path actually starts at: with
+# the cone-fit rest the 2026-11-27c putts started 0.2-1.6 mm from it; a path
+# 10 mm beside it read -14.5 deg for a putt at 0 (review 2026-11-28).
+CHORD_MAX_MISS_M = 0.003
 
 
 def _positions(model, floor, params, taus, tau_switch=None, free=False):
@@ -643,20 +647,31 @@ def associate(obs, rest_xyz, t_imp, floor, seed=0):
 
 def _rolling_chord(track, rest, t_l, v_l):
     """The floor-plane offset of the path from rest where it first lies
-    LAUNCH_CHORD_M away, searched forward from t_l while the path still runs
-    the way it started; None if it stops or turns back before."""
+    LAUNCH_CHORD_M away, searched forward from t_l (0.1 ms grid, vectorised)
+    while the path still runs the way it started; None if it stops or turns
+    back before."""
     up = track.floor.up
-    for t in t_l + np.arange(LAUNCH_STEP_S, CHORD_SEARCH_S + 1e-9, LAUNCH_STEP_S / 5.0):
-        if float(track.velocity(t) @ v_l) <= 0.0:
-            return None
-        h = track.position(t) - rest
-        h = h - (h @ up) * up
-        if float(np.linalg.norm(h)) >= LAUNCH_CHORD_M:
-            return h
-    return None
+    taus = (t_l - track.t0) + np.arange(LAUNCH_STEP_S, CHORD_SEARCH_S + 1e-9,
+                                        LAUNCH_STEP_S / 5.0)
+
+    def at(tt):
+        return _positions(track.model, track.floor, track.params, tt,
+                          track.tau_switch, track.free)
+
+    h_step = 1e-6
+    vel = (at(taus + h_step) - at(taus - h_step)) / (2 * h_step)
+    off = at(taus) - rest
+    off = off - np.outer(off @ up, up)
+    reached = np.nonzero(np.linalg.norm(off, axis=1) >= LAUNCH_CHORD_M)[0]
+    if len(reached) == 0:
+        return None
+    i = int(reached[0])
+    if np.any(vel[:i + 1] @ v_l <= 0.0):
+        return None
+    return off[i]
 
 
-def launch(track, rest_xyz):
+def launch(track, rest_xyz, chord=True):
     """Launch time, speed, angle and direction from the fitted path.
 
     Time: the start, the instant the path comes closest to the rest
@@ -674,7 +689,10 @@ def launch(track, rest_xyz):
     between plane and free fits (2026-11-27c). The returned velocity keeps
     the fitted speed and vertical part, its horizontal part turned onto the
     chord. A path that stops or turns back before LAUNCH_CHORD_M keeps the
-    velocity. Flights keep the velocity.
+    velocity, and so does one that passes the rest ball more than
+    CHORD_MAX_MISS_M away, and every path when chord is False (the caller's
+    rest ball is only the coarse one). Flights keep the velocity.
+    direction_from says which: "chord" or "velocity".
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
@@ -696,12 +714,15 @@ def launch(track, rest_xyz):
     v = track.velocity(t_l)
     speed = float(np.linalg.norm(v))
     up = floor.up
-    if track.model == "rolling" and speed > 0.0:
-        chord = _rolling_chord(track, rest, t_l, v)
-        if chord is not None:
+    direction_from = "velocity"
+    if (chord and track.model == "rolling" and speed > 0.0
+            and float(np.linalg.norm(track.position(t_l) - rest)) <= CHORD_MAX_MISS_M):
+        h = _rolling_chord(track, rest, t_l, v)
+        if h is not None:
             vv = float(v @ up)
             vh_len = float(np.linalg.norm(v - vv * up))
-            v = vh_len * chord / float(np.linalg.norm(chord)) + vv * up
+            v = vh_len * h / float(np.linalg.norm(h)) + vv * up
+            direction_from = "chord"
     launch_deg = 0.0 if speed == 0.0 else math.degrees(
         math.asin(float(v @ up) / speed))
     vh = v - (v @ up) * up
@@ -711,4 +732,4 @@ def launch(track, rest_xyz):
     direction = -math.degrees(math.atan2(float(np.cross(f, vh) @ up),
                                          float(f @ vh)))
     return {"t_s": t_l, "speed_mps": speed, "launch_deg": launch_deg,
-            "direction_deg": direction, "velocity": v}
+            "direction_deg": direction, "velocity": v, "direction_from": direction_from}

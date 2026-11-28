@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# HISTORICAL (2026-11-28): this record turns the cameras' auto exposure on
+# and/or calls strobe_capture.settle_on_auto, which no longer exists. Do not
+# rerun it as it is; if you do, power-cycle the cameras afterwards
+# (CLAUDE.md "Capture: never auto exposure").
 """Single triggered shots with frames matched by arrival time, alignment proven.
 
     python3 shot_frames.py OUTDIR pulse_us [pulse_us ...] [--repeats N]

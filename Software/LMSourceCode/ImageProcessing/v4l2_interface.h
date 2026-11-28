@@ -116,6 +116,12 @@ struct JetsonCaptureApp {
     int              height = 0;             // sensor height (pixels)
 };
 
+// Exposure (shutter_time_us) and gain of app onto app.cap - queued until
+// STREAMON, where V4L2Capture puts the camera on manual exposure first.
+// Every path that opens app.cap calls this (TakeRawPicture, the ball
+// watcher), so no stream runs at the module's power-on exposure.
+void ApplyCaptureControls(JetsonCaptureApp& app);
+
 
 // ---------------------------------------------------------------------------
 // JetsonCompletedRequest — replaces CompletedRequestPtr (libcamera type).

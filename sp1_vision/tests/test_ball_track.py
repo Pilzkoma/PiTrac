@@ -640,8 +640,10 @@ class TestLaunch(AssocBase):
         v = L["velocity"]
         self.assertAlmostEqual(float(np.linalg.norm(v)), L["speed_mps"], places=9)
         h = self.B.T @ v
-        self.assertAlmostEqual(-np.degrees(np.arctan2(h[1], h[0])), L["direction_deg"],
-                               delta=0.01)
+        # against the independent chord, not against direction_deg (review M10)
+        self.assertAlmostEqual(-np.degrees(np.arctan2(h[1], h[0])),
+                               self._chord_deg(tr, bt.LAUNCH_CHORD_M), delta=0.05)
+        self.assertEqual(L["direction_from"], "chord")
 
     def test_a_straight_putt_keeps_its_direction(self):
         f = self.floor
@@ -653,14 +655,35 @@ class TestLaunch(AssocBase):
         self.assertAlmostEqual(L["speed_mps"], 0.6, delta=0.002)
 
     def test_a_putt_too_slow_to_reach_the_chord_keeps_the_velocity(self):
-        # 0.05 m/s braking 0.5 m/s^2 stops after 2.5 mm; the quadratic then
-        # runs back past the rest ball, which is not a chord
+        # 0.05 m/s braking 0.5 m/s^2 stops after 2.5 mm and curves; the
+        # quadratic then runs back past the rest ball - not a chord. Curved,
+        # so a chord taken on the way back differs from the start velocity
+        # (review I4: a straight path could not tell them apart)
         f = self.floor
         qr = self.B.T @ (self.rest - f.roll_plane_point())
-        d = np.array([np.cos(np.radians(4.0)), np.sin(np.radians(4.0))])
-        tr = bt.Track("rolling", np.concatenate([qr, 0.05 * d, -0.25 * d]), 0.0, f)
+        tr = bt.Track("rolling", np.array([qr[0], qr[1], 0.05, 0.0, -0.25, 0.05]), 0.0, f)
         L = bt.launch(tr, self.rest)
-        self.assertAlmostEqual(L["direction_deg"], -4.0, delta=0.05)
+        np.testing.assert_allclose(L["velocity"], tr.velocity(L["t_s"]), atol=1e-9)
+        self.assertEqual(L["direction_from"], "velocity")
+
+    def test_no_chord_when_the_rest_ball_was_not_refined(self):
+        # review I2: from the coarse Hough rest (up to 10 mm off sideways)
+        # the chord takes the whole error; the caller says so
+        tr = self._curving_putt(0.2)
+        L = bt.launch(tr, self.rest, chord=False)
+        np.testing.assert_allclose(L["velocity"], tr.velocity(L["t_s"]), atol=1e-9)
+        self.assertEqual(L["direction_from"], "velocity")
+
+    def test_no_chord_from_a_rest_ball_the_path_misses(self):
+        # review I2: a path 10 mm beside the rest ball read -14.5 deg for a
+        # putt at 0; 45 mm beside, -89.5 deg
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        for miss in (0.010, 0.045):
+            tr = bt.Track("rolling", np.array([qr[0], qr[1] + miss, 0.5, 0.0, -1.0, 0.0]), 0.0, f)
+            L = bt.launch(tr, self.rest)
+            self.assertAlmostEqual(L["direction_deg"], 0.0, delta=0.05)
+            self.assertEqual(L["direction_from"], "velocity")
 
     def test_a_flight_keeps_the_velocity_direction(self):
         f = self.floor

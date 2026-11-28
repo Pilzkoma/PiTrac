@@ -234,6 +234,11 @@ bool V4L2Capture::set(int prop_id, double value) {
     }
 }
 
+void ApplyCaptureControls(JetsonCaptureApp& app) {
+    app.cap.set(cv::CAP_PROP_EXPOSURE, static_cast<double>(app.shutter_time_us));
+    app.cap.set(cv::CAP_PROP_GAIN, app.gain);
+}
+
 double V4L2Capture::get(int prop_id) const {
     switch (prop_id) {
     case cv::CAP_PROP_FRAME_WIDTH:  return static_cast<double>(width_);
@@ -677,9 +682,7 @@ namespace golf_sim {
             app->cap.set(cv::CAP_PROP_FOURCC,
                          static_cast<double>(V4L2_PIX_FMT_MJPEG));
             app->cap.set(cv::CAP_PROP_FPS, 120.0);
-            app->cap.set(cv::CAP_PROP_EXPOSURE,
-                         static_cast<double>(app->shutter_time_us));
-            app->cap.set(cv::CAP_PROP_GAIN, app->gain);
+            ApplyCaptureControls(*app);
         }
 
         if (!app->cap.read(img) || img.empty()) {
@@ -771,6 +774,13 @@ namespace golf_sim {
         app->height          = 800;
         // one fixed V4L2 gain for both cameras, never PiTrac's libcamera gains
         app->gain                = kV4L2FixedGain;
+        static bool gain_logged = false;
+        if (!gain_logged) {
+            gain_logged = true;
+            GS_LOG_MSG(info, "V4L2 cameras: manual exposure, gain fixed at "
+                             + std::to_string(kV4L2FixedGain)
+                             + " (kCameraNGain / --camera_gain do not apply to the B0332)");
+        }
         if (slot == 0) {
             app->contrast        = LibCameraInterface::kCamera1Contrast;
             app->saturation      = LibCameraInterface::kCamera1Saturation;

@@ -319,7 +319,8 @@ def shot_rejection(n_kept, launch, t_imp, across_rms_mm, n_flagged=0, n_rays=Non
     return None
 
 
-def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=None):
+def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=None,
+                 rest_refined=True):
     """One shot from its frames to trajectory and spin (module docstring).
 
     frames = {"cam1": [(gray, positive)], "cam2": [...]} indexed as grid
@@ -343,7 +344,8 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     images, rays = _cone_rays(rig, frames, kept)
     fine, passing, rms, n_flagged = trajectory(images, rays, track, track.floor)
     out.update(track=fine, info=ainfo, images=images, _rays=passing,
-               launch=ball_track.launch(launch_track(fine, passing), rest_xyz),
+               launch=ball_track.launch(launch_track(fine, passing), rest_xyz,
+                                        chord=rest_refined),
                across_rms_mm=rms,
                fine_fit=fine is not track, n_track_rays=len(passing))
     why = shot_rejection(len(passing), out["launch"], t_imp, rms, n_flagged, len(rays))
@@ -615,6 +617,12 @@ def print_shot(n, res):
           "direction %+.1f deg (provisional zero: camera 1 X on the floor, + right)" % (
               (la["t_s"] - t0) * 1000, la["speed_mps"], la["speed_mps"] * 3.6,
               la["launch_deg"], la["direction_deg"]))
+    tr_ = res["track"]
+    if tr_.model == "rolling":
+        print("    (rolling: launch read from the %s fit, direction from the %s)" % (
+            "plane" if getattr(tr_, "free", False) else "track's",
+            "line from the rest ball 40 mm on" if la.get("direction_from") == "chord"
+            else "fitted velocity"))
     print("     t ms  cam   k  LOO mm  image                               spin")
     for im in res["images"]:
         print("  %+7.2f  %d  %3d  %6s  %-34s  %s" % (
@@ -745,7 +753,8 @@ def analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball
     # cone fits on the frames before the impact (rest_ball, 2026-11-27c)
     rest_xyz, rest_note = rest_ball.rest_position(rig, got, t_imp, ball0.xyz_m)
     res = analyse_shot(rig, mmap, window["frames"], window["grid"], info,
-                       rest_xyz, t_grid, floor, max_rpm=args.max_rpm)
+                       rest_xyz, t_grid, floor, max_rpm=args.max_rpm,
+                       rest_refined=rest_note.startswith("refined"))
     res["t_impact_recording_s"] = t_imp
     res["grid_base_s"] = window["base"]
     res["rest_hough_xyz"] = np.asarray(ball0.xyz_m, float)

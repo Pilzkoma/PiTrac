@@ -1,3 +1,7 @@
+# HISTORICAL (2026-11-28): this record turns the cameras' auto exposure on
+# and/or calls strobe_capture.settle_on_auto, which no longer exists. Do not
+# rerun it as it is; if you do, power-cycle the cameras afterwards
+# (CLAUDE.md "Capture: never auto exposure").
 """Is the weak flash a shorter real exposure? (2026-11-27)
 
 settle_reset_test.py: switching exposure_auto 3 -> 1 with no frames streamed

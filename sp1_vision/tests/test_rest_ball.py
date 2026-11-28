@@ -125,6 +125,23 @@ class RestPosition(RestBallBase):
         xyz, note = rest_ball.rest_position(self.rig, self._got(1, ball_grey=50), 1.0, self.truth)
         self.assertIn("WEAK FLASH", note)
 
+    def test_a_flash_too_weak_to_fit_still_warns(self):
+        # review M3: at +5..+10 the cone fit fails; the note must still say
+        # the flash was weak, measured at the seed
+        from unittest import mock
+        with mock.patch.object(rest_ball, "refine_rest", return_value=(None, "test refusal")):
+            _, note = rest_ball.rest_position(self.rig, self._got(1, ball_grey=24), 1.0,
+                                              self.truth)
+        self.assertTrue(note.startswith("not refined: test refusal"), note)
+        self.assertIn("WEAK FLASH", note)
+
+    def test_an_undecodable_frame_is_skipped(self):
+        # review M4: a truncated MJPEG frame decodes to None
+        got = self._got(1)
+        got[1][-15] = (got[1][-15][0], np.zeros(10, np.uint8))
+        xyz, note = rest_ball.rest_position(self.rig, got, 1.0, self.truth + [0.0, 0.0, 0.006])
+        self.assertTrue(note.startswith("refined"), note)
+
     def test_falls_back_to_the_seed_and_says_why(self):
         blank = cv2.imencode(".jpg", np.full((800, 1280), 20, np.uint8))[1]
         got = {1: [(0.01 * i, blank) for i in range(120)], 2: [(0.01 * i, blank) for i in range(120)]}

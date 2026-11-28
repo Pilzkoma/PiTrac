@@ -334,8 +334,10 @@ class RenderedShots(unittest.TestCase):
         # the note go into the report and the json
         seen = {}
 
-        def shot(rig, mmap, frames, grid, info, rest_xyz, t_grid, floor, max_rpm=None):
+        def shot(rig, mmap, frames, grid, info, rest_xyz, t_grid, floor, max_rpm=None,
+                 rest_refined=None):
             seen["rest"] = np.asarray(rest_xyz, float)
+            seen["refined"] = rest_refined
             return {"t_imp": t_grid, "rest_xyz": np.asarray(rest_xyz, float), "track": None,
                     "spin": None, "status": "no track: test", "n_obs": 0, "noise_frames": 0}
 
@@ -356,6 +358,7 @@ class RenderedShots(unittest.TestCase):
                 js = json.load(fh)
         self.assertEqual(rp.call_args[0][2], 3.0)          # the impact in recording time
         np.testing.assert_allclose(seen["rest"], fine)
+        self.assertIs(seen["refined"], True)       # the chord may be drawn from it
         np.testing.assert_allclose(js["rest_hough_xyz"], ball0.xyz_m)
         self.assertEqual(js["rest_note"], "refined from test")
         self.assertIn("rest ball refined from test", out.getvalue())
