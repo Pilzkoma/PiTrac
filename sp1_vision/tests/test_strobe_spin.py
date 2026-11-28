@@ -360,6 +360,37 @@ class RenderedShots(unittest.TestCase):
         self.assertEqual(js["rest_note"], "refined from test")
         self.assertIn("rest ball refined from test", out.getvalue())
 
+    def test_a_free_rolling_track_is_launched_from_the_plane(self):
+        # owner 2026-11-28 "nehmen wir Ebene": the free fit's start carries ~2
+        # deg of vertical noise (putts starting into the floor, 2026-11-27c);
+        # the launch is read from the same rays refitted on the rolling plane
+        rig = stereo_geometry.load_rig()
+        c2 = stereo_geometry.camera2_centre_in_camera1(rig)
+        f = bt.Floor.default()
+        B = f.basis()
+        rest = f.roll_plane_point() + B @ np.array([-0.09, 0.46])
+        d = np.array([np.cos(np.radians(3.0)), np.sin(np.radians(3.0))])
+        path = lambda t: rest + B @ (d * (0.5 * t - 0.8 * t * t))
+        rays = []
+        for k in range(12):
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, c2, 0.001)):
+                t = 0.01 * k + dt
+                p = path(t)
+                r = float(np.linalg.norm(p - origin))
+                rays.append(bt.Obs(t, cam, origin, (p - origin) / r, range_m=r, k=k))
+        free = bt.fit_rolling(rays, 0.0, f.through(rest), 0.0, free=True)
+        self.assertTrue(free.free)
+        tr = strobe_spin.launch_track(free, rays)
+        self.assertEqual((tr.model, tr.free), ("rolling", False))
+        L = bt.launch(tr, rest)
+        self.assertAlmostEqual(L["speed_mps"], 0.5, delta=0.005)
+        self.assertAlmostEqual(L["launch_deg"], 0.0, places=6)
+        plane = bt.fit_rolling(rays, 0.0, f.through(rest), 0.0, free=False)
+        self.assertIs(strobe_spin.launch_track(plane, rays), plane)
+        flight = types.SimpleNamespace(model="flight", free=False)
+        self.assertIs(strobe_spin.launch_track(flight, rays), flight)
+        self.assertIs(strobe_spin.launch_track(free, []), free)
+
     def test_spin_of_a_putt_is_fitted_on_the_rolling_phase(self):
         # 2026-11-18 putt 3: poses from +11 to +131 ms through slide -> roll,
         # one constant-deceleration rate overshot v/r by 12 % at the end

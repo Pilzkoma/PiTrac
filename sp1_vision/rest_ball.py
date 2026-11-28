@@ -15,7 +15,8 @@ position; cones whose radius is more than GATE_PX from the radius the ball
 must have at the triangulated range are dropped (the double outline of
 2026-11-27b locked some fits on a 43-47 px circle), the rest median per
 camera, triangulated, the gate applied again from that range (GATE_ROUNDS).
-On the 2026-11-27 tape points and putts: 0.1-0.2 px MAD per camera.
+On the 2026-11-27 tape points and putts: 0.1-0.2 px MAD per camera; more
+than MAX_MAD_PX means the ball was not lying still and nothing is refined.
 """
 
 import cv2
@@ -28,6 +29,9 @@ MAX_FRAMES = 40           # per camera
 MIN_FRAMES = 3            # cones kept per camera, or the seed stays
 GATE_PX = 1.5
 GATE_ROUNDS = 3
+# A ball lying still gives 0.1-0.2 px; 2026-11-28 a ball being put down left
+# 4 cones at 7.5 px that moved the "rest" 39 mm.
+MAX_MAD_PX = 1.0
 
 
 def _project(rig, cam, xyz):
@@ -74,12 +78,15 @@ def refine_rest(rig, frames1, frames2, seed_xyz):
                 return None, "cam%d: %d of %d cones within %.1f px of the ball's size" % (
                     cam, len(keep[cam]), len(allc[cam]), GATE_PX)
     m = {cam: np.median(keep[cam], axis=0) for cam in (1, 2)}
+    mad = {cam: np.median(np.abs(keep[cam][:, :2] - m[cam][:2]), axis=0) for cam in (1, 2)}
+    for cam in (1, 2):
+        if float(mad[cam].max()) > MAX_MAD_PX:
+            return None, "cam%d: cone centres scatter, MAD %.2f px (at most %.1f)" % (
+                cam, float(mad[cam].max()), MAX_MAD_PX)
     xyz = np.asarray(triangulate.triangulate_point(rig, m[1][:2], m[2][:2]), float)
     info = {"kept": {cam: len(keep[cam]) for cam in (1, 2)},
             "fitted": {cam: len(allc[cam]) for cam in (1, 2)},
-            "mad_px": {cam: tuple(float(x) for x in
-                                  np.median(np.abs(keep[cam][:, :2] - m[cam][:2]), axis=0))
-                       for cam in (1, 2)}}
+            "mad_px": {cam: tuple(float(x) for x in mad[cam]) for cam in (1, 2)}}
     return xyz, info
 
 

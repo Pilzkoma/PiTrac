@@ -57,6 +57,18 @@ class RefineRest(RestBallBase):
         self.assertEqual(info["kept"][1], 4)
         self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.0005)
 
+    def test_cones_scattered_over_pixels_refine_nothing(self):
+        # 2026-11-28 rerun, shot 4 (the ball being put down): 4 of 25 cones
+        # kept at a MAD of 7.5 px moved the rest ball 39 mm
+        f1, f2 = [], []
+        for k in range(8):
+            c = self.truth + [0.006 * (-1) ** k, 0.0, 0.0]
+            f1.append(self.frame(1, c))
+            f2.append(self.frame(2, c))
+        xyz, why = rest_ball.refine_rest(self.rig, f1, f2, self.truth)
+        self.assertIsNone(xyz)
+        self.assertIn("MAD", why)
+
     def test_no_ball_in_the_frames_refines_nothing(self):
         blank = np.full((800, 1280), 20, np.uint8)
         xyz, why = rest_ball.refine_rest(self.rig, [blank] * 3, [blank] * 3, self.truth)

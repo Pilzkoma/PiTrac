@@ -159,6 +159,23 @@ def _fit(rays, model, t0, floor):
     return ball_track.fit_track(rays, model, t0, floor, w)
 
 
+def launch_track(track, rays):
+    """The track the launch is read from. A rolling track fitted free of the
+    floor plane is refitted on the plane from the same rays (owner
+    2026-11-28, "nehmen wir Ebene": the free start carried ~2 deg of vertical
+    noise, putts starting into the floor, and as much sideways, where depth
+    is stereo's weak direction; the floor is flat to 0.5 mm, 2026-11-27c).
+    Anything else, or a refit that fails, is returned as it is."""
+    if (track.model != "rolling" or not getattr(track, "free", False)
+            or len(rays) < ball_track.MIN_KEPT):
+        return track
+    try:
+        return ball_track.fit_rolling(rays, track.t0, track.floor,
+                                      ball_track._size_weight(rays), free=False)
+    except ValueError:
+        return track
+
+
 def trajectory(images, rays, track, floor):
     """The fine track and the rays it rests on (controller ruling R21).
 
@@ -326,7 +343,8 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     images, rays = _cone_rays(rig, frames, kept)
     fine, passing, rms, n_flagged = trajectory(images, rays, track, track.floor)
     out.update(track=fine, info=ainfo, images=images, _rays=passing,
-               launch=ball_track.launch(fine, rest_xyz), across_rms_mm=rms,
+               launch=ball_track.launch(launch_track(fine, passing), rest_xyz),
+               across_rms_mm=rms,
                fine_fit=fine is not track, n_track_rays=len(passing))
     why = shot_rejection(len(passing), out["launch"], t_imp, rms, n_flagged, len(rays))
     if why:
