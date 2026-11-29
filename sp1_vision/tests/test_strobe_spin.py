@@ -160,13 +160,13 @@ class RenderedShots(unittest.TestCase):
 
         frames, grid = self.render(path, rot, None, 10)
         res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, None,
-                                       rest, 0.0, floor)
+                                       rest, 0.0, floor, putt_spin=True)
         self.assertEqual(res["info"]["model"], "rolling")
         self.assertIsNotNone(res["spin"].refusal)
         self.assertIsNone(res["components"])
 
         res = strobe_spin.analyse_shot(self.rig, self.mmap, frames, grid, None,
-                                       rest, 0.0, floor, max_rpm=3000)
+                                       rest, 0.0, floor, max_rpm=3000, putt_spin=True)
         spin = res["spin"]
         self.assertIsNone(spin.refusal, spin.refusal)
         self.assertIsNotNone(spin.assumption)
@@ -335,7 +335,7 @@ class RenderedShots(unittest.TestCase):
         seen = {}
 
         def shot(rig, mmap, frames, grid, info, rest_xyz, t_grid, floor, max_rpm=None,
-                 rest_refined=None):
+                 rest_refined=None, putt_spin=None):
             seen["rest"] = np.asarray(rest_xyz, float)
             seen["refined"] = rest_refined
             return {"t_imp": t_grid, "rest_xyz": np.asarray(rest_xyz, float), "track": None,
@@ -424,11 +424,37 @@ class RenderedShots(unittest.TestCase):
         rest = _on_roll_plane(self.floor, -0.15, 0.42)
         with mock.patch.object(bt, "associate", return_value=(fine, [], {"model": "rolling"})),              mock.patch.object(strobe_spin, "observations", return_value=([], 0)),              mock.patch.object(strobe_spin, "_cone_rays", return_value=(images, [])),              mock.patch.object(strobe_spin, "trajectory", return_value=(fine, [], 0.3, 0)),              mock.patch.object(bt, "launch", return_value=launch),              mock.patch.object(strobe_spin, "shot_rejection", return_value=None),              mock.patch.object(strobe_spin, "_orient", return_value=posed),              mock.patch.object(spin_fit, "fit_spin", side_effect=fake_fit):
             res = strobe_spin.analyse_shot(self.rig, self.mmap, {}, [], None,
-                                           rest, 0.0, self.floor)
+                                           rest, 0.0, self.floor, putt_spin=True)
         self.assertEqual(seen, [0.12, 0.15])
         self.assertEqual([im.get("spin") for im in images],
                          ["sliding, not fitted", "used", "used"])
         self.assertEqual(res["status"], "spin")
+
+    def test_a_rolling_shot_gets_no_spin_by_default(self):
+        # owner 2026-11-29: a putt's spin plays no part (the simulator takes
+        # speed and direction); orienting ~120 images per putt is skipped
+        rest = _on_roll_plane(self.floor, -0.15, 0.42)
+        qr = self.floor.basis().T @ (rest - self.floor.roll_plane_point())
+        fine = bt.Track("rolling", np.concatenate([qr, [1.0, 0.0], [-0.5, 0.0]]), 0.0,
+                        self.floor)
+        images = [{"t": t, "status": None} for t in (0.05, 0.12, 0.15)]
+        launch = {"t_s": 0.0, "speed_mps": 1.0, "velocity": np.array([1.0, 0, 0])}
+        with mock.patch.object(bt, "associate", return_value=(fine, [], {"model": "rolling"})),                 mock.patch.object(strobe_spin, "observations", return_value=([], 0)),                 mock.patch.object(strobe_spin, "_cone_rays", return_value=(images, [])),                 mock.patch.object(strobe_spin, "trajectory", return_value=(fine, [], 0.3, 0)),                 mock.patch.object(bt, "launch", return_value=launch),                 mock.patch.object(strobe_spin, "shot_rejection", return_value=None),                 mock.patch.object(strobe_spin, "_orient") as orient:
+            res = strobe_spin.analyse_shot(self.rig, self.mmap, {}, [], None,
+                                           rest, 0.0, self.floor)
+        orient.assert_not_called()
+        self.assertIsNone(res["spin"])
+        self.assertTrue(res["status"].startswith("rolling"), res["status"])
+        out = io.StringIO()
+        res.update(info={"cameras": {"cam1"}, "landed_at": None}, n_track_rays=0,
+                   across_rms_mm=0.3,
+                   fine_fit=True, launch=dict(launch, launch_deg=0.0, direction_deg=0.0))
+        for im in res["images"]:
+            im.update(cam=1, k=0, loo_mm=None, across_mm=None, orientation=None, spin=None)
+        with redirect_stdout(out):
+            strobe_spin.print_shot(1, res)          # the report copes with no spin
+        self.assertIn("no spin for a rolling ball", out.getvalue())
+        json.dumps(strobe_spin.result_json(res))
 
     def _projected_shot(self, path, times, dt2=0.0):
         """A res dict as analyse_shot leaves it: passing cone rays of exact

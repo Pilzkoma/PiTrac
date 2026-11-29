@@ -320,7 +320,7 @@ def shot_rejection(n_kept, launch, t_imp, across_rms_mm, n_flagged=0, n_rays=Non
 
 
 def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=None,
-                 rest_refined=True):
+                 rest_refined=True, putt_spin=False):
     """One shot from its frames to trajectory and spin (module docstring).
 
     frames = {"cam1": [(gray, positive)], "cam2": [...]} indexed as grid
@@ -353,6 +353,13 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
         out["status"] = "rejected: %s" % why
         for im in images:
             im["status"] = im["status"] or "shot rejected"
+        return out
+
+    if fine.model == "rolling" and not putt_spin:
+        # owner 2026-11-29: a putt's spin plays no part, the simulator takes
+        # speed and direction; orienting its ~120 images is skipped
+        # (--putt-spin still fits it, for the rolling acceptance checks)
+        out["status"] = "rolling: no spin for a rolling ball (--putt-spin to fit it)"
         return out
 
     posed, sliding = rolling_phase(_orient(rig, mmap, frames, images, fine), fine)
@@ -638,6 +645,9 @@ def print_shot(n, res):
         print("  REJECTED: %s - not oriented, no spin" % res["status"][len("rejected: "):])
         return
     spin = res["spin"]
+    if spin is None:
+        print("  %s" % res["status"])
+        return
     if spin.assumption:
         print("  assumption: %s" % spin.assumption)
     if spin.refusal:
@@ -754,7 +764,8 @@ def analyse_recorded_shot(args, rec, rig, mmap, floor, info, got, n, t_imp, ball
     rest_xyz, rest_note = rest_ball.rest_position(rig, got, t_imp, ball0.xyz_m)
     res = analyse_shot(rig, mmap, window["frames"], window["grid"], info,
                        rest_xyz, t_grid, floor, max_rpm=args.max_rpm,
-                       rest_refined=rest_note.startswith("refined"))
+                       rest_refined=rest_note.startswith("refined"),
+                       putt_spin=getattr(args, "putt_spin", False))
     res["t_impact_recording_s"] = t_imp
     res["grid_base_s"] = window["base"]
     res["rest_hough_xyz"] = np.asarray(ball0.xyz_m, float)
@@ -784,6 +795,9 @@ def main(argv=None):
                          "rpm (<= %d) so 10 ms pairs may seed" % spin_fit.MAX_RPM_LIMIT)
     ap.add_argument("--shot", type=int, default=None, help="analyse only shot K (1-based)")
     ap.add_argument("--sheet", action="store_true", help="write spin_shotK_sheet.jpg")
+    ap.add_argument("--putt-spin", action="store_true",
+                    help="also fit the spin of rolling balls (acceptance checks; a putt's "
+                         "spin is not used, so by default it is skipped)")
     ap.add_argument("--compare-stereo", action="store_true",
                     help="acceptance 1: also fit strobe_event.flight's stereo positions")
     args = ap.parse_args(argv)
