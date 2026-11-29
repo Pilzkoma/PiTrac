@@ -225,6 +225,7 @@ pitrac_lm_sources += ([
 			'onnx_runtime_detector.cpp',
 			'pulse_strobe.cpp',
 			'colorsys.cpp',
+			'shot_mode.cpp',
 			'cv_utils.cpp',
 			'EllipseDetectorCommon.cpp',
 			'EllipseDetectorYaed.cpp',
@@ -285,6 +286,16 @@ pitrac_lm_include_dirs = ([
 pitrac_lm_module_deps += ([
 			rpicam_app_dep,
 ])
+
+# Shot mode from the simulator's player information (docs/superpowers/specs/2026-11-29-shot-mode-design.md):
+# shot_mode.cpp has no logging or FSM dependencies, so its test links alone.
+boost_test_dep = dependency('boost', modules : ['unit_test_framework'])
+shot_mode_test = executable('shot_mode_test',
+	['shot_mode.cpp', 'tests/shot_mode_test.cpp'],
+	dependencies : [boost_test_dep],
+	cpp_args : ['-DBOOST_TEST_DYN_LINK'],
+	build_by_default : false)
+test('shot_mode', shot_mode_test)
 
 exec = executable('pitrac_lm', 
 	pitrac_lm_sources,
