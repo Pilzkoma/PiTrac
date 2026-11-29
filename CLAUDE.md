@@ -208,6 +208,21 @@ So (2026-11-28, owner: software only, no covering the lenses):
 - The dashboard service runs from `~/JetsonLM`, so it keeps the old
   behaviour until that checkout is updated.
 
+## Shot mode from the simulator (2026-11-29)
+Part 1 of the flash patterns (`docs/superpowers/specs/2026-11-29-shot-mode-design.md`):
+the simulator's GSPro Code 201 carries the club code and `DistanceToTarget`
+(yards); `pitrac_lm` (it holds the port-921 connection, `shot_mode.cpp`) turns
+them into `putt` / `short` (wedge under 44 yd or no distance) / `full` and
+writes `/tmp/jetson_lm_shot_mode.json` (`connected: false` and `full` when the
+simulator goes); raw 201s in `~/.jetsonlm/player_info.log`.
+`sp1_vision/shot_mode.read_shot_mode()` reads it for the dashboard pill and
+`trigger.json`. Golfinator sends the real club code (by type; name/loft only
+pick the label) and the distance (long range a fixed 150 yd). Checked end to
+end with Golfinator (`sp1_vision/strobe_runs/2026-11-29_shot_mode/`). Whether
+real GSPro sends `DistanceToTarget` is open: the raw log will show it.
+C++ tests: `meson test -C build_jetson shot_mode` (Boost.Test, the project's
+first). Part 2, the flash patterns per mode, is next.
+
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the
 finished enclosure (bypass test passed 2026-11, both arrays fire); the Jetson

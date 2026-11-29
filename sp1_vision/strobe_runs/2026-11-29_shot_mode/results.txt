@@ -1,0 +1,28 @@
+2026-11-29 shot mode end to end (docs/superpowers/plans/2026-11-29-shot-mode.md, task 5)
+
+Setup: Golfinator from branch schlagmodus (264f1e4) on the Windows PC 192.168.178.20; on the
+Jetson pitrac_lm built from branch shot-mode in /home/brain/part4_accept/cpp (not ~/JetsonLM),
+run as
+  pitrac_lm --system_mode camera1_test_standalone --gspro_host_address 192.168.178.20
+            --msg_broker_address=tcp://127.0.0.1:61616
+(the simulator interface is active in that mode; it retried every 2 s until Golfinator
+listened). The dashboard copy from the branch ran on port 5001 with an empty test database,
+because the dashboard service still runs ~/JetsonLM.
+
+Owner: "der modus im dashboard aendert sich". What Golfinator sent (player_info.log here,
+the Message field cut):
+  Putting            PT 6.6 yd                      -> putt
+  Chipping range     I7 / PW / LW, 34.4 yd each     -> full / short / short
+  Long range         PW 150.0 yd, H4 150.0 yd       -> full
+  Golfinator quit    state file connected false     -> full
+In between, while a zone loads (mode None), one 201 carried "PW" without a distance, which
+the rule reads as short for those few seconds; no shot can be played then.
+Not checked: a distance change from a ball played closer on the chipping range (no real
+shot from the launch monitor in this run).
+
+Also seen, not part of this work: Golfinator reported that the launch monitor did not find
+the ball at rest. That comes from PiTrac's old ball watching in pitrac_lm, which was never
+adapted to these cameras; our own analysis runs offline on recordings, the live version
+("ball ready") is not built yet.
+
+The cameras stayed on manual exposure at gain 50 through the run (read back afterwards).
