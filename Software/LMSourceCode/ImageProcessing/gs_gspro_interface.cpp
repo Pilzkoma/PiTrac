@@ -166,6 +166,15 @@ namespace golf_sim {
 
 
 
+    void GsGSProInterface::OnSimDisconnected() {
+        if (!shot_mode::WriteState(shot_mode::DefaultStatePath(), false, last_player_info_, shot_mode::NowIsoUtc())) {
+            GS_LOG_MSG(warning, "Shot mode: could not write " + shot_mode::DefaultStatePath());
+        }
+        else {
+            GS_LOG_MSG(info, "Shot mode: simulator disconnected -> full");
+        }
+    }
+
     std::string GsGSProInterface::GenerateResultsDataToSend(const GsResults& input_results) {
 
         GsGSProResults gspro_results(input_results);
@@ -173,6 +182,22 @@ namespace golf_sim {
     }
 
     bool GsGSProInterface::ProcessReceivedData(const std::string received_data) {
+
+        // Shot mode (docs/superpowers/specs/2026-11-29-shot-mode-design.md): every Code 201 is
+        // logged raw and turns into the state file the recording tools and the dashboard read.
+        // Nothing here may stop the message from being handled as before.
+        const shot_mode::PlayerInfo player_info = shot_mode::ParsePlayerInfo(received_data);
+        if (player_info.valid) {
+            const std::string now = shot_mode::NowIsoUtc();
+            shot_mode::AppendRawLog(shot_mode::DefaultLogPath(), received_data, now);
+            last_player_info_ = player_info;
+            if (shot_mode::WriteState(shot_mode::DefaultStatePath(), true, player_info, now)) {
+                GS_LOG_MSG(info, "Shot mode: " + shot_mode::ModeReason(player_info.club, player_info.distance_yd));
+            }
+            else {
+                GS_LOG_MSG(warning, "Shot mode: could not write " + shot_mode::DefaultStatePath());
+            }
+        }
 
         GsGSProResponse gspro_response;
         if (!gspro_response.ParseJson(received_data)) {

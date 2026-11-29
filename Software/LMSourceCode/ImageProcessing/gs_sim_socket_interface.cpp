@@ -170,6 +170,7 @@ namespace golf_sim {
                     GS_LOG_MSG(warning, "Received 0-length message from server. The simulator closed the connection; the heartbeat timer will reconnect.");
                 }
                 /// TBD - Are we sure we want to exit?
+                OnSimDisconnected();
                 receive_thread_exited_ = true;
                 return; 
             }
@@ -183,6 +184,7 @@ namespace golf_sim {
                 // Connection closed cleanly by peer.  
                 // In this case, we may want to de-initialize
                 GS_LOG_TRACE_MSG(trace, "GsSimSocketInterface::ReceiveSocketData Received EOF");
+                OnSimDisconnected();
                 receive_thread_exited_ = true;
                 return;
             }

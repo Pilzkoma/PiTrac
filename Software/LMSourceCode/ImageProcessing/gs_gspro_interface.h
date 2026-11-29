@@ -9,6 +9,7 @@
 
 #include "gs_results.h"
 #include "gs_sim_socket_interface.h"
+#include "shot_mode.h"
 
 using namespace boost::asio;
 using ip::tcp;
@@ -42,6 +43,12 @@ namespace golf_sim {
         virtual std::string GenerateResultsDataToSend(const GsResults& results);
 
          virtual bool ProcessReceivedData(const std::string received_data);
+
+         // The shot mode falls back to full when the simulator goes (shot_mode.h).
+         virtual void OnSimDisconnected();
+
+         // The last Code 201 player information, kept for the disconnected state file.
+         golf_sim::shot_mode::PlayerInfo last_player_info_;
     };
 
 }

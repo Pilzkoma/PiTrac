@@ -54,6 +54,11 @@ namespace golf_sim {
         
         virtual bool ProcessReceivedData(const std::string received_data);
 
+        // Called on the receive thread when the simulator closes the connection (0-length read or
+        // EOF), before the thread ends. Default: nothing. GsGSProInterface marks the shot mode
+        // disconnected (shot_mode.h).
+        virtual void OnSimDisconnected() {}
+
         // Default behavior here is just to send the message to the socket and 
         // return the number of bytes written
         virtual int SendSimMessage(const std::string& message);
