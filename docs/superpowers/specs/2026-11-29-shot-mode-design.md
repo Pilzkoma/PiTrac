@@ -86,6 +86,13 @@ Today `Receiver/OpenConnect.cpp` `PlayerInfoJson(bLeftHanded, bPutter)`
 sends only `PT` or `DR`, set from `GolfinatorPlayerController.cpp` through
 `UShotReceiverSubsystem::SetPlayerInfo`.
 
+- **The mode rests on the club's type alone** (`EClubType`, set per club in
+  Golfinator: Wood, Hybrid, Iron, Wedge, Putter): a putter is `PT`, a wedge
+  one of `PW`/`GW`/`SW`/`LW`, everything else neither, and that is all the
+  rule reads. Name and loft only pick the label inside a type (`I7` or
+  `I6`, `SW` or `LW`) for the log and for GSPro-style compatibility; they
+  cannot move a club between modes (owner, 2026-11-29: "um 100 % sicher zu
+  sein").
 - **Club code** from the selected `FGolfClub` (type, name, loft):
   - Putter → `PT`.
   - Wedge → by loft *(my call, own clubs can be created)*: below 48° `PW`,
