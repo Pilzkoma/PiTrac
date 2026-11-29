@@ -108,6 +108,14 @@ class DashboardApiTest(unittest.TestCase):
         d = self.client.get("/api/stats?player_id={}&session_id=9999".format(self.max)).get_json()
         self.assertEqual(d["session_id"], self.s1)
 
+    def test_shot_mode_endpoint(self):
+        # docs/superpowers/specs/2026-11-29-shot-mode-design.md
+        state = {"mode": "short", "club": "SW", "distance_yd": 31.5, "source": "simulator"}
+        with mock.patch.object(dashboard.shot_mode, "read_shot_mode", return_value=state):
+            r = self.client.get("/api/shot_mode")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), state)
+
     def test_pages_render(self):
         for url in ("/", "/calibration"):
             r = self.client.get(url)

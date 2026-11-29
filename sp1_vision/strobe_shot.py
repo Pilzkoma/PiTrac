@@ -46,6 +46,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sp1_vision import frame_analysis  # noqa: E402
+from sp1_vision import shot_mode  # noqa: E402
 from sp1_vision import strobe_capture as sc  # noqa: E402
 from sp1_vision import trigger_seq  # noqa: E402
 from sp1_vision.calibration_capture import FIXED_GAIN, set_manual_exposure  # noqa: E402
@@ -75,13 +76,14 @@ def trigger_run_commands(period_ms, delay_us, pulse_us, max_ms, offset_us):
 
 def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us):
     """What trigger.json records: each camera's edge and flash in the period,
-    and the fixed V4L2 gain the cameras ran at (never auto, FIXED_GAIN)."""
+    and the fixed V4L2 gain the cameras ran at (never auto, FIXED_GAIN), and
+    the shot mode the simulator's player information gave (shot_mode)."""
     off = offset_us or 0
     return {"period_us": int(round(period_ms * 1000)), "delay_us": delay_us,
             "pulse_us": pulse_us, "exposure_units": exposure_units, "offset_us": offset_us,
             "cam_edge_us": {"1": 0, "2": off},
             "cam_flash_us": {"1": delay_us, "2": off + delay_us},
-            "gain": FIXED_GAIN}
+            "gain": FIXED_GAIN, "shot_mode": shot_mode.read_shot_mode()}
 
 
 def status_led(mode):

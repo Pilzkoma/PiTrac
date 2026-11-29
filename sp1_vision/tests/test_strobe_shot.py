@@ -18,6 +18,7 @@ class TriggerRunCommands(unittest.TestCase):
 class TriggerInfo(unittest.TestCase):
     def test_records_what_part_4_needs_for_frame_times(self):
         info = ss.trigger_info(10.0, 900, 100, 5, 1000)
+        info.pop("shot_mode")             # ShotModeRecorded below
         self.assertEqual(info, {"period_us": 10000, "delay_us": 900, "pulse_us": 100,
                                 "exposure_units": 5, "offset_us": 1000,
                                 "cam_edge_us": {"1": 0, "2": 1000},
@@ -35,6 +36,15 @@ class TriggerInfo(unittest.TestCase):
         info = ss.trigger_info(10.0, 900, 100, 5, None)
         self.assertEqual(info["gain"], ss.FIXED_GAIN)
         self.assertNotIn("settle_on_auto", info)
+
+
+class ShotModeRecorded(unittest.TestCase):
+    def test_records_the_shot_mode(self):
+        # docs/superpowers/specs/2026-11-29-shot-mode-design.md: each recording
+        # keeps the mode the simulator's player information gave
+        from unittest import mock
+        with mock.patch.object(ss.shot_mode, "read_shot_mode", return_value={"mode": "short"}):
+            self.assertEqual(ss.trigger_info(10.0, 900, 100, 5, None)["shot_mode"], {"mode": "short"})
 
 
 class ParseArgs(unittest.TestCase):

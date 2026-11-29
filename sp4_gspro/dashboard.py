@@ -41,6 +41,7 @@ from shot_db import ShotDB
 from ball_physics import compute_flight
 from calibration_page import calibration_bp
 from setup_page import setup_bp
+from sp1_vision import shot_mode   # importable: calibration_page put the repo root on sys.path
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -158,6 +159,7 @@ STATS_HTML = r"""
 <main class="sheet">
   <div class="stats-head">
     <h1 class="title">Statistik <i id="period-title">&nbsp;</i></h1>
+    <span class="pill" id="shot-mode" title="Schlagmodus vom Simulator">Schlagmodus …</span>
     <div class="exports">
       <a class="pill" id="csv-shots" href="/api/export/all_shots" download>{{ download_icon|safe }}Schüsse · CSV</a>
       <a class="pill" id="csv-clubs" href="/api/export/club_averages" download>{{ download_icon|safe }}Durchschnitte · CSV</a></div>
@@ -459,9 +461,27 @@ document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => {
 });
 window.addEventListener('resize', () => { if (lastData) drawPlot(lastData, markedId(lastData)); });
 
+// The shot mode the simulator's player information gave (part 1 of the flash patterns).
+const MODE_NAMES = {putt: 'Putt', short: 'Kurzes Spiel', full: 'Vollschwung'};
+async function loadMode() {
+  try {
+    const m = await (await fetch('/api/shot_mode')).json();
+    let t = 'Schlagmodus: ' + (MODE_NAMES[m.mode] || m.mode);
+    if (m.source === 'simulator') {
+      t += ' · ' + (m.club || '?') + (m.distance_yd != null ? ' ' + nf(1).format(m.distance_yd) + ' yd' : '');
+      if (m.age_s != null) t += ' · vor ' + Math.round(m.age_s) + ' s';
+    } else {
+      t += ' · keine Info vom Simulator';
+    }
+    document.getElementById('shot-mode').textContent = t;
+    document.getElementById('shot-mode').title = m.mode_reason || '';
+  } catch (e) { /* the stats page stays usable without it */ }
+}
+
 // New shots appear on their own while the page is visible.
 load(true);
-setInterval(() => { if (!document.hidden) load(false); }, 5000);
+loadMode();
+setInterval(() => { if (!document.hidden) { load(false); loadMode(); } }, 5000);
 </script>
 {{ header_script|safe }}
 </body>
@@ -620,6 +640,13 @@ def api_stats():
 # ---------------------------------------------------------------------------
 # System API — powering off, for the header button and for Golfinator
 # ---------------------------------------------------------------------------
+
+@app.route("/api/shot_mode")
+def api_shot_mode():
+    """The shot mode from the simulator's player information, with its fallback
+    (docs/superpowers/specs/2026-11-29-shot-mode-design.md)."""
+    return jsonify(shot_mode.read_shot_mode())
+
 
 @app.route("/api/system/status")
 def api_system_status():
