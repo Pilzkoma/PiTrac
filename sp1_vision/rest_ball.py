@@ -142,9 +142,9 @@ def _flash_at_seed(rig, f1, f2, seed):
     return out
 
 
-def _flash_note(fl):
+def _flash_note(fl, warn=True):
     note = "; flash %+.0f/%+.0f grey" % (fl[1], fl[2])
-    if min(fl.values()) < FLASH_WARN_GREY:
+    if warn and min(fl.values()) < FLASH_WARN_GREY:
         note += (" - WEAK FLASH (below +%.0f): a camera's gain is not at its power-on value? "
                  "Power-cycle the cameras (calibration_capture.FIXED_GAIN)" % FLASH_WARN_GREY)
     return note
@@ -163,7 +163,9 @@ def rest_position(rig, got, t_imp, seed_xyz):
     except ValueError as e:                # incl. TriangulationError (review M4)
         xyz, info = None, "%s: %s" % (type(e).__name__, e)
     if xyz is None:
-        return seed, "not refined: %s%s" % (info, _flash_note(_flash_at_seed(rig, f1, f2, seed)))
+        # at the seed only, so no warning: a ball being put down is not there
+        return seed, "not refined: %s%s" % (
+            info, _flash_note(_flash_at_seed(rig, f1, f2, seed), warn=False))
     d = 1000 * (xyz - seed)
     note = ("refined from %d/%d + %d/%d cones, MAD %.2f/%.2f px, moved X %+.1f Y %+.1f "
             "Z %+.1f mm" % (

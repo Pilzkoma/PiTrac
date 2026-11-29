@@ -125,15 +125,17 @@ class RestPosition(RestBallBase):
         xyz, note = rest_ball.rest_position(self.rig, self._got(1, ball_grey=50), 1.0, self.truth)
         self.assertIn("WEAK FLASH", note)
 
-    def test_a_flash_too_weak_to_fit_still_warns(self):
-        # review M3: at +5..+10 the cone fit fails; the note must still say
-        # the flash was weak, measured at the seed
+    def test_a_refusal_reports_the_flash_without_a_warning(self):
+        # review M3 wanted the flash measured at the seed when the fit fails.
+        # 2026-11-29: every ball being put down then read WEAK FLASH (+0..+3
+        # at a seed with no ball under it); only a measured rest ball warns
         from unittest import mock
         with mock.patch.object(rest_ball, "refine_rest", return_value=(None, "test refusal")):
             _, note = rest_ball.rest_position(self.rig, self._got(1, ball_grey=24), 1.0,
                                               self.truth)
         self.assertTrue(note.startswith("not refined: test refusal"), note)
-        self.assertIn("WEAK FLASH", note)
+        self.assertIn("flash +", note)
+        self.assertNotIn("WEAK FLASH", note)
 
     def test_an_undecodable_frame_is_skipped(self):
         # review M4: a truncated MJPEG frame decodes to None

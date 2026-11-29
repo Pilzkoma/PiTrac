@@ -26,8 +26,20 @@ CENTRE_PX = int(math.ceil(R_OUT_PX * math.radians(MAX_DEG))) + 1
 _SIZE = 2 * CENTRE_PX + 1
 
 
+# The frame's dark floor (BLACK_PERCENTILE of a subsample of the whole frame):
+# the sensor/gain offset plus the least ambient. At the fixed V4L2 gain 50 it
+# is ~23 grey (2026-11-29), at gain 0 ~8; mark_detect subtracts it before it
+# compares ink with ball.
+BLACK_PERCENTILE = 1.0
+
+
+def black_level(gray):
+    return float(np.percentile(gray[::4, ::4], BLACK_PERCENTILE))
+
+
 class Unwrapped(object):
-    def __init__(self, image, valid, theta_deg, basis, centre_cam_m):
+    def __init__(self, image, valid, theta_deg, basis, centre_cam_m, black=0.0):
+        self.black = float(black)          # the source frame's dark floor (black_level)
         self.image = image
         self.valid = valid
         self.theta_deg = theta_deg
@@ -76,7 +88,7 @@ def unwrap(gray, K, dist, centre_cam_m):
     theta_deg = np.degrees(theta)
     valid = (theta_deg <= MAX_DEG) & inside
     img = np.where(valid, img, 0).astype(np.uint8)
-    return Unwrapped(img, valid, theta_deg, basis, centre)
+    return Unwrapped(img, valid, theta_deg, basis, centre, black_level(gray))
 
 
 def normal_at(u, x, y):

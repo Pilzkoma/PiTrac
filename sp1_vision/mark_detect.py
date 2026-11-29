@@ -38,7 +38,7 @@ import numpy as np
 from sp1_vision import ball_unwrap
 from sp1_vision.ball_unwrap import PX_PER_MM, R_OUT_PX
 
-DARK_RATIO = 0.6
+DARK_RATIO = 0.58  # above the black level (dark_mask); 0.6 without it until 2026-11-29
 BRIGHTNESS_DISC_MM = 8.0
 GLINT_HOLE_MM2 = 6.0
 OPEN_MM = 2.0
@@ -146,9 +146,15 @@ def _fill_small_holes(mask, max_px):
 
 def dark_mask(u):
     """uint8 0/1: below DARK_RATIO x local ball brightness, on valid pixels,
-    with glint holes (< GLINT_HOLE_MM2) inside dark components filled."""
+    with glint holes (< GLINT_HOLE_MM2) inside dark components filled.
+
+    Both measured above the frame's black level (u.black, at most half the
+    local brightness): a constant offset on every pixel - ~23 grey at the
+    fixed V4L2 gain 50 - otherwise lifts the soft mark edges above the ratio
+    and the marks come out 20-25 % small (2026-11-29 chips: none oriented)."""
     bright = _local_brightness(u)
-    rel = u.image.astype(np.float32) / np.maximum(bright, 1.0)
+    black = np.minimum(np.float32(getattr(u, "black", 0.0)), 0.5 * bright)
+    rel = (u.image.astype(np.float32) - black) / np.maximum(bright - black, 1.0)
     dark = ((rel < DARK_RATIO) & u.valid).astype(np.uint8)
     dark = _fill_small_holes(dark, GLINT_HOLE_MM2 * _PX2_PER_MM2)
     dark[~u.valid] = 0

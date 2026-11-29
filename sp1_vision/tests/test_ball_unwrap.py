@@ -26,6 +26,16 @@ class BallUnwrapTest(unittest.TestCase):
         self.k, self.d = self.rig.k1, self.rig.d1
         self.centre = np.array([0.0, 0.0, 0.45])
 
+    def test_records_the_frame_black_level(self):
+        # the dark floor of the whole frame (gain offset + least ambient),
+        # which mark_detect subtracts before comparing ink with ball
+        img = render_ball(self.m, self.k, self.d, self.centre, np.eye(3), background=8)
+        self.assertAlmostEqual(ball_unwrap.unwrap(img, self.k, self.d, self.centre).black,
+                               8.0, delta=1.5)
+        off = np.clip(img.astype(np.int16) + 23, 0, 255).astype(np.uint8)
+        self.assertAlmostEqual(ball_unwrap.unwrap(off, self.k, self.d, self.centre).black,
+                               31.0, delta=1.5)
+
     def test_site_lands_where_predicted(self):
         site = 3
         r = rotation_taking(self.m.normals[site], _dir_at(30.0, 40.0))

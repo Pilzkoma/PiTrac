@@ -53,6 +53,29 @@ class MarkDetectTest(unittest.TestCase):
         u = ball_unwrap.unwrap(img, self.k, self.d, self.centre)
         return u, mark_detect.detect_marks(u, self.m)
 
+    def test_a_black_level_offset_does_not_shrink_the_marks(self):
+        # 2026-11-29: at the fixed V4L2 gain 50 every pixel carries ~23 grey
+        # of offset (black ~8 at gain 0), ink included; the plain ratio to the
+        # ball's brightness then put the soft mark edges above DARK_RATIO and
+        # the marks came out 20-25 % small - bars 19 mm2, crosses 30 mm2,
+        # below AREA_BAND - and no chip was oriented. Same frame with and
+        # without the offset: same shapes, areas within 8 %.
+        r = self._pose(0, 0.0, 0.0, 0.0)
+        img = render_ball(self.m, self.k, self.d, self.centre, r, ball_grey=150,
+                          ink_grey=10, background=8, oversample=4)
+        img = cv2.GaussianBlur(img, (0, 0), 1.5)          # optics + MJPEG softness
+        plain = mark_detect.detect_marks(ball_unwrap.unwrap(img, self.k, self.d, self.centre),
+                                         self.m)
+        offset = np.clip(img.astype(np.int16) + 25, 0, 255).astype(np.uint8)
+        shifted = mark_detect.detect_marks(
+            ball_unwrap.unwrap(offset, self.k, self.d, self.centre), self.m)
+        key = lambda bs: sorted((b.shape or "-", round(b.theta_deg)) for b in bs)
+        self.assertTrue([b for b in plain if b.shape], "no marks classified at all")
+        self.assertEqual([k[0] for k in key(plain)], [k[0] for k in key(shifted)])
+        for a, b in zip(sorted(plain, key=lambda x: x.theta_deg),
+                        sorted(shifted, key=lambda x: x.theta_deg)):
+            self.assertLess(abs(b.area_mm2 / a.area_mm2 - 1.0), 0.08, (a, b))
+
     def _nearest(self, blobs, n_cam):
         self.assertTrue(blobs, "no blobs at all")
         errs = [_angle_deg(b.normal, n_cam) for b in blobs]
