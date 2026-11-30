@@ -10,11 +10,14 @@ connected state - the writer did.
 
 import datetime
 import json
+import os
 
 DEFAULT_PATH = "/tmp/jetson_lm_shot_mode.json"
 MODES = ("putt", "short", "full")
 NO_INFO = "keine Info vom Simulator -> Vollschwung"
 _KEYS = ("connected", "handed", "club", "distance_yd", "mode", "mode_reason", "received_at")
+PROC_ROOT = "/proc"
+DEAD_WRITER = "pitrac_lm läuft nicht mehr -> Vollschwung"
 
 
 def _age_s(received_at, now):
@@ -26,10 +29,20 @@ def _age_s(received_at, now):
     return round((now - t).total_seconds(), 1)
 
 
-def read_shot_mode(path=DEFAULT_PATH, now=None):
+def _writer_gone(state, proc_root):
+    """True when the file names its writer's pid and proc_root shows that
+    process is gone (final review I1: pitrac_lm killed while connected). No
+    proc_root (Windows) or no pid: not checked."""
+    pid = state.get("pid")
+    if not isinstance(pid, int) or not os.path.isdir(proc_root):
+        return False
+    return not os.path.exists(os.path.join(proc_root, str(pid)))
+
+
+def read_shot_mode(path=DEFAULT_PATH, now=None, proc_root=PROC_ROOT):
     """The state file's keys plus age_s and source ("simulator",
     "disconnected", "none", "unreadable"); mode "full" unless a connected
-    simulator gave another of MODES."""
+    simulator gave another of MODES and the writer is still running."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = dict((k, None) for k in _KEYS)
     out.update(age_s=None)
@@ -51,6 +64,8 @@ def read_shot_mode(path=DEFAULT_PATH, now=None):
     out["age_s"] = _age_s(state.get("received_at"), now)
     if not state.get("connected"):
         out.update(mode="full", source="disconnected", mode_reason=NO_INFO)
+    elif _writer_gone(state, proc_root):
+        out.update(connected=False, mode="full", source="disconnected", mode_reason=DEAD_WRITER)
     else:
         out["source"] = "simulator"
     return out

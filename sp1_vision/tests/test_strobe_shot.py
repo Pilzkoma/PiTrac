@@ -46,6 +46,14 @@ class ShotModeRecorded(unittest.TestCase):
         with mock.patch.object(ss.shot_mode, "read_shot_mode", return_value={"mode": "short"}):
             self.assertEqual(ss.trigger_info(10.0, 900, 100, 5, None)["shot_mode"], {"mode": "short"})
 
+    def test_the_mode_taken_before_the_recording_is_the_one_recorded(self):
+        # final review I3: trigger.json is written after the recording window; by then the
+        # simulator may have moved on, so main reads the mode before it starts and passes it
+        from unittest import mock
+        with mock.patch.object(ss.shot_mode, "read_shot_mode", return_value={"mode": "full"}):
+            info = ss.trigger_info(10.0, 900, 100, 5, None, shot_mode_state={"mode": "putt"})
+        self.assertEqual(info["shot_mode"], {"mode": "putt"})
+
 
 class ParseArgs(unittest.TestCase):
     def test_there_is_no_auto_pass_to_skip_any_more(self):

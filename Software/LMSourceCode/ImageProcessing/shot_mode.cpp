@@ -7,6 +7,7 @@
 #include <boost/property_tree/ptree.hpp>
 
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cctype>
@@ -114,6 +115,7 @@ std::string ModeReason(const std::string& club, std::optional<double> distance_y
 }
 
 PlayerInfo ParsePlayerInfo(const std::string& received) {
+    // The LAST 201 wins: GSPro glues replies, and the newer one is the current club (final review I2).
     PlayerInfo info;
     for (const std::string& obj : SplitObjects(received)) {
         try {
@@ -121,11 +123,12 @@ PlayerInfo ParsePlayerInfo(const std::string& received) {
             boost::property_tree::ptree pt;
             boost::property_tree::read_json(ss, pt);
             if (pt.get<int>("Code", 0) != 201) continue;
-            info.valid = true;
-            info.handed = pt.get<std::string>("Player.Handed", "");
-            info.club = pt.get<std::string>("Player.Club", "");
-            info.distance_yd = Distance(pt);
-            return info;
+            PlayerInfo next;
+            next.valid = true;
+            next.handed = pt.get<std::string>("Player.Handed", "");
+            next.club = pt.get<std::string>("Player.Club", "");
+            next.distance_yd = Distance(pt);
+            info = next;
         } catch (...) {
             // not a JSON object or a Code that is no number: look at the next one
         }
@@ -147,7 +150,8 @@ bool WriteState(const std::string& path, bool connected, const PlayerInfo& info,
            << "  \"distance_yd\": " << (info.distance_yd ? OneDecimal(*info.distance_yd) : "null") << ",\n"
            << "  \"mode\": " << JsonString(ModeName(mode)) << ",\n"
            << "  \"mode_reason\": " << JsonString(reason) << ",\n"
-           << "  \"received_at\": " << JsonString(received_at_iso) << "\n"
+           << "  \"received_at\": " << JsonString(received_at_iso) << ",\n"
+           << "  \"pid\": " << static_cast<long>(::getpid()) << "\n"
            << "}\n";
         const std::string tmp = path + ".tmp";
         {

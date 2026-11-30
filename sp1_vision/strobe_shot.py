@@ -74,16 +74,20 @@ def trigger_run_commands(period_ms, delay_us, pulse_us, max_ms, offset_us):
             "SEQ_RUN,{},{}".format(period_us, max_ms)]
 
 
-def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us):
+def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us, shot_mode_state=None):
     """What trigger.json records: each camera's edge and flash in the period,
     and the fixed V4L2 gain the cameras ran at (never auto, FIXED_GAIN), and
-    the shot mode the simulator's player information gave (shot_mode)."""
+    the shot mode the simulator's player information gave (shot_mode) -
+    shot_mode_state as main read it before the recording started (final
+    review I3: by the time trigger.json is written the simulator may have
+    moved on), else read now."""
     off = offset_us or 0
     return {"period_us": int(round(period_ms * 1000)), "delay_us": delay_us,
             "pulse_us": pulse_us, "exposure_units": exposure_units, "offset_us": offset_us,
             "cam_edge_us": {"1": 0, "2": off},
             "cam_flash_us": {"1": delay_us, "2": off + delay_us},
-            "gain": FIXED_GAIN, "shot_mode": shot_mode.read_shot_mode()}
+            "gain": FIXED_GAIN,
+            "shot_mode": shot_mode.read_shot_mode() if shot_mode_state is None else shot_mode_state}
 
 
 def status_led(mode):
@@ -279,6 +283,7 @@ def main(argv=None):
         return 0
 
     sc.release_dashboard()
+    mode_at_start = None
     teensy = sc.Teensy(sc.TEENSY)
     caps = sc.open_cameras()
     got = {n: [] for n in caps}
@@ -295,6 +300,7 @@ def main(argv=None):
         for _, dev in caps.values():
             set_manual_exposure(dev, args.exposure)
         time.sleep(sc.SETTLE_S)
+        mode_at_start = shot_mode.read_shot_mode()   # the mode the shots are played in (review I3)
         max_ms = int((args.seconds + 2) * 1000)
         if args.trigger:
             sc.set_trigger_mode(caps, True)
@@ -337,7 +343,7 @@ def main(argv=None):
     if args.trigger:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:
             json.dump(trigger_info(args.trigger_period_ms, args.trigger_delay_us, args.pulse_us,
-                                   args.exposure, args.offset_us), fh, indent=1)
+                                   args.exposure, args.offset_us, mode_at_start), fh, indent=1)
     analyse(args.out, load_raw(args.out), args.seconds)
     return 0
 

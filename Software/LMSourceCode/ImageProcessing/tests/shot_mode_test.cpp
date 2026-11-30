@@ -104,6 +104,24 @@ BOOST_AUTO_TEST_CASE(glued_objects) {
     BOOST_TEST(!ParsePlayerInfo("garbage {\"Code\":201").valid);
 }
 
+BOOST_AUTO_TEST_CASE(glued_two_201_the_last_wins) {
+    // final review I2: GSPro glues replies; the newer player information must win
+    PlayerInfo i = ParsePlayerInfo(
+        "{\"Code\":201,\"Player\":{\"Handed\":\"RH\",\"Club\":\"SW\",\"DistanceToTarget\":20}}"
+        "{\"Code\":201,\"Player\":{\"Handed\":\"RH\",\"Club\":\"DR\"}}");
+    BOOST_TEST(i.valid);
+    BOOST_TEST(i.club == "DR");
+    BOOST_TEST(!i.distance_yd.has_value());
+}
+
+BOOST_AUTO_TEST_CASE(state_file_names_its_writer) {
+    // final review I1: a reader must be able to tell that the writer has died
+    const std::string p = TempPath("pid.json");
+    BOOST_TEST(WriteState(p, true, Info("RH", "PT", {}), "2026-11-29T12:00:00Z"));
+    BOOST_TEST(ReadJson(p).get<long>("pid") == static_cast<long>(::getpid()));
+    std::remove(p.c_str());
+}
+
 BOOST_AUTO_TEST_CASE(bad_distance) {
     BOOST_TEST(!ParsePlayerInfo("{\"Code\":201,\"Player\":{\"Club\":\"SW\",\"DistanceToTarget\":\"far\"}}")
                     .distance_yd.has_value());

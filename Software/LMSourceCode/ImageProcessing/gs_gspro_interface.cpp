@@ -4,6 +4,7 @@
  */
 
 #include <iostream>
+#include <atomic>
 
 #ifdef __unix__  // Ignore in Windows environment
 
@@ -73,6 +74,13 @@ namespace golf_sim {
         // that we don't have to repeatedly do so.  May also want to
         // setup a keep-alive ping to the GSPro system.
         GS_LOG_TRACE_MSG(trace, "GsGSProInterface Initialize called.");
+        // Once per process: a state file left by an earlier run (pitrac_lm killed while connected)
+        // must not read as a live mode before this run has heard from a simulator (final review I1).
+        static std::atomic<bool> startup_state_written{ false };
+        if (!startup_state_written.exchange(true)) {
+            shot_mode::WriteState(shot_mode::DefaultStatePath(), false, last_player_info_, shot_mode::NowIsoUtc());
+        }
+
 
         if (!GolfSimOptions::GetCommandLineOptions().gspro_host_address_.empty()) {
             socket_connect_address_ = GolfSimOptions::GetCommandLineOptions().gspro_host_address_;

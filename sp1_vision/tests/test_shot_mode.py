@@ -50,6 +50,27 @@ class ReadShotMode(unittest.TestCase):
         self.assertEqual(m["source"], "disconnected")
         self.assertEqual(m["club"], "PT")
 
+    def test_a_dead_writer_is_full(self):
+        # final review I1: pitrac_lm killed while connected leaves connected:true behind;
+        # with its pid gone from /proc the mode is full
+        proc = os.path.join(self.dir, "proc")
+        os.makedirs(os.path.join(proc, "4242"))
+        state = {"connected": True, "club": "PT", "mode": "putt", "received_at": "2026-11-29T12:00:00Z"}
+        self._write(json.dumps(dict(state, pid=4242)))
+        alive = shot_mode.read_shot_mode(self.path, now=T0, proc_root=proc)
+        self.assertEqual((alive["mode"], alive["source"]), ("putt", "simulator"))
+        self._write(json.dumps(dict(state, pid=4343)))
+        dead = shot_mode.read_shot_mode(self.path, now=T0, proc_root=proc)
+        self.assertEqual((dead["mode"], dead["source"]), ("full", "disconnected"))
+        self.assertIn("pitrac_lm", dead["mode_reason"])
+
+    def test_without_proc_the_pid_is_not_checked(self):
+        # Windows has no /proc: the state is taken as it is
+        self._write(json.dumps({"connected": True, "club": "PT", "mode": "putt", "pid": 4343,
+                                "received_at": "2026-11-29T12:00:00Z"}))
+        m = shot_mode.read_shot_mode(self.path, now=T0, proc_root=os.path.join(self.dir, "no_proc"))
+        self.assertEqual(m["mode"], "putt")
+
     def test_garbled_file_falls_back(self):
         self._write('{"connected": tr')
         m = shot_mode.read_shot_mode(self.path, now=T0)

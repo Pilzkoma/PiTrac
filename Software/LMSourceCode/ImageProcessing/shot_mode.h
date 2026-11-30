@@ -36,12 +36,13 @@ Mode ModeFor(const std::string& club, std::optional<double> distance_yd);
 // e.g. "SW at 31.5 yd -> short", "SW, no distance -> short", "no club -> full".
 std::string ModeReason(const std::string& club, std::optional<double> distance_yd);
 
-// The first top-level JSON object with "Code": 201 in received (several objects may arrive
+// The last top-level JSON object with "Code": 201 in received (several objects may arrive
 // back to back): Player.Handed, Player.Club, Player.DistanceToTarget (absent, not a number
 // or negative -> none). valid is false without such an object.
 PlayerInfo ParsePlayerInfo(const std::string& received);
 
 // Atomic (write path.tmp, rename). Disconnected: mode "full", club and distance kept.
+// Carries the writer's "pid", so a reader can tell that pitrac_lm has died (final review I1).
 // false when it cannot write; never throws.
 bool WriteState(const std::string& path, bool connected, const PlayerInfo& info,
                 const std::string& received_at_iso);
