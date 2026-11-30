@@ -15,6 +15,57 @@ class TriggerRunCommands(unittest.TestCase):
                          ["SEQ,0:E1,900:F100,1000:E2,1900:F100", "SEQ_RUN,10000,17000"])
 
 
+    def test_max_ms_zero_runs_until_stop_or_keepalive(self):
+        # firmware v0.5: max_ms 0 = no cap (only with KEEP on)
+        self.assertEqual(ss.trigger_run_commands(10.0, 900, 100, 0, 1000)[-1], "SEQ_RUN,10000,0")
+
+
+class TeensyFeed(unittest.TestCase):
+    """Teensy.feed writes the keepalive line K without waiting for a reply,
+    and never in the middle of a cmd (one serial line at a time)."""
+
+    class FakeSerial:
+        def __init__(self):
+            import threading
+            self.written = []
+            self.release = threading.Event()
+
+        def write(self, b):
+            self.written.append(b)
+
+        def readline(self):
+            self.release.wait(2)
+            return b"OK\r\n"
+
+    def _teensy(self):
+        from sp1_vision import strobe_capture as sc
+        t = sc.Teensy.__new__(sc.Teensy)
+        t.ser = self.FakeSerial()
+        t._init_lock()
+        return t
+
+    def test_feed_writes_k_and_reads_nothing(self):
+        t = self._teensy()
+        t.feed()
+        self.assertEqual(t.ser.written, [b"K\n"])
+
+    def test_feed_waits_for_a_running_cmd(self):
+        import threading
+        import time
+        t = self._teensy()
+        th = threading.Thread(target=t.cmd, args=("STATUS", None))
+        th.start()
+        time.sleep(0.05)
+        fd = threading.Thread(target=t.feed)
+        fd.start()
+        time.sleep(0.05)
+        self.assertEqual(t.ser.written, [b"STATUS\n"])     # K not yet: cmd holds the line
+        t.ser.release.set()
+        th.join(1)
+        fd.join(1)
+        self.assertEqual(t.ser.written, [b"STATUS\n", b"K\n"])
+
+
 class TriggerInfo(unittest.TestCase):
     def test_records_what_part_4_needs_for_frame_times(self):
         info = ss.trigger_info(10.0, 900, 100, 5, 1000)

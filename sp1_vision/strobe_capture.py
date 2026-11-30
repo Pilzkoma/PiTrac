@@ -88,13 +88,27 @@ class Teensy:
         self.ser.write(b"\n")
         time.sleep(0.3)
         self.ser.reset_input_buffer()
+        self._init_lock()
+
+    def _init_lock(self):
+        # one serial line at a time: the live service feeds the keepalive from
+        # its own thread while another sends commands (firmware v0.5)
+        import threading
+        self._lock = threading.Lock()
 
     def cmd(self, line, expect="OK"):
-        self.ser.write((line + "\n").encode())
-        reply = self.ser.readline().decode(errors="replace").strip()
+        with self._lock:
+            self.ser.write((line + "\n").encode())
+            reply = self.ser.readline().decode(errors="replace").strip()
         if expect and reply != expect:
             raise RuntimeError("Teensy: {} -> {!r}".format(line, reply))
         return reply
+
+    def feed(self):
+        """Firmware v0.5 keepalive: K, no reply. A run started with max_ms 0
+        stops when no K arrived within the KEEP window."""
+        with self._lock:
+            self.ser.write(b"K\n")
 
     def single_pulse(self, pulse_us):
         bits = int(round(pulse_us / (1e6 / TEENSY_BAUD_UNIT)))

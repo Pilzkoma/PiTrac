@@ -26,6 +26,15 @@
 //   SEQ,<t_us>:<event>,...          → OK | ERR <reason>   store a schedule
 //   SEQ_SHOT                        → OK | ERR <reason>   play it once
 //   SEQ_RUN,<period_us>[,max_ms]    → OK | ERR <reason>   repeat it; STOP → OK <periods>
+//   KEEP,<window_ms>                → OK | ERR <reason>   host keepalive (0 = off, <= 60000)
+//   K                               → (no reply)          feed the keepalive
+//
+// KEEP (added 2026-11-30, v0.5, live shots design): RUN / TRIG_RUN / SEQ_RUN
+// accept max_ms 0 = no cap, but only while the keepalive is on; such a run (and
+// any other) stops as STOP would when no K line arrived within window_ms, so a
+// dead host never leaves the LEDs running. K has no reply on purpose: a feeder
+// thread on the host never has to read. STATUS shows KEEP=<window> KSTOPS=<n>.
+// The logic is keepalive.h, host-tested in host_test/test_keepalive.cpp.
 //
 // SEQ (added 2026-11-21, v0.4): one period as a list of timed events, in time
 // order - E1 / E2 = rising trigger edge on camera 1 / 2 (line low 10 us before),
@@ -80,6 +89,7 @@
 
 #include <Arduino.h>
 
+#include "keepalive.h"
 #include "seq_schedule.h"
 
 constexpr uint8_t FIRE_PIN   = 2;   // input from Jetson GPIO (RISING edge)
@@ -102,6 +112,7 @@ constexpr uint32_t BLINK_PERIOD_MS = 500;
 constexpr uint32_t RUN_DEFAULT_MAX_MS = 60000;
 constexpr uint32_t RUN_CAP_MAX_MS     = 600000;
 constexpr float    MAX_RUN_DUTY       = 0.25f;   // CCTV illuminators, rated continuous
+constexpr uint32_t KEEP_MAX_WINDOW_MS = 60000;
 
 enum class State : uint8_t { WAITING_SETUP, READY, FIRING, RUNNING };
 enum class Mode  : uint8_t { FAST, SLOW };
@@ -156,7 +167,12 @@ bool     seq_loaded     = false;
 bool     seq_running    = false;
 uint32_t seq_period_us  = 0;
 
+// Host keepalive (KEEP / K).
+Keepalive keep;
+uint32_t  keep_stops = 0;
+
 // Forward decls
+bool runMaxMs(long* max_ms);
 void armTrigger(bool on);
 void shot(char* args);
 void fireEdgeAndFlash(uint8_t mask, uint32_t delay_us, uint32_t pulse_us);
@@ -192,7 +208,7 @@ void setup() {
     Serial.begin(115200);
     uint32_t t0 = millis();
     while (!Serial && (millis() - t0) < BOOT_WAIT_MS) { /* spin */ }
-    Serial.println("BOOT teensy_strobe firmware v0.4 (camera trigger, TRIG_RUN, SEQ)");
+    Serial.println("BOOT teensy_strobe firmware v0.5 (camera trigger, TRIG_RUN, SEQ, KEEP)");
 
     attachInterrupt(digitalPinToInterrupt(FIRE_PIN), onFire, RISING);
 }
@@ -216,6 +232,7 @@ void loop() {
     }
 
     if (current_state == State::RUNNING) {
+        if (keepalive_expired(keep, millis())) { stopRun(); keep_stops++; return; }
         if (seq_running) seqRunStep();
         else if (trig_running) trigRunStep();
         else runStep();
@@ -318,6 +335,14 @@ void handleLine(char* line) {
         Serial.println("FIRED");
     } else if (strcmp(line, "RUN") == 0) {
         startRun(args);
+    } else if (strcmp(line, "K") == 0) {
+        keepalive_feed(keep, millis());            // no reply (see KEEP above)
+    } else if (strcmp(line, "KEEP") == 0) {
+        if (!args) { sendErr("KEEP missing arg"); return; }
+        long v = atol(args);
+        if (v < 0 || v > (long)KEEP_MAX_WINDOW_MS) { sendErr("keepalive window"); return; }
+        keepalive_set(keep, (uint32_t)v, millis());
+        sendOk();
     } else if (strcmp(line, "STOP") == 0) {
         const uint32_t fired = run_pulses;
         stopRun();
@@ -339,6 +364,8 @@ void handleLine(char* line) {
         Serial.print(" N_SLOW=");      Serial.print(num_pulse_intervals_slow);
         Serial.print(" TRIG=");        Serial.print(trig_armed ? "ARMED" : "OFF");
         Serial.print(" SEQ=");         Serial.print(seq_loaded ? seq.events : 0);
+        Serial.print(" KEEP=");        Serial.print(keep.window_ms);
+        Serial.print(" KSTOPS=");      Serial.print(keep_stops);
         Serial.print(" RUN_PULSES=");  Serial.println(run_pulses);
     } else if (strcmp(line, "TRIG_ARM") == 0) {
         armTrigger(true);
@@ -425,19 +452,15 @@ void startRun(char* args) {
     }
     if (on_total_us / cycle_us > MAX_RUN_DUTY) { sendErr("duty cycle above limit"); return; }
 
-    uint32_t max_ms = RUN_DEFAULT_MAX_MS;
-    if (args) {
-        long v = atol(args);
-        if (v < 1) { sendErr("RUN max_ms must be > 0"); return; }
-        max_ms = (uint32_t)v;
-    }
-    if (max_ms > RUN_CAP_MAX_MS) max_ms = RUN_CAP_MAX_MS;
+    long max_ms = (long)RUN_DEFAULT_MAX_MS;
+    if (args) max_ms = atol(args);
+    if (!runMaxMs(&max_ms)) return;
 
     run_intervals  = iv;
     run_n          = n;
     run_idx        = 0;
     run_pulses     = 0;
-    run_max_ms     = max_ms;
+    run_max_ms     = (uint32_t)max_ms;
     run_started_ms = millis();
     run_next_us    = micros();
     detachInterrupt(digitalPinToInterrupt(FIRE_PIN));
@@ -447,7 +470,7 @@ void startRun(char* args) {
 }
 
 void runStep() {
-    if (millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
+    if (run_max_ms != 0 && millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
     if ((int32_t)(micros() - run_next_us) < 0) return;
     digitalWriteFast(LED_GATE, HIGH);
     delayMicroseconds(on_pulse_us);
@@ -559,8 +582,7 @@ void startTrigRun(char* args) {
         sendErr("delay + pulse do not fit the period"); return;
     }
     if ((float)pulse_us / (float)period_us > MAX_RUN_DUTY) { sendErr("duty cycle above limit"); return; }
-    if (max_ms < 1) { sendErr("RUN max_ms must be > 0"); return; }
-    if (max_ms > (long)RUN_CAP_MAX_MS) max_ms = RUN_CAP_MAX_MS;
+    if (!runMaxMs(&max_ms)) return;
 
     trun_period_us = (uint32_t)period_us;
     trun_delay_us  = (uint32_t)delay_us;
@@ -577,7 +599,7 @@ void startTrigRun(char* args) {
 }
 
 void trigRunStep() {
-    if (millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
+    if (run_max_ms != 0 && millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
     if ((int32_t)(micros() - run_next_us) < 0) return;
     fireEdgeAndFlash(3, trun_delay_us, trun_pulse_us);
     run_pulses++;
@@ -638,8 +660,7 @@ void startSeqRun(char* args) {
     if (period_us < (long)TRIG_RUN_MIN_PERIOD_US) { sendErr("period below minimum"); return; }
     if ((long)seq.end_us + 200 > period_us) { sendErr("schedule does not fit the period"); return; }
     if ((float)seq.flash_us / (float)period_us > MAX_RUN_DUTY) { sendErr("duty cycle above limit"); return; }
-    if (max_ms < 1) { sendErr("RUN max_ms must be > 0"); return; }
-    if (max_ms > (long)RUN_CAP_MAX_MS) max_ms = RUN_CAP_MAX_MS;
+    if (!runMaxMs(&max_ms)) return;
 
     seq_period_us  = (uint32_t)period_us;
     run_pulses     = 0;
@@ -654,11 +675,24 @@ void startSeqRun(char* args) {
 }
 
 void seqRunStep() {
-    if (millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
+    if (run_max_ms != 0 && millis() - run_started_ms >= run_max_ms) { stopRun(); return; }
     if ((int32_t)(micros() - run_next_us) < 0) return;
     playSchedule(seq);
     run_pulses++;
     run_next_us += seq_period_us;
+}
+
+// A run's max_ms: < 0 refused; 0 (no cap) only with the keepalive on; above the
+// cap clamped as before. Starting a run feeds the keepalive, so a stale feed
+// from before cannot stop it at once.
+bool runMaxMs(long* max_ms) {
+    if (*max_ms < 0) { sendErr("RUN max_ms must be >= 0"); return false; }
+    if (!run_max_allowed((uint32_t)*max_ms, keep, 0xFFFFFFFFu)) {
+        sendErr("max_ms 0 needs KEEP"); return false;
+    }
+    if (*max_ms > (long)RUN_CAP_MAX_MS) *max_ms = RUN_CAP_MAX_MS;
+    keepalive_feed(keep, millis());
+    return true;
 }
 
 void sendOk()  { Serial.println("OK"); }
