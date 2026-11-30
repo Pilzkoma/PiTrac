@@ -62,7 +62,8 @@ class ReadShotMode(unittest.TestCase):
         self._write(json.dumps(dict(state, pid=4343)))
         dead = shot_mode.read_shot_mode(self.path, now=T0, proc_root=proc)
         self.assertEqual((dead["mode"], dead["source"]), ("full", "disconnected"))
-        self.assertIn("pitrac_lm", dead["mode_reason"])
+        self.assertIn("Simulator-Verbindung", dead["mode_reason"])   # sim_link or pitrac_lm
+        self.assertFalse(dead["ready"])
 
     def test_without_proc_the_pid_is_not_checked(self):
         # Windows has no /proc: the state is taken as it is
@@ -70,6 +71,21 @@ class ReadShotMode(unittest.TestCase):
                                 "received_at": "2026-11-29T12:00:00Z"}))
         m = shot_mode.read_shot_mode(self.path, now=T0, proc_root=os.path.join(self.dir, "no_proc"))
         self.assertEqual(m["mode"], "putt")
+
+    def test_ready_and_surface_are_read(self):
+        # sim_link (live shots design 2026-11-30) adds ready and Muni's surface
+        self._write(json.dumps({"connected": True, "club": "PW", "mode": "short", "ready": True,
+                                "surface": "Fairway", "received_at": "2026-11-29T12:00:00Z"}))
+        m = shot_mode.read_shot_mode(self.path, now=T0)
+        self.assertIs(m["ready"], True)
+        self.assertEqual(m["surface"], "Fairway")
+
+    def test_not_ready_when_disconnected(self):
+        self._write(json.dumps({"connected": False, "club": "PW", "mode": "full", "ready": True,
+                                "received_at": "2026-11-29T12:00:00Z"}))
+        self.assertIs(shot_mode.read_shot_mode(self.path, now=T0)["ready"], False)
+        self.assertIs(shot_mode.read_shot_mode(os.path.join(self.dir, "none.json"), now=T0)["ready"],
+                      False)
 
     def test_garbled_file_falls_back(self):
         self._write('{"connected": tr')

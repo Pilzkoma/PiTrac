@@ -1,7 +1,9 @@
-"""The shot mode pitrac_lm takes from the simulator's player information.
+"""The shot mode taken from the simulator's player information.
 
-pitrac_lm (shot_mode.cpp) writes /tmp/jetson_lm_shot_mode.json on every
-GSPro Code 201 and when the simulator connection drops; this module only
+The process holding the simulator connection - sp4_gspro/sim_link.py since
+the live shots design (2026-11-30), pitrac_lm's shot_mode.cpp before -
+writes /tmp/jetson_lm_shot_mode.json on every Code 201 and when the
+simulator connection drops (sim_link adds `ready` and `surface`); this module only
 reads it and applies the fallback: no file, a disconnected simulator or a
 file that cannot be read all mean "full" (docs/superpowers/specs/
 2026-11-29-shot-mode-design.md). It does not re-apply the rule to a
@@ -15,9 +17,10 @@ import os
 DEFAULT_PATH = "/tmp/jetson_lm_shot_mode.json"
 MODES = ("putt", "short", "full")
 NO_INFO = "keine Info vom Simulator -> Vollschwung"
-_KEYS = ("connected", "handed", "club", "distance_yd", "mode", "mode_reason", "received_at")
+_KEYS = ("connected", "handed", "club", "distance_yd", "surface", "mode", "mode_reason", "ready",
+         "received_at")
 PROC_ROOT = "/proc"
-DEAD_WRITER = "pitrac_lm läuft nicht mehr -> Vollschwung"
+DEAD_WRITER = "Simulator-Verbindung läuft nicht mehr -> Vollschwung"
 
 
 def _age_s(received_at, now):
@@ -45,7 +48,7 @@ def read_shot_mode(path=DEFAULT_PATH, now=None, proc_root=PROC_ROOT):
     simulator gave another of MODES and the writer is still running."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = dict((k, None) for k in _KEYS)
-    out.update(age_s=None)
+    out.update(age_s=None, ready=False)
     try:
         with open(path) as fh:
             state = json.load(fh)
@@ -68,4 +71,5 @@ def read_shot_mode(path=DEFAULT_PATH, now=None, proc_root=PROC_ROOT):
         out.update(connected=False, mode="full", source="disconnected", mode_reason=DEAD_WRITER)
     else:
         out["source"] = "simulator"
+    out["ready"] = out["source"] == "simulator" and state.get("ready") is True
     return out
