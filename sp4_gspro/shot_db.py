@@ -30,7 +30,7 @@ from typing import Optional, List, Dict, Any
 
 DEFAULT_DB_PATH = "jetson_lm.db"
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2   # 2: shots.spin_source (live shots, 2026-11-30)
 
 SCHEMA_SQL = """
 -- Players
@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS shots (
 
     -- Response
     response_code   INTEGER DEFAULT NULL,        -- 200 = OK, 501+ = error
+    spin_source     TEXT DEFAULT NULL,
     notes           TEXT DEFAULT NULL
 );
 
@@ -138,6 +139,18 @@ class ShotDB:
             print(f"[ShotDB] Created new database: {db_path}")
         else:
             print(f"[ShotDB] Opened existing database: {db_path}")
+            self._migrate()
+
+    def _migrate(self):
+        """Schema 2: shots.spin_source (measured / estimated / none) for the
+        live shots; older databases get the column, their rows keep NULL."""
+        cols = [r[1] for r in self.conn.execute("PRAGMA table_info(shots)")]
+        if "spin_source" not in cols:
+            self.conn.execute("ALTER TABLE shots ADD COLUMN spin_source TEXT DEFAULT NULL")
+            self.conn.execute("CREATE TABLE IF NOT EXISTS schema_info (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            self.conn.execute("INSERT OR REPLACE INTO schema_info (key, value) VALUES (?, ?)",
+                              ("version", str(SCHEMA_VERSION)))
+            self.conn.commit()
 
     def _create_schema(self):
         self.conn.executescript(SCHEMA_SQL)
@@ -259,7 +272,8 @@ class ShotDB:
                  ball_data: Optional[Dict] = None,
                  club_data: Optional[Dict] = None,
                  response_code: Optional[int] = None,
-                 notes: Optional[str] = None) -> int:
+                 notes: Optional[str] = None,
+                 spin_source: Optional[str] = None) -> int:
         """Log a single shot. Returns the shot ID."""
         bd = ball_data or {}
         cd = club_data or {}
@@ -272,7 +286,7 @@ class ShotDB:
                 club_speed, angle_of_attack, face_to_target, lie, loft,
                 path, speed_at_impact, vertical_face_impact,
                 horizontal_face_impact, closure_rate,
-                response_code, notes
+                response_code, notes, spin_source
             ) VALUES (
                 ?, ?, ?,
                 ?, ?, ?, ?, ?,
@@ -280,7 +294,7 @@ class ShotDB:
                 ?, ?, ?, ?, ?,
                 ?, ?, ?,
                 ?, ?,
-                ?, ?
+                ?, ?, ?
             )""",
             (
                 session_id, shot_number, club,
@@ -291,7 +305,7 @@ class ShotDB:
                 cd.get("Lie"), cd.get("Loft"), cd.get("Path"),
                 cd.get("SpeedAtImpact"), cd.get("VerticalFaceImpact"),
                 cd.get("HorizontalFaceImpact"), cd.get("ClosureRate"),
-                response_code, notes
+                response_code, notes, spin_source
             )
         )
         self.conn.commit()

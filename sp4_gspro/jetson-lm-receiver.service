@@ -1,13 +1,16 @@
 [Unit]
-Description=Jetson LM Shot Receiver — Unix Socket → GSPro/OpenShotGolf + SQLite
+Description=Jetson LM simulator link — the simulator connection (Golfinator / Muni Golf / GSPro) + SQLite
 After=network.target
 
 [Service]
 Type=simple
 User=brain
 WorkingDirectory=/home/brain/JetsonLM/sp4_gspro
-ExecStart=/usr/bin/python3 /home/brain/JetsonLM/sp4_gspro/shot_receiver.py --ip 192.168.178.20 --player "Max"
-Restart=on-failure
+# SIM_IP / SIM_PORT: Golfinator and GSPro 921, Muni Golf 9210 (setup_services.sh writes the default file)
+Environment=SIM_IP=192.168.178.20 SIM_PORT=921
+EnvironmentFile=-/home/brain/.jetsonlm/sim.env
+ExecStart=/usr/bin/python3 /home/brain/JetsonLM/sp4_gspro/sim_link.py --ip ${SIM_IP} --port ${SIM_PORT} --player "Max"
+Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal

@@ -2,7 +2,7 @@
 """
 Test Client — Simulates pitrac_lm sending shots over Unix domain socket.
 Project: Jetson LM (SP4)
-Purpose: Test the shot_receiver.py service without needing the C++ pipeline.
+Purpose: Test the sim_link.py service without needing the C++ pipeline.
          Sends the same JSON format that pitrac_lm will send.
 
 Usage:
@@ -11,7 +11,7 @@ Usage:
     python3 test_client.py --once             # single shot
     python3 test_client.py --burst 10         # rapid-fire 10 shots
 
-Run shot_receiver.py first in another terminal, then run this.
+Run sim_link.py first in another terminal, then run this.
 """
 
 import argparse
@@ -104,14 +104,14 @@ def main():
 
     if not os.path.exists(args.socket):
         print(f"[TestClient] Socket not found: {args.socket}")
-        print("  -> Is shot_receiver.py running?")
+        print("  -> Is sim_link.py running?")
         sys.exit(1)
 
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         sock.connect(args.socket)
     except ConnectionRefusedError:
-        print("[TestClient] Connection refused — is shot_receiver.py running?")
+        print("[TestClient] Connection refused — is sim_link.py running?")
         sys.exit(1)
 
     print(f"[TestClient] Connected to {args.socket}")

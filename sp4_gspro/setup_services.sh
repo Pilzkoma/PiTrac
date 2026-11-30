@@ -3,7 +3,7 @@
 # Run as: sudo bash setup_services.sh
 #
 # This installs two services:
-#   jetson-lm-receiver  — shot receiver (Unix socket + TCP forwarding + DB logging)
+#   jetson-lm-receiver  — simulator link sim_link.py (simulator connection, Unix socket, DB logging)
 #   jetson-lm-dashboard — Flask stats dashboard on port 5000
 #
 # After install:
@@ -16,8 +16,8 @@
 #   journalctl -u jetson-lm-receiver -f
 #   journalctl -u jetson-lm-dashboard -f
 #
-# To change receiver settings (IP, player, port), edit:
-#   /etc/systemd/system/jetson-lm-receiver.service
+# To change the simulator (IP, port: Golfinator/GSPro 921, Muni Golf 9210), edit:
+#   /home/brain/.jetsonlm/sim.env   (SIM_IP=..., SIM_PORT=...)
 #   Then: sudo systemctl daemon-reload && sudo systemctl restart jetson-lm-receiver
 
 set -e
@@ -34,12 +34,20 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # Check files exist
-for f in shot_receiver.py dashboard.py shot_db.py ball_physics.py; do
+for f in sim_link.py sim_protocol.py dashboard.py shot_db.py ball_physics.py; do
     if [ ! -f "$SCRIPT_DIR/$f" ]; then
         echo "ERROR: $f not found in $SCRIPT_DIR"
         exit 1
     fi
 done
+
+# Simulator address: a default env file the owner edits (never overwritten)
+ENV_FILE=/home/brain/.jetsonlm/sim.env
+if [ ! -f "$ENV_FILE" ]; then
+    mkdir -p /home/brain/.jetsonlm
+    printf 'SIM_IP=192.168.178.20\nSIM_PORT=921\n' > "$ENV_FILE"
+    chown -R brain:brain /home/brain/.jetsonlm
+fi
 
 # Copy service files
 echo "[1/4] Installing service files..."
@@ -71,9 +79,8 @@ echo "To view live logs:"
 echo "  journalctl -u jetson-lm-receiver -f"
 echo "  journalctl -u jetson-lm-dashboard -f"
 echo ""
-echo "To change receiver IP/player/port:"
-echo "  sudo nano /etc/systemd/system/jetson-lm-receiver.service"
-echo "  sudo systemctl daemon-reload"
+echo "To change the simulator (Muni Golf: SIM_PORT=9210):"
+echo "  nano /home/brain/.jetsonlm/sim.env"
 echo "  sudo systemctl restart jetson-lm-receiver"
 echo ""
 echo "For the dashboard's power-off button (once):"
