@@ -149,10 +149,31 @@ liegt dort also der ball ist sie scharf".
   change while its ball is still in flight; those carry no `BallReady` and do
   not arm. The link sets `ready = true` on a 201 with `BallReady`, and
   `ready = false` when it sends a shot or the connection drops.
-- **Simulators without `BallReady`** (GSPro, until its raw log shows what it
-  sends; OpenShotGolf if still used): `ready = true` on connect and again
-  `READY_AFTER_S` after each 200 (start value 8 s) *(my call)*. Not tested
-  against OpenShotGolf in this project; Golfinator is the acceptance target.
+- **Muni Golf** (owner 2026-11-30: installed, free; GSPro costs money - it is
+  the second acceptance target). Found in its binary
+  (`MuniGolf-Win64-Shipping.exe`, `UOpenConnectServerSubsystem`): an Open
+  Connect **server**, port `OpenConnectPort` (default **9210**, shown in the
+  game), one active client (a second connection waits as "pending"). It sends
+  `{"Code":201,"Message":"Muni Golf Player Information","Player":{"Handed",
+  "Club","Surface","DistanceToTarget":<int yd>}}` on connect and from
+  `UGolfClubManagerComponent::OnActivePlayerSetup`, i.e. **whenever the next
+  shot is set up** (ball location, distance to pin, shot number), with
+  identical 201s suppressed within a few seconds; it answers shots with
+  `{"Code":200,"Message":"Shot received successfully"}`; it **ignores** shots
+  with speed 0, shots while its own `ShotInProgress` is true and shots of a
+  holed player; it parses `IsHeartBeat`, `LaunchMonitorIsReady`,
+  `LaunchMonitorBallDetected`. Its own senders write `"Backspin"` where
+  GSPro's documentation writes `"BackSpin"`; the link sends both keys
+  *(my call: which one Muni reads is unknown, an extra key is harmless)*.
+  Its club codes are unverified: the raw 201 log of the first session shows
+  them; `Surface` is logged and kept in the state file.
+- **The ready rule, all simulators** *(my call)*: `ready = true` on a 201 with
+  `BallReady: true`; on a connection that has never sent a `BallReady` key
+  (Muni, GSPro), on **every** 201 - for Muni that is exactly "next shot set
+  up"; and as a last fallback, `READY_AFTER_S` after a 200 when no 201
+  followed (start value 8 s; GSPro until its log shows more, OpenShotGolf).
+  `ready = false` when a shot is sent or the connection drops.
+- Ports: Golfinator and GSPro 921, Muni 9210; the link takes `--port`.
 - Golfinator refuses shots under `MinSpeedMph = 1.0` (0.45 m/s,
   `OpenConnect.h`); slow putts here launched at 0.39–0.62 m/s (2026-11-27c).
   Lowered to 0.5 mph in the same Golfinator change *(my call: the Jetson's own
@@ -282,6 +303,10 @@ Disk housekeeping: keep the newest `MAX_SHOT_RECORDINGS` (start 2000, ~30 GB at
 4. **Live with Golfinator.** The owner plays 10 putts and 10 chips: all 20
    arrive in Golfinator; LED and "ball detected" follow the ball; estimated spins
    are marked on the dashboard; each shot has its recording.
+4b. **Live with Muni Golf** (port 9210): 5 putts and 5 chips arrive; the unit
+   arms on Muni's 201 for each new shot; the raw log shows Muni's club codes,
+   and the shot-mode rule is checked against them (a code it does not know
+   is reported, not guessed).
 5. Strobe: killing the live service while armed stops the strobe within
    `KEEPALIVE_MS` (firmware host test + one live check).
 
