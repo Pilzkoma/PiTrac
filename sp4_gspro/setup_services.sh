@@ -4,6 +4,7 @@
 #
 # This installs two services:
 #   jetson-lm-receiver  — simulator link sim_link.py (simulator connection, Unix socket, DB logging)
+#   jetson-lm-live      — live shots (cameras, strobe, ball ready, shot detection, analysis)
 #   jetson-lm-dashboard — Flask stats dashboard on port 5000
 #
 # After install:
@@ -53,6 +54,7 @@ fi
 echo "[1/4] Installing service files..."
 cp "$SCRIPT_DIR/jetson-lm-receiver.service" /etc/systemd/system/
 cp "$SCRIPT_DIR/jetson-lm-dashboard.service" /etc/systemd/system/
+cp "$SCRIPT_DIR/jetson-lm-live.service" /etc/systemd/system/
 
 # Reload systemd
 echo "[2/4] Reloading systemd..."
@@ -62,6 +64,7 @@ systemctl daemon-reload
 echo "[3/4] Enabling services for auto-start on boot..."
 systemctl enable jetson-lm-receiver
 systemctl enable jetson-lm-dashboard
+systemctl enable jetson-lm-live
 
 echo "[4/4] Done!"
 echo ""

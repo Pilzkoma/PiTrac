@@ -1,0 +1,18 @@
+[Unit]
+Description=Jetson LM live shots — cameras, strobe, ball ready, shot detection and analysis
+After=network.target jetson-lm-receiver.service
+Wants=jetson-lm-receiver.service
+
+[Service]
+Type=simple
+User=brain
+WorkingDirectory=/home/brain/JetsonLM
+ExecStart=/usr/bin/python3 -m sp1_vision.live_shots
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
