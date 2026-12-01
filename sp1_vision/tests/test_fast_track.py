@@ -260,6 +260,19 @@ class TrackerScenes(unittest.TestCase):
             got += self.feed(tr, path, k)
         self.assertEqual(min(k for _, k, _, _ in got), 0, got)
 
+    def test_a_seed_half_a_radius_out_counts(self):
+        # 2026-11-29 chip at 70.4 s: the first good pair lay 17 mm from the
+        # rest ball (a full radius is 21 mm) and starting a period late put
+        # the direction 0.57 deg off; the image offset and the two-period
+        # confirmation guard the seed, half a radius in space is enough
+        path = self.chip(t_l=-0.0025)
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        got = []
+        for k in range(4):
+            got += self.feed(tr, path, k)
+        self.assertLess(self.moved(path, 0, 1), 0.021335)
+        self.assertEqual(min(k for _, k, _, _ in got), 0, got)
+
     def test_a_seed_with_a_wrong_speed_is_still_confirmed(self):
         # one period's two rays fix the seed's speed badly (both cameras look
         # from nearly one direction; 2026-11-29 chip: 8.5 m/s for ~4.5): the

@@ -34,6 +34,7 @@ PAIR_GATE_FACTOR = 2.5      # a pair's 3D miss may be this times the gate (depth
 SEED_SIZE_TOL = 0.35        # seed circles within this of the rest ball's radius
 HOUGH_TOL_R = 0.15          # Hough centre error allowed on top of the established gate
 BALL_R_M = ball_pair.GOLF_BALL_RADIUS_M
+LEAVE_M = 0.5 * BALL_R_M    # ...and the confirmed seed this far from the rest ball in space
 
 
 def clip_box(u, v, half, shape):
@@ -407,7 +408,6 @@ class Tracker(object):
                 continue
             old = [_ray(self.rig, 1, h["c1"][:2]) + (h["t1"],),
                    _ray(self.rig, 2, h["c2"][:2]) + (h["t2"],)]
-            d_old = float(np.linalg.norm(h["x1"] - self.rest))
             for i1, c1 in enumerate(c1s):
                 for i2, c2 in enumerate(c2s):
                     if abs(c1[2] / c2[2] - 1.0) > ball_pair.MAX_RADIUS_RATIO_ERROR:
@@ -418,7 +418,10 @@ class Tracker(object):
                     xyz = self.rest + v * (t1 - tl)
                     if xyz[2] <= 0 or not ball_pair._in_measurement_volume(xyz, in_flight=True):
                         continue
-                    if float(np.linalg.norm(xyz - self.rest)) <= d_old:
+                    x_old = self.rest + v * (h["t1"] - tl)
+                    if float(np.linalg.norm(x_old - self.rest)) < LEAVE_M:
+                        continue        # the seed period: the ball had not left the spot yet
+                    if float(np.linalg.norm(xyz - self.rest)) <= float(np.linalg.norm(x_old - self.rest)):
                         continue
                     if ball_pair._radius_error(self.rig, xyz, c1[2], c2[2]) > ball_pair.MAX_RADIUS_ERROR:
                         continue
@@ -452,8 +455,10 @@ class Tracker(object):
                     continue
                 if not ball_pair._in_measurement_volume(x1, in_flight=True):
                     continue
-                d = float(np.linalg.norm(x1 - self.rest))
-                if d < BALL_R_M or d > self._reach_m(t1):
+                # one period fixes the distance badly (2026-12-01: 26 mm for
+                # 17.7); the image offset guards here, the confirmation's
+                # four-ray fit checks the distance in space
+                if float(np.linalg.norm(x1 - self.rest)) > self._reach_m(t1):
                     continue
                 if float(np.linalg.norm(v)) > TOP_SPEED_MPS[self.mode]:
                     continue

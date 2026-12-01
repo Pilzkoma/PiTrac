@@ -98,6 +98,29 @@ class Rendered(unittest.TestCase):
         self.assertIsNone(res["track"])
         self.assertFalse(shot_message.sendable(res)[0])
 
+    def test_scattered_rays_are_rejected_without_the_peel(self):
+        # a tracker that followed clutter (2026-11-29 chips at 22.9 s: 0
+        # images passed the centre check, after 3.3 s of leave-one-out
+        # peeling): the median across residual above the centre flag
+        # rejects at once
+        path, v0, t_l = self.chip_path()
+        rng = np.random.RandomState(5)
+        c2 = stereo_geometry.camera2_centre_in_camera1(self.rig)
+        rays = []
+        for k in range(1, 9):
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, c2, 0.001)):
+                t = self.t_of(k, 1) + dt
+                p = path(t)
+                d = (p - origin) / np.linalg.norm(p - origin)
+                a = np.cross(d, rng.normal(size=3))
+                q = p + 0.003 * a / np.linalg.norm(a)
+                rays.append(ball_track.Obs(t, cam, origin, q - origin, k=k,
+                                           ref=(cam, k, (0.0, 0.0, 40.0))))
+        res = fast_analysis.finish(rays, 0, self.rest, True, self.t_of(0, 1), self.floor,
+                                   ("track", []))
+        self.assertTrue(res["status"].startswith("rejected: tracked images scatter"), res["status"])
+        self.assertNotIn("trajectory", res["timing"])
+
     def test_result_json_is_plain(self):
         path, _, _ = self.chip_path()
         rays, refused, tr = self.track(path, 12, "short")

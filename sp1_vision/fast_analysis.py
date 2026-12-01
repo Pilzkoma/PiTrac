@@ -12,7 +12,8 @@ import time
 
 import numpy as np
 
-from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_event, strobe_spin
+from sp1_vision import ball_track, fast_track, orientation_check, rest_ball, sphere_fit
+from sp1_vision import strobe_event, strobe_spin
 
 PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
                                     # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
@@ -87,6 +88,18 @@ def finish(rays, n_refused, rest_xyz, rest_refined, t_imp, floor, tracker_verdic
         out["timing"]["fit"] = time.monotonic() - t0
         return out
     t1 = time.monotonic()
+    # a track of clutter: most rays off the direct fit - the reference's
+    # centre check refuses it whatever the peel does (more than half above
+    # the flag means more than MAX_FLAGGED_SHARE flagged); skip the peel's
+    # seconds of leave-one-out fits (2026-11-29 chips at 22.9 s: 3.3 s)
+    across = ball_track.across_residuals_m(track, kept)
+    flag_m = orientation_check.CENTRE_FLAG_MM / 1000.0
+    if float(np.median(across)) > flag_m:
+        out.update(track=track, images=_images(kept), model=info["model"])
+        out["status"] = "rejected: tracked images scatter (median across %.2f mm > %.1f)" % (
+            1000 * float(np.median(across)), orientation_check.CENTRE_FLAG_MM)
+        out["timing"] = {"fit": t1 - t0}
+        return out
     images = _images(kept)
     fine, passing, rms, n_flagged = strobe_spin.trajectory(images, [im["_ray"] for im in images],
                                                            track, track.floor)
