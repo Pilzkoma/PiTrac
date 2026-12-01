@@ -54,22 +54,47 @@ class CropReference(object):
     def __init__(self, frames):
         r = strobe_event.PositiveReference(frames)
         self.a, self.b = r.a, r.b
+        self._ii = None
+
+    def __getstate__(self):
+        # the integral images are rebuilt where they are used: a Prep
+        # crosses from a worker, 24 MB of them per camera need not
+        return {"a": self.a, "b": self.b, "_ii": None}
+
+    def _integrals(self):
+        """Box sums of a*a, a*b, b*b in O(1) per crop (integral images)."""
+        if self._ii is None:
+            import cv2
+            self._ii = [cv2.integral(x.astype(np.float64)) for x in
+                        (self.a * self.a, self.a * self.b, self.b * self.b)]
+        return self._ii
+
+    def _box_sum(self, ii, box):
+        x0, y0, x1, y1 = box
+        return float(ii[y1, x1] - ii[y0, x1] - ii[y1, x0] + ii[y0, x0])
 
     def positive(self, img, box):
         """uint8 positive image of the box: img minus the best fit
         ca * a + cb * b over the box, clipped at 0, scaled to 220 at the
         99.9th percentile (at least POSITIVE_MIN_TOP), as
-        PositiveReference.positive does over the whole frame."""
+        PositiveReference.positive does over the whole frame (the
+        percentile from every second pixel in both directions - it only
+        sets the scale)."""
         x0, y0, x1, y1 = box
         a = self.a[y0:y1, x0:x1]
         b = self.b[y0:y1, x0:x1]
         f = img[y0:y1, x0:x1].astype(np.float32)
-        aa, ab, bb = float((a * a).sum()), float((a * b).sum()), float((b * b).sum())
+        aa, ab, bb = (self._box_sum(ii, box) for ii in self._integrals())
         inv = np.linalg.pinv(np.array([[aa, ab], [ab, bb]], dtype=np.float64))
-        ca, cb = inv @ np.array([float((f * a).sum()), float((f * b).sum())])
-        d = np.clip(f - ca * a - cb * b, 0, None)
-        top = max(float(np.percentile(d, 99.9)), strobe_event.POSITIVE_MIN_TOP)
-        return np.clip(d * (220.0 / top), 0, 255).astype(np.uint8)
+        fr = f.ravel()
+        ca, cb = inv @ np.array([float(fr @ a.ravel()), float(fr @ b.ravel())])
+        d = f - np.float32(ca) * a
+        d -= np.float32(cb) * b
+        np.maximum(d, 0, out=d)
+        top = max(float(np.percentile(d[::2, ::2], 99.9)), strobe_event.POSITIVE_MIN_TOP)
+        d *= np.float32(220.0 / top)
+        np.minimum(d, 255, out=d)
+        return d.astype(np.uint8)
 
 
 def crop_candidates(ref, img, box, low, high):
