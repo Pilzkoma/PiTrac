@@ -133,15 +133,23 @@ def find_rest_balls(rig, got):
         t2, b2 = nearest(got[2], t1)
         objs, ambiguous = [], False
         if abs(t2 - t1) <= PAIR_MAX_DT_S:
-            f1, f2 = bgr(brightened(sc.decode(b1))), bgr(brightened(sc.decode(b2)))
-            ball, why = ball_pair.find_ball_pair(rig, f1, f2)
-            if ball is not None:
-                objs = [ball]
-            elif why.startswith("ambiguous"):
-                objs, ambiguous = ball_pair.find_ball_objects(rig, f1, f2), True
+            objs, ambiguous = rest_sample(rig, b1, b2)
         samples.append((t1, objs, ambiguous))
         t += REST_STEP_S
     return resolve_rest(samples)
+
+
+def rest_sample(rig, buf1, buf2):
+    """(objects, ambiguous) of one stereo pair: the ball find_ball_pair
+    finds on the brightened frames, or the objects of an ambiguous pair
+    (ball_pair.find_ball_objects). Shared with live_detect.RestWatch."""
+    f1, f2 = bgr(brightened(sc.decode(buf1))), bgr(brightened(sc.decode(buf2)))
+    ball, why = ball_pair.find_ball_pair(rig, f1, f2)
+    if ball is not None:
+        return [ball], False
+    if why.startswith("ambiguous"):
+        return ball_pair.find_ball_objects(rig, f1, f2), True
+    return [], False
 
 
 def _same_spot(a, b):
@@ -204,30 +212,25 @@ def find_impacts(got, rest):
     leaves rescans to the end of the recording (quadratic - over half an
     hour for 45 s of chips, 2026-11-12).
     """
+    from sp1_vision import live_detect   # imports this module: not at the top
     impacts = []
     used_until = -1.0
     for i, (t_rest, ball) in enumerate(rest):
         if t_rest < used_until:
             continue
-        u, v = ball.uv1
-        r = ball.radius1_px
         t_next = next_same_spot(rest, i)
         t_stop = float("inf") if t_next is None else t_next + GONE_HOLD_S + REST_STEP_S
         frames = [(t, b) for t, b in got[1] if t_rest <= t <= t_stop]
-        base, look0 = ball_view(frames[0][1], u, v, r)
-        if base <= 10:
+        try:
+            watch = live_detect.ImpactWatch(ball, frames[0][1])
+        except ValueError:          # rest ball too dim
             continue
-        gone_since = None
         for t, b in frames:
-            p, look = ball_view(b, u, v, r)
-            if p < GONE_FRACTION * base or float(look @ look0) < LOOK_GONE:
-                gone_since = t if gone_since is None else gone_since
-                if t - gone_since >= GONE_HOLD_S:
-                    impacts.append((gone_since, ball))
-                    used_until = gone_since + FLIGHT_S
-                    break
-            else:
-                gone_since = None
+            t_imp = watch.feed(t, b)
+            if t_imp is not None:
+                impacts.append((t_imp, ball))
+                used_until = t_imp + FLIGHT_S
+                break
     return impacts
 
 
