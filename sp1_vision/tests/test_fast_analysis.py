@@ -1,0 +1,112 @@
+"""fast_analysis: tracked circles to cone rays, the direct fit, launch and
+the shot gate (fast live analysis design 2026-12-01)."""
+
+import json
+import math
+import unittest
+
+import cv2
+import numpy as np
+
+from sp1_vision import ball_pair, ball_track, fast_analysis, fast_track, mark_map
+from sp1_vision import shot_message, shot_times, stereo_geometry, strobe_shot
+from sp1_vision.tests.test_fast_track import jpeg, on_roll_plane, scene
+
+
+class Rendered(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = stereo_geometry.load_rig()
+        cls.mmap = mark_map.load_map()
+        cls.floor = ball_track.Floor.default()
+        cls.info = strobe_shot.trigger_info(10, 900, 100, 5, 1000, {"mode": "short"})
+        cls.rest = on_roll_plane(cls.floor, -0.15, 0.42)
+        cls.refs = {}
+        for cam in (1, 2):
+            img = scene(cls.rig, cls.mmap, cam, [cls.rest])
+            cls.refs[cam] = fast_track.CropReference([(0.01 * i, jpeg(img)) for i in range(8)])
+        cls.low, cls.high = ball_pair.radius_bounds_px(cls.rig)
+
+    def t_of(self, k, cam):
+        return shot_times.frame_time_s(k, cam, self.info)
+
+    def track(self, path, n, mode):
+        """(rays, n_refused, tracker) after n periods (or the tracker's end)."""
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, mode, self.t_of(0, 1))
+        rays, refused = [], 0
+        for k in range(n):
+            if tr.state == "done":
+                break
+            boxes = tr.boxes(k)
+            imgs, cands = {}, {}
+            for cam in (1, 2):
+                imgs[cam] = cv2.imdecode(jpeg(scene(self.rig, self.mmap, cam,
+                                                    [path(self.t_of(k, cam))])),
+                                         cv2.IMREAD_GRAYSCALE)
+                cands[cam] = fast_track.crop_candidates(self.refs[cam], imgs[cam], boxes[cam],
+                                                        self.low, self.high)
+            for cam, kk, t, c in tr.update(k, cands):
+                # a confirmed seed returns the previous period's circles too
+                gray = imgs[cam] if kk == k else cv2.imdecode(
+                    jpeg(scene(self.rig, self.mmap, cam, [path(t)])), cv2.IMREAD_GRAYSCALE)
+                o = fast_analysis.cone_ray(self.rig, cam, gray, c, t, kk)
+                if o is None:
+                    refused += 1
+                else:
+                    rays.append(o)
+        return rays, refused, tr
+
+    def chip_path(self, speed=4.5, angle=30.0, t_l=-0.002):
+        up, e1 = self.floor.up, self.floor.basis()[:, 0]
+        v0 = speed * (math.cos(math.radians(angle)) * e1 + math.sin(math.radians(angle)) * up)
+
+        def path(t):
+            tau = max(0.0, t - t_l)
+            return self.rest + v0 * tau - 0.5 * ball_track.G_MPS2 * up * tau * tau
+        return path, v0, t_l
+
+    def test_rendered_chip_is_sent_with_estimated_spin(self):
+        path, v0, t_l = self.chip_path()
+        rays, refused, tr = self.track(path, 12, "short")
+        verdict = tr.verdict or ("track", tr.circles)
+        res = fast_analysis.finish(rays, refused, self.rest, True, self.t_of(0, 1),
+                                   self.floor, verdict)
+        ok, why = shot_message.sendable(res)
+        self.assertTrue(ok, res["status"])
+        la = res["launch"]
+        up = self.floor.up
+        v_true = v0 - ball_track.G_MPS2 * up * (la["t_s"] - t_l)
+        self.assertLess(abs(la["speed_mps"] / np.linalg.norm(v_true) - 1.0), 0.02)
+        true_angle = math.degrees(math.asin(float(v_true @ up) / np.linalg.norm(v_true)))
+        self.assertLess(abs(la["launch_deg"] - true_angle), 1.0)
+        self.assertEqual(shot_message.ball_data(res)[1], "estimated")
+        self.assertIn("fit", res["timing"])
+
+    def test_rendered_putt_is_rolling(self):
+        e1 = self.floor.basis()[:, 0]
+        rays, refused, tr = self.track(lambda t: self.rest + 0.8 * max(0.0, t + 0.002) * e1,
+                                       25, "putt")
+        res = fast_analysis.finish(rays, refused, self.rest, True, self.t_of(0, 1),
+                                   self.floor, ("track", tr.circles))
+        self.assertTrue(res["status"].startswith("rolling:"), res["status"])
+        self.assertEqual(shot_message.ball_data(res)[1], "none")
+
+    def test_no_shot_verdict_is_rejected_without_fitting(self):
+        res = fast_analysis.finish([], 0, self.rest, True, 0.0, self.floor,
+                                   ("no shot", "no ball left the rest spot"))
+        self.assertEqual(res["status"], "rejected: no ball left the rest spot")
+        self.assertIsNone(res["track"])
+        self.assertFalse(shot_message.sendable(res)[0])
+
+    def test_result_json_is_plain(self):
+        path, _, _ = self.chip_path()
+        rays, refused, tr = self.track(path, 12, "short")
+        for verdict in (tr.verdict or ("track", tr.circles), ("no shot", "lost before 6 images")):
+            res = fast_analysis.finish(rays, refused, self.rest, True, self.t_of(0, 1),
+                                       self.floor, verdict)
+            text = json.dumps(fast_analysis.result_json(res))
+            self.assertIn("status", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

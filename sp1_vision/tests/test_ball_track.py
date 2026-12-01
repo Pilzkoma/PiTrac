@@ -303,6 +303,35 @@ class TestAssociate(AssocBase):
         self.assertLess(np.abs(tr.velocity(0.0) - v).max(), 0.02)
 
 
+class TestFitTracked(AssocBase):
+    """fit_tracked: associate's result without the consensus (fast live
+    analysis design 2026-12-01), for rays a tracker already picked."""
+
+    def test_matches_associate_on_clean_rays(self):
+        path = self.chip()
+        obs = self.ball_obs(path, range(1, 9))
+        ta, ka, ia = bt.associate(obs, self.rest, 0.0, self.floor)
+        tf, kf, inf = bt.fit_tracked(obs, self.rest, 0.0, self.floor)
+        self.assertEqual(inf["model"], ia["model"])
+        self.assertEqual(inf["n_hyp"], 0)
+        la, lf = bt.launch(ta, self.rest), bt.launch(tf, self.rest)
+        self.assertLess(abs(lf["speed_mps"] / la["speed_mps"] - 1.0), 0.001)
+        self.assertLess(abs(lf["launch_deg"] - la["launch_deg"]), 0.05)
+        self.assertEqual(len(kf), len(ka))
+
+    def test_rolling_rays_give_a_rolling_track(self):
+        f = self.floor
+        v = 0.9 * self.B[:, 0] + 0.2 * self.B[:, 1]
+        obs = self.ball_obs(lambda t: self.rest + v * t, range(1, 12))
+        tf, kf, inf = bt.fit_tracked(obs, self.rest, 0.0, f)
+        self.assertEqual(inf["model"], "rolling")
+
+    def test_too_few_rays_raise(self):
+        obs = self.ball_obs(self.chip(), [1])
+        with self.assertRaises(ValueError):
+            bt.fit_tracked(obs, self.rest, 0.0, self.floor)
+
+
 class TestRollingPlaneFromRest(AssocBase):
     """2026-11-23, putt of 2026-11-18: the rest ball sat 3.5 mm off the plane
     of the 2026-11-11 floor attitude, and the rolling fit, held to that plane,

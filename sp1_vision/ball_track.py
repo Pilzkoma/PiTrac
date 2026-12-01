@@ -622,26 +622,66 @@ def associate(obs, rest_xyz, t_imp, floor, seed=0):
     if decided != model and decided in results:
         model = decided
         sc, tr, idx = results[model]
-    landed = None
-    if model == "flight":
-        for _ in range(3):
-            la = _landing(tr, t_imp, float(rays.T.max()))
-            if la is None:
-                break
-            landed = la
-            cut = [i for i in idx if rays.T[i] <= la]
-            if len(cut) < MIN_KEPT or len(cut) == len(idx):
-                break
-            sub = [rays.obs[i] for i in cut]
-            try:
-                tr = fit_track(sub, model, t_imp, floor, _size_weight(sub))
-            except ValueError:
-                break
-            idx = cut
-    kept = [rays.obs[i] for i in idx]
+    tr, kept, landed = _landing_cut(tr, [rays.obs[i] for i in idx], model, t_imp, floor)
     info = {"model": model,
             "cameras": set("cam%d" % o.cam for o in kept),
             "landed_at": landed, "n_hyp": n_hyp}
+    return tr, kept, info
+
+
+def _landing_cut(tr, kept, model, t_imp, floor):
+    """A flight is refitted without the observations after it lands (up to
+    three rounds); (track, kept, landed_at). Rolling tracks pass unchanged."""
+    landed = None
+    if model == "flight" and kept:
+        t_max = max(o.t for o in kept)
+        for _ in range(3):
+            la = _landing(tr, t_imp, float(t_max))
+            if la is None:
+                break
+            landed = la
+            cut = [o for o in kept if o.t <= la]
+            if len(cut) < MIN_KEPT or len(cut) == len(kept):
+                break
+            try:
+                tr = fit_track(cut, model, t_imp, floor, _size_weight(cut))
+            except ValueError:
+                break
+            kept = cut
+    return tr, kept, landed
+
+
+def fit_tracked(obs, rest_xyz, t_imp, floor):
+    """associate's result for observations a tracker already picked (fast
+    live analysis design 2026-12-01): no consensus - the floor through the
+    rest ball, both models fitted and choose_model on the better one's
+    positions, that model's fit, the flight landing cut. Returns (Track, kept_obs,
+    info); ValueError below MIN_KEPT."""
+    obs = sorted(obs, key=lambda o: (o.t, o.cam))
+    if len(obs) < MIN_KEPT:
+        raise ValueError("%d tracked observations (need %d)" % (len(obs), MIN_KEPT))
+    rest = np.asarray(rest_xyz, float).reshape(3)
+    floor = floor.through(rest)
+    w = _size_weight(obs)
+    fits = {}
+    for m in ("flight", "rolling"):
+        try:
+            tr_m = fit_track(obs, m, t_imp, floor, w)
+        except ValueError:
+            continue
+        fits[m] = (float(np.sqrt(np.mean(across_residuals_m(tr_m, obs) ** 2))), tr_m)
+    if not fits:
+        raise ValueError("no path fits the tracked observations")
+    # the better-fitting model's positions decide, as associate's do
+    prov = min(fits.values(), key=lambda f: f[0])[1]
+    times = [o.t for o in obs]
+    model = choose_model(np.array([prov.position(t) for t in times]), times, floor)
+    if model not in fits:
+        model = prov.model
+    tr = fits[model][1]
+    tr, kept, landed = _landing_cut(tr, obs, model, t_imp, floor)
+    info = {"model": model, "cameras": set("cam%d" % o.cam for o in kept),
+            "landed_at": landed, "n_hyp": 0}
     return tr, kept, info
 
 
