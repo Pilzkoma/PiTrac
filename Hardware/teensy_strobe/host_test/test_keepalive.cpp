@@ -61,12 +61,23 @@ static void max_ms_zero_needs_keepalive() {
     CHECK(run_max_allowed(600000, off, 600000));
 }
 
+static void only_uncapped_runs_stop() {
+    // final review I2: a lapsed keepalive stops a run started without a cap,
+    // never a capped one (a recording after the live service died)
+    Keepalive k;
+    keepalive_set(k, 2000, 0);
+    CHECK(keepalive_stops_run(k, true, 2001));
+    CHECK(!keepalive_stops_run(k, false, 2001));
+    CHECK(!keepalive_stops_run(k, true, 1999));
+}
+
 int main() {
     off_never_expires();
     expired_after_window();
     feed_restarts_window();
     wraps_at_2_pow_32();
     max_ms_zero_needs_keepalive();
+    only_uncapped_runs_stop();
     std::printf("ALL OK (%d checks)\n", g_checks);
     return 0;
 }

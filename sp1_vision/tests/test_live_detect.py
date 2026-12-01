@@ -88,5 +88,17 @@ class Rest(unittest.TestCase):
         self.assertIsNone(w.add(0.5, [BALL], False))
 
 
+class StillThere(unittest.TestCase):
+    """final review I7: a ball back at (or never off) its rest spot at the end
+    of the window is no shot - refused before the analysis."""
+
+    def test_still_there(self):
+        w = live_detect.ImpactWatch(BALL, frame(True))
+        self.assertTrue(w.still_there(frame(True)))
+        self.assertFalse(w.still_there(frame(False)))
+        moved = Ball((640.0 + 44, 400.0), 44.0)
+        self.assertFalse(w.still_there(frame(True, ball=moved)))
+
+
 if __name__ == "__main__":
     unittest.main()

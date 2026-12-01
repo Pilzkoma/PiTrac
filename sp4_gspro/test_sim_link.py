@@ -276,5 +276,25 @@ class OldDatabase(unittest.TestCase):
         db.close()
 
 
+class FailedSend(unittest.TestCase):
+    """final review I5: a shot the simulator never answered is logged as not
+    sent (response_code -1), not as accepted; --no-forward stays NULL."""
+
+    def test_failed_send_is_logged_as_not_sent(self):
+        fd, path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        os.remove(path)
+        db = ShotDB(path)
+        p = db.add_player("Max")
+        sess = db.start_session(p, db.list_courses()[0]["id"], "Muni Golf", "127.0.0.1", 9210)
+        r = sim_link.handle_message(StubLink(code=None), db, sess, [0],
+                                    {"type": "shot", "club": "PW", "ball": dict(BALL)})
+        self.assertIsNone(r["gspro_code"])
+        r2 = sim_link.handle_message(None, db, sess, [1], {"type": "shot", "club": "PW", "ball": dict(BALL)})
+        codes = [row["response_code"] for row in db.get_session_shots(sess)]
+        self.assertEqual(codes, [-1, None])
+        db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

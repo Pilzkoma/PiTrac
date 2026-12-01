@@ -30,9 +30,9 @@
 //   K                               → (no reply)          feed the keepalive
 //
 // KEEP (added 2026-11-30, v0.5, live shots design): RUN / TRIG_RUN / SEQ_RUN
-// accept max_ms 0 = no cap, but only while the keepalive is on; such a run (and
-// any other) stops as STOP would when no K line arrived within window_ms, so a
-// dead host never leaves the LEDs running. K has no reply on purpose: a feeder
+// accept max_ms 0 = no cap, but only while the keepalive is on; such a run stops
+// as STOP would when no K line arrived within window_ms, so a dead host never
+// leaves the LEDs running. Capped runs keep their own max_ms and ignore it. K has no reply on purpose: a feeder
 // thread on the host never has to read. STATUS shows KEEP=<window> KSTOPS=<n>.
 // The logic is keepalive.h, host-tested in host_test/test_keepalive.cpp.
 //
@@ -232,7 +232,7 @@ void loop() {
     }
 
     if (current_state == State::RUNNING) {
-        if (keepalive_expired(keep, millis())) { stopRun(); keep_stops++; return; }
+        if (keepalive_stops_run(keep, run_max_ms == 0, millis())) { stopRun(); keep_stops++; return; }
         if (seq_running) seqRunStep();
         else if (trig_running) trigRunStep();
         else runStep();

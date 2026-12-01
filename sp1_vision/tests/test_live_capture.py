@@ -70,5 +70,44 @@ class Ring(unittest.TestCase):
         self.assertEqual(got[2][0], (0.001, b"b"))
 
 
+class FrameTime(unittest.TestCase):
+    """final review I3: frames are stamped with the kernel's buffer time
+    (CAP_PROP_POS_MSEC, CLOCK_MONOTONIC, 2026-12-01: ~8 ms before the read),
+    so a slow Python read does not shift them; implausible stamps fall back."""
+
+    def test_kernel_stamp_is_used(self):
+        self.assertAlmostEqual(live_capture.frame_time(99992.0, 100.0), 99.992)
+
+    def test_missing_or_foreign_stamp_falls_back(self):
+        self.assertEqual(live_capture.frame_time(0.0, 100.0), 100.0)
+        self.assertEqual(live_capture.frame_time(-1.0, 100.0), 100.0)
+        self.assertEqual(live_capture.frame_time(1.7e12, 100.0), 100.0)     # wall clock
+        self.assertEqual(live_capture.frame_time(98000.0, 100.0), 100.0)    # 2 s old: not this frame
+
+
+class OpenTurnsTriggerModeOff(unittest.TestCase):
+    """final review I1: a service killed in trigger mode leaves the cameras
+    waiting for edges; open() turns trigger mode off before the warm-up reads."""
+
+    def test_trigger_off_before_open(self):
+        from unittest import mock
+        from sp1_vision import strobe_capture as sc
+        calls = []
+        cams = live_capture.LiveCameras(live_capture.RingBuffer())
+        fake_caps = {}
+        with mock.patch.object(sc, "release_dashboard", lambda: calls.append("release")), \
+                mock.patch.object(sc, "Teensy", lambda path: mock.MagicMock()), \
+\
+                mock.patch.object(live_capture, "_all_trigger_off",
+                                  lambda: calls.append("trigger_off")), \
+                mock.patch.object(sc, "open_cameras", lambda: calls.append("open") or fake_caps), \
+                mock.patch.object(sc, "set_gamma", lambda *a: None), \
+                mock.patch.object(sc, "set_trigger_mode", lambda caps, on: calls.append("trigger_%s" % on)), \
+                mock.patch("sp1_vision.calibration_capture.set_manual_exposure", lambda *a: None):
+            cams.open()
+        self.assertLess(calls.index("trigger_off"), calls.index("open"))
+        cams._stop.set()
+
+
 if __name__ == "__main__":
     unittest.main()

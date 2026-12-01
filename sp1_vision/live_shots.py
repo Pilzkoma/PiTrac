@@ -26,12 +26,13 @@ import datetime
 import json
 import os
 import shutil
+import signal
 import socket
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sp1_vision import live_analysis, live_detect, shot_message, shot_mode  # noqa: E402
+from sp1_vision import live_analysis, live_detect, rest_ball, shot_message, shot_mode  # noqa: E402
 from sp1_vision import strobe_shot, strobe_spin  # noqa: E402
 
 OFFLINE, IDLE, ARMED, READY, ANALYSING = "offline", "idle", "armed", "ready", "analysing"
@@ -58,7 +59,6 @@ REST_LOST_SAMPLES = 2       # empty rest samples in a row before ready -> armed
 SIM_POLL_S = 0.2
 FRAME_LATENCY_S = 0.02
 RECORD_BEFORE_S = 1.0       # the recording starts this long before the impact
-REFINE_S = 1.2              # frames of the last REFINE_S go into the rest refine
 WORKER_NICE = 10
 
 
@@ -162,6 +162,17 @@ def led(mode):
     strobe_shot.status_led(mode)
 
 
+def _on_sigterm(signum, frame):
+    raise SystemExit(0)
+
+
+def install_sigterm():
+    """systemctl stop / restart / kill sends SIGTERM; without a handler the
+    process ends without run()'s finally - cameras left in trigger mode, the
+    Teensy armed (final review I1)."""
+    signal.signal(signal.SIGTERM, _on_sigterm)
+
+
 # ---- worker processes -------------------------------------------------------
 
 _W = {}
@@ -179,11 +190,6 @@ def _worker_init():
 def _w_rest_sample(b1, b2):
     from sp1_vision import strobe_event
     return strobe_event.rest_sample(_W["rig"], b1, b2)
-
-
-def _w_refine(got, t_ref, seed):
-    from sp1_vision import rest_ball
-    return rest_ball.rest_position(_W["rig"], got, t_ref, seed)
 
 
 # ---- the service --------------------------------------------------------------
@@ -213,8 +219,6 @@ class LiveService:
         self.ball = None
         self.impact_watch = None
         self.rest_job = None
-        self.refine_job = None
-        self.refined = None
         self.empty_samples = 0
         self.next_sample = 0.0
         self.last_frame_t = 0.0
@@ -278,10 +282,13 @@ class LiveService:
             if not self.sim.get("ready"):
                 self._event("sim_not_ready")
             elif (self.sim.get("mode") or "full") != self.mode:
-                print("[live] mode %s -> %s: re-arm" % (self.mode, self.sim.get("mode")), flush=True)
-                self.cams.disarm()
-                self._enter(IDLE, "mode change")
-                self._event("sim_ready")
+                # one pattern for every mode (spec): no re-arm, the ready ball
+                # stays ready; the shot is recorded with the new mode (final review I4)
+                print("[live] mode %s -> %s" % (self.mode, self.sim.get("mode")), flush=True)
+                self.mode = self.sim.get("mode") or "full"
+                if self.info is not None:
+                    self.info["shot_mode"] = self.sim
+                self._publish()
 
     def _rest_step(self, now):
         if self.rest_job is not None and self.rest_job.ready():
@@ -301,8 +308,6 @@ class LiveService:
                         return
                     self.ball = ball
                     self.last_frame_t = frames[0][0]
-                    self.refine_job = self.pool.apply_async(
-                        _w_refine, (self.ring.as_got(now - REFINE_S, now + 1), now + 0.1, ball.xyz_m))
                     self._event("rest_stable")
             elif self.state == READY:
                 self.empty_samples = 0 if objs else self.empty_samples + 1
@@ -329,16 +334,27 @@ class LiveService:
         mode = self.mode or "full"
         f_s = live_analysis.flight_s(mode)
         self.ring.wait_until(t_imp + f_s + FRAME_LATENCY_S, timeout=1.0)
-        self.cams.disarm()
+        try:
+            self.cams.disarm()
+        except Exception as e:      # noqa: BLE001 - a serial timeout: the keepalive stops the strobe
+            print("[live] disarm failed: %s" % e, flush=True)
         got = self.ring.as_got(t_imp - RECORD_BEFORE_S, t_imp + f_s + FRAME_LATENCY_S)
         t_a = time.monotonic()
-        if self.refine_job is not None and self.refine_job.ready():
-            rest_xyz, note = self.refine_job.get()
-        else:
-            rest_xyz, note = self.ball.xyz_m, "not refined: refine still running"
-        res = live_analysis.analyse_window(self.rig, self.mmap, self.floor, self.info, got, t_imp,
-                                           rest_xyz, note.startswith("refined"), mode)
-        res["rest_note"] = note
+        try:
+            if got[1] and self.impact_watch.still_there(got[1][-1][1]):
+                # final review I7: nudged or covered, not hit - no analysis
+                res = {"status": "rejected: the ball lies at its rest spot again (no shot)",
+                       "track": None, "launch": None, "components": None, "timing": {}}
+            else:
+                # final review I8: the rest refined at the impact from the second
+                # before it, as acceptance 1's replay does
+                rest_xyz, note = rest_ball.rest_position(self.rig, got, t_imp, self.ball.xyz_m)
+                res = live_analysis.analyse_window(self.rig, self.mmap, self.floor, self.info, got,
+                                                   t_imp, rest_xyz, note.startswith("refined"), mode)
+                res["rest_note"] = note
+        except Exception as e:      # noqa: BLE001 - final review I6: a bad shot never ends the service
+            res = {"status": "error: %s: %s" % (type(e).__name__, e), "track": None, "launch": None,
+                   "components": None, "timing": {}}
         ok, why = shot_message.sendable(res)
         sent = None
         if ok:
@@ -398,6 +414,7 @@ def main(argv=None):
     ap.add_argument("--socket", default=DEFAULT_SOCKET)
     ap.add_argument("--shots-root", default=SHOTS_ROOT)
     args = ap.parse_args(argv)
+    install_sigterm()
     LiveService(args.socket, args.shots_root).run()
     return 0
 

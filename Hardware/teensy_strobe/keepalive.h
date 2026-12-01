@@ -27,6 +27,12 @@ inline bool keepalive_expired(const Keepalive& k, uint32_t now_ms) {
     return k.window_ms != 0 && (uint32_t)(now_ms - k.last_ms) > k.window_ms;
 }
 
+// The keepalive guards the uncapped runs only: a capped run (a recording that
+// brings its own max_ms) is never stopped by a keepalive a dead host left on.
+inline bool keepalive_stops_run(const Keepalive& k, bool uncapped, uint32_t now_ms) {
+    return uncapped && keepalive_expired(k, now_ms);
+}
+
 // max_ms 0 (no cap) only while the keepalive is on; otherwise 1..cap_ms.
 inline bool run_max_allowed(uint32_t max_ms, const Keepalive& k, uint32_t cap_ms) {
     if (max_ms == 0) return k.window_ms != 0;

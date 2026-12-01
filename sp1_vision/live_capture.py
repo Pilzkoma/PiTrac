@@ -37,6 +37,37 @@ FEED_S = 0.5
 ARM_SETTLE_S = 0.05
 
 
+STAMP_MAX_AGE_S = 1.0       # a kernel stamp older than this is not the frame just read
+
+
+def frame_time(stamp_ms, now):
+    """A frame's arrival time: the kernel's buffer timestamp (OpenCV's
+    CAP_PROP_POS_MSEC, CLOCK_MONOTONIC like time.monotonic - measured
+    2026-12-01: ~8 ms before the read, true spacing kept through a 50 ms
+    Python stall), so a late read under load does not shift the frame by a
+    period (final review I3); time.monotonic when the stamp is missing or
+    implausible."""
+    t = stamp_ms / 1000.0
+    if stamp_ms > 0 and -0.01 <= now - t <= STAMP_MAX_AGE_S:
+        return t
+    return now
+
+
+def _all_trigger_off():
+    """Both cameras out of UVC trigger mode before the stream opens: a service
+    killed while armed leaves them waiting for edges, and open_cameras'
+    warm-up reads would block (final review I1)."""
+    import subprocess
+    from sp1_vision import camera_paths
+    for dev in camera_paths.all_devices().values():
+        try:
+            subprocess.run(["v4l2-ctl", "--device={}".format(dev),
+                            "--set-ctrl=exposure_auto_priority=0"],
+                           check=False, capture_output=True, timeout=5)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+
+
 class RingBuffer:
     def __init__(self, seconds=RING_S):
         self.seconds = seconds
@@ -102,6 +133,7 @@ class LiveCameras:
         from sp1_vision.calibration_capture import set_manual_exposure
         sc.release_dashboard()
         self.teensy = sc.Teensy(sc.TEENSY)
+        _all_trigger_off()
         self.caps = sc.open_cameras()
         sc.set_gamma(self.caps, sc.MEASURE_GAMMA)
         for _, dev in self.caps.values():
@@ -116,9 +148,10 @@ class LiveCameras:
             th.start()
 
     def _read(self, n, cap):
+        import cv2
         while not self._stop.is_set():
             ok, buf = cap.read()
-            t = time.monotonic()
+            t = frame_time(cap.get(cv2.CAP_PROP_POS_MSEC), time.monotonic())
             if ok and buf is not None and t >= self._accept_from:
                 self.ring.append(n, t, buf.copy().reshape(-1))
 

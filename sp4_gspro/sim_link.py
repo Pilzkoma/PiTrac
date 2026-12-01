@@ -297,9 +297,12 @@ def handle_message(link, db, session_id, counter, msg):
                             hla_deg=ball.get("HLA", 0), total_spin_rpm=ball.get("TotalSpin", 0),
                             spin_axis_deg=ball.get("SpinAxis", 0))
     ball["CarryDistance"] = flight["carry_yards"]
+    # final review I5: a shot the simulator never answered is not "accepted":
+    # -1 (the dashboard's ACCEPTED is NULL or 200); --no-forward keeps NULL
+    logged_code = -1 if (link is not None and code is None) else code
     shot_id = db.log_shot(session_id=session_id, shot_number=counter[0], club=club,
                           ball_data=ball, club_data=msg.get("club_data") or {},
-                          response_code=code, notes=msg.get("recording"),
+                          response_code=logged_code, notes=msg.get("recording"),
                           spin_source=msg.get("spin_source"))
     return {"status": "ok", "shot_id": shot_id, "shot_number": counter[0], "gspro_code": code}
 

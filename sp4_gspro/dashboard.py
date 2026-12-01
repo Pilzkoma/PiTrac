@@ -488,6 +488,8 @@ async function loadLive() {
     const l = await (await fetch('/api/live')).json();
     let t = 'Live: ' + (LIVE_NAMES[l.state] || l.state);
     if (l.last_shot && l.last_shot.latency_s != null) t += ' · letzter Schlag ' + nf(1).format(l.last_shot.latency_s) + ' s';
+    if (l.last_shot && l.last_shot.sent === false) t += ' · nicht gesendet';
+    else if (l.last_shot && l.last_shot.sent == null && l.last_shot.status) t += ' · nicht gemessen';
     document.getElementById('live-state').textContent = t;
   } catch (e) { /* the stats page stays usable without it */ }
 }

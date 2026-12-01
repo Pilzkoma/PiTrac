@@ -140,5 +140,164 @@ class SendRequest(unittest.TestCase):
         self.assertIsNone(ls.send_request(os.path.join(d, "none.sock"), {"type": "x"}, timeout_s=0.5))
 
 
+class FakeRing:
+    def __init__(self, got):
+        self.got = got
+
+    def wait_until(self, t, timeout):
+        return True
+
+    def as_got(self, t0, t1):
+        return {n: [(t, b) for t, b in self.got[n] if t0 <= t < t1] for n in (1, 2)}
+
+
+class FakeCams:
+    def __init__(self):
+        self.calls = []
+        self.armed = True
+        self.caps = {1: None}
+
+    def disarm(self):
+        self.calls.append("disarm")
+        self.armed = False
+
+    def arm(self, sim):
+        self.calls.append("arm")
+        self.armed = True
+        return {"shot_mode": sim}
+
+    def open(self):
+        self.calls.append("open")
+
+    def close(self):
+        self.calls.append("close")
+
+
+class FakeWatch:
+    def __init__(self, still=False):
+        self.still = still
+
+    def still_there(self, buf):
+        return self.still
+
+
+def service(tmp, state, got=None, still=False):
+    """A LiveService without hardware: fakes for ring, cameras and watch."""
+    from unittest import mock
+    s = ls.LiveService.__new__(ls.LiveService)
+    s.socket_path = os.path.join(tmp, "none.sock")
+    s.shots_root = os.path.join(tmp, "shots")
+    s.rig = s.mmap = s.floor = None
+    buf = np.frombuffer(b"x", np.uint8)
+    s.ring = FakeRing(got or {1: [(10.0 + 0.01 * k, buf) for k in range(200)],
+                              2: [(10.001 + 0.01 * k, buf) for k in range(200)]})
+    s.cams = FakeCams()
+    s.pool = None
+    s.state = state
+    s.sim = {"connected": True, "ready": True, "mode": "putt", "club": "PT"}
+    s.mode = "putt"
+    s.info = strobe_shot.trigger_info(10.0, 900, 100, 5, 1000, s.sim)
+    s.last_shot = None
+    s._reset_ball()
+    s.ball = type("B", (), {"xyz_m": np.array([0.0, 0.1, 0.45]), "uv1": (640.0, 400.0), "radius1_px": 44.0})()
+    s.impact_watch = FakeWatch(still)
+    return s
+
+
+class ServiceLogic(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+        self.tmp = tempfile.mkdtemp()
+        self.patches = [mock.patch.object(ls, "led", lambda m: None),
+                        mock.patch.object(ls, "LIVE_STATE_PATH", os.path.join(self.tmp, "live.json"))]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_mode_change_while_ready_keeps_the_strobe_and_the_ball(self):
+        # final review I4: one pattern for every mode - a club change never re-arms
+        from unittest import mock
+        s = service(self.tmp, ls.READY)
+        ball = s.ball
+        new = dict(s.sim, mode="short", club="SW")
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=new):
+            s._poll_sim()
+        self.assertEqual(s.state, ls.READY)
+        self.assertEqual(s.cams.calls, [])
+        self.assertIs(s.ball, ball)
+        self.assertEqual((s.mode, s.info["shot_mode"]["mode"]), ("short", "short"))
+
+    def test_an_analysis_error_is_refused_and_recorded(self):
+        # final review I6: an exception in the analysis never ends the service
+        from unittest import mock
+        s = service(self.tmp, ls.READY)
+        with mock.patch.object(ls.rest_ball, "rest_position", return_value=(s.ball.xyz_m, "refined x")), \
+                mock.patch.object(ls.live_analysis, "analyse_window", side_effect=RuntimeError("boom")):
+            s._shot(11.0)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertTrue(s.last_shot["status"].startswith("error: RuntimeError: boom"))
+        self.assertIsNotNone(s.last_shot["recording"])
+        self.assertTrue(os.path.isdir(s.last_shot["recording"]))
+
+    def test_a_ball_back_at_its_spot_is_refused_without_analysis(self):
+        # final review I7: no half minute of analysis for a nudged ball
+        from unittest import mock
+        s = service(self.tmp, ls.READY, still=True)
+        with mock.patch.object(ls.live_analysis, "analyse_window",
+                               side_effect=AssertionError("must not run")) as aw:
+            s._shot(11.0)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertIn("rest spot", s.last_shot["status"])
+        aw.assert_not_called()
+
+    def test_the_rest_is_refined_at_the_impact_as_the_replay_does(self):
+        # final review I8: the same rest path as acceptance 1's replay
+        from unittest import mock
+        s = service(self.tmp, ls.READY)
+        seen = {}
+
+        def rest_position(rig, got, t_imp, seed):
+            seen["t_imp"], seen["n"] = t_imp, len(got[1])
+            return seed, "refined from test"
+
+        res = {"status": "rejected: test", "track": None, "launch": None, "timing": {}}
+        with mock.patch.object(ls.rest_ball, "rest_position", side_effect=rest_position), \
+                mock.patch.object(ls.live_analysis, "analyse_window", return_value=res) as aw:
+            s._shot(11.0)
+        self.assertEqual(seen["t_imp"], 11.0)
+        self.assertGreater(seen["n"], 50)              # the frames of the second before the impact
+        self.assertIs(aw.call_args[0][7], True)        # rest_refined
+
+    def test_failed_send_is_marked(self):
+        # final review I5: the live pill shows "nicht gesendet"
+        from unittest import mock
+        s = service(self.tmp, ls.READY)
+        res = {"status": "rolling: x", "track": type("T", (), {"model": "rolling"})(),
+               "launch": {"speed_mps": 1.0, "launch_deg": 0.0, "direction_deg": 0.0},
+               "components": None, "timing": {}}
+        with mock.patch.object(ls.rest_ball, "rest_position", return_value=(s.ball.xyz_m, "refined")), \
+                mock.patch.object(ls.live_analysis, "analyse_window", return_value=res), \
+                mock.patch.object(ls, "send_request", return_value={"status": "ok", "gspro_code": None}):
+            s._shot(11.0)
+        self.assertEqual(s.state, ls.IDLE)
+        self.assertIs(s.last_shot["sent"], False)
+
+
+class SigTerm(unittest.TestCase):
+    def test_sigterm_runs_the_cleanup(self):
+        # final review I1: systemctl stop / kill must reach run()'s finally
+        import signal
+        old = signal.getsignal(signal.SIGTERM)
+        try:
+            ls.install_sigterm()
+            with self.assertRaises(SystemExit):
+                signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+        finally:
+            signal.signal(signal.SIGTERM, old)
+
+
 if __name__ == "__main__":
     unittest.main()
