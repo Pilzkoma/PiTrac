@@ -89,6 +89,22 @@ def send_request(socket_path, msg, timeout_s=8.0):
         return None
 
 
+def newest_pair(ring, max_dt_s=0.006):
+    """(t1, buf1, buf2) of the newest stereo pair in the ring, or None. Taken
+    from cam2's newest frame: cam2 exposes 1 ms after cam1 (offset pattern),
+    so when its frame is there, its cam1 partner is too; the other way round
+    the partner is often not there yet."""
+    t2 = ring.newest(2)
+    if t2 is None:
+        return None
+    f2 = ring.window(2, t2, float("inf"))
+    f1 = ring.window(1, t2 - max_dt_s, t2 + max_dt_s)
+    if not f1 or not f2:
+        return None
+    t1, b1 = min(f1, key=lambda f: abs(f[0] - t2))
+    return t1, b1, f2[0][1]
+
+
 def _atomic_json(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w") as fh:
@@ -293,14 +309,11 @@ class LiveService:
                 if self.empty_samples >= REST_LOST_SAMPLES:
                     self._event("rest_lost")
         if self.rest_job is None and now >= self.next_sample:
-            t1 = self.ring.newest(1)
-            if t1 is not None:
-                f1 = self.ring.window(1, t1, float("inf"))
-                f2 = self.ring.window(2, t1 - 0.006, t1 + 0.006)
-                if f1 and f2:
-                    self.sample_t = f1[0][0]
-                    self.rest_job = self.pool.apply_async(_w_rest_sample, (f1[0][1], f2[0][1]))
-            self.next_sample = now + REST_SAMPLE_S
+            pair = newest_pair(self.ring)
+            if pair is not None:
+                self.sample_t = pair[0]
+                self.rest_job = self.pool.apply_async(_w_rest_sample, pair[1:])
+                self.next_sample = now + REST_SAMPLE_S
 
     def _impact_step(self):
         frames = self.ring.window(1, self.last_frame_t + 1e-6, float("inf"))

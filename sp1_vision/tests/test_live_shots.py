@@ -46,6 +46,26 @@ class Transitions(unittest.TestCase):
             self.assertEqual(ls.transition(N, ev), N, ev)
 
 
+class NewestPair(unittest.TestCase):
+    def test_pairs_the_newest_cam2_frame_with_its_cam1_frame(self):
+        from sp1_vision import live_capture
+        ring = live_capture.RingBuffer()
+        for k in range(5):
+            ring.append(1, 0.010 * k + 0.0140, "c1-%d" % k)
+            if k < 4:                                  # cam2 of period 4 not arrived yet
+                ring.append(2, 0.010 * k + 0.0150, "c2-%d" % k)
+        t, b1, b2 = ls.newest_pair(ring)
+        self.assertEqual((b1, b2), ("c1-3", "c2-3"))
+        self.assertAlmostEqual(t, 0.044)
+
+    def test_no_pair_without_frames(self):
+        from sp1_vision import live_capture
+        ring = live_capture.RingBuffer()
+        self.assertIsNone(ls.newest_pair(ring))
+        ring.append(1, 0.1, "x")
+        self.assertIsNone(ls.newest_pair(ring))
+
+
 class Recordings(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
