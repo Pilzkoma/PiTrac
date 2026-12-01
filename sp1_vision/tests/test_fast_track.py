@@ -288,6 +288,27 @@ class TrackerScenes(unittest.TestCase):
         self.assertEqual(tr.state, "tracking")
         self.assertEqual(sorted((cam, k) for cam, k, _, _ in acc), [(1, 1), (1, 2), (2, 1), (2, 2)])
 
+    def test_a_mark_circle_inside_the_ball_is_not_taken(self):
+        # 2026-11-29 chips at 70.4 / 81.5 s: once tracking, circles of
+        # 28-33 px (the marks inside a ~42 px ball) near the predicted
+        # centre were taken; a ball's own circle varies about +-12 %
+        path = self.chip()
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        for k in range(5):
+            self.feed(tr, path, k)
+        self.assertTrue(tr.established())
+        k = 5
+        imgs = self.frames_for(path, k)
+        boxes = tr.boxes(k)
+        c1 = [c for c in fast_track.crop_candidates(self.refs[1], imgs[1], boxes[1], self.low, self.high)
+              if c[2] > 35]
+        (u2, v2), _ = rest_ball._project(self.rig, 2, path(self.t_of(k, 2)))
+        r2 = rest_ball._expected_radius(self.rig, path(self.t_of(k, 2)))[2]
+        mark = (u2 + 6.0, v2 - 4.0, 0.76 * r2)
+        acc = tr.update(k, {1: c1, 2: [mark]})
+        self.assertNotIn(2, [cam for cam, _, _, _ in acc], acc)
+        self.assertIn(1, [cam for cam, _, _, _ in acc], acc)
+
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()
         tr, got, _ = self.run_tracker(path, 5)

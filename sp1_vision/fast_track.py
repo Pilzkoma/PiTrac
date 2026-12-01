@@ -28,7 +28,10 @@ SEED_MAX_PENDING = 8
 LEAVE_FRACTION = 0.8        # a seed circle lies this many rest radii off the rest image
 GATE_MIN_M = 0.010          # a pair within this of the prediction is the ball (plus the step's share)
 GATE_STEP_SHARE = 0.4
-RADIUS_TOL = 0.3            # a candidate's radius against the predicted one
+RADIUS_TOL = 0.2            # a candidate's radius against the predicted one: a ball's own
+                            # circle varies ~+-12 %, the marks inside it give 28-33 px for
+                            # ~42 (2026-11-29 chips)
+RADIUS_WEIGHT = 2.0         # choosing among candidates: pixel distance / r + this x radius error
 ACROSS_GATE_M = ball_track.ACROSS_TOL_M   # the gate once the path is established (4 mm)
 PAIR_GATE_FACTOR = 2.5      # a pair's 3D miss may be this times the gate (depth is stereo's weak axis)
 SEED_SIZE_TOL = 0.35        # seed circles within this of the rest ball's radius
@@ -470,8 +473,9 @@ class Tracker(object):
         return out
 
     def _on_prediction(self, cam, c, t):
-        """Pixel distance of circle c from the prediction at t, None outside
-        the gate or off the predicted radius."""
+        """A score (pixel distance / radius + RADIUS_WEIGHT x radius error)
+        of circle c against the prediction at t; None outside the gate or
+        off the predicted radius by more than RADIUS_TOL."""
         p = self.predict(t)
         if p[2] <= 0.05:
             return None
@@ -484,7 +488,11 @@ class Tracker(object):
         loose = HOUGH_TOL_R * r if self.established() else 0.6 * r
         gate_px = loose + _focal(self.rig, cam) * self._gate_m(t) / float(np.linalg.norm(p))
         d = float(np.hypot(c[0] - uv[0], c[1] - uv[1]))
-        return d if d <= gate_px else None
+        if d > gate_px:
+            return None
+        # the score picks among the candidates on the path: the marks'
+        # circles lie near the centre too, only their size tells them apart
+        return d / r + RADIUS_WEIGHT * abs(c[2] / r - 1.0)
 
     def _track(self, k, c1s, c2s):
         t1, t2 = self.t_of(k, 1), self.t_of(k, 2)
