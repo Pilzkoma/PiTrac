@@ -83,5 +83,167 @@ class CropCandidates(unittest.TestCase):
                                                     self.low, self.high), [])
 
 
+PERIOD = 0.010
+# Hough centres against the projected centre: off by up to ~11 px near the image
+# edge (lens distortion of the silhouette; the cone fit corrects it later), so
+# 'the ball, not something else' is a third of its radius
+TOL_R = 0.35
+
+
+def on_roll_plane(floor, x, z):
+    c = floor.roll_plane_point()
+    up = floor.up
+    y = (float(up @ c) - up[0] * x - up[2] * z) / up[1]
+    return np.array([x, y, z])
+
+
+class TrackerScenes(unittest.TestCase):
+    """Rendered shots fed period by period: crop_candidates on
+    tracker.boxes(k), then tracker.update(k, cands)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from sp1_vision import ball_track, strobe_shot
+        cls.rig = stereo_geometry.load_rig()
+        cls.mmap = mark_map.load_map()
+        cls.floor = ball_track.Floor.default()
+        cls.info = strobe_shot.trigger_info(10, 900, 100, 5, 1000, {"mode": "short"})
+        cls.rest = on_roll_plane(cls.floor, -0.15, 0.42)
+        cls.refs = {}
+        for cam in (1, 2):
+            img = scene(cls.rig, cls.mmap, cam, [cls.rest])
+            cls.refs[cam] = fast_track.CropReference([(0.01 * i, jpeg(img)) for i in range(8)])
+        cls.low, cls.high = ball_pair.radius_bounds_px(cls.rig)
+
+    def t_of(self, k, cam):
+        from sp1_vision import shot_times
+        return shot_times.frame_time_s(k, cam, self.info)
+
+    def chip(self, speed=4.5, angle_deg=30.0, t_l=-0.002, rest=None):
+        from sp1_vision import ball_track
+        up, e1 = self.floor.up, self.floor.basis()[:, 0]
+        rest = self.rest if rest is None else rest
+        a = np.radians(angle_deg)
+        v0 = speed * (np.cos(a) * e1 + np.sin(a) * up)
+
+        def path(t):
+            tau = max(0.0, t - t_l)
+            return rest + v0 * tau - 0.5 * ball_track.G_MPS2 * up * tau * tau
+        return path
+
+    def roll(self, speed, t_l=-0.002):
+        e1 = self.floor.basis()[:, 0]
+
+        def path(t):
+            return self.rest + speed * max(0.0, t - t_l) * e1
+        return path
+
+    def run_tracker(self, path, n, mode="short", extra=None, drop=None):
+        """Feed n periods; extra(cam, k, img) draws clutter; drop = {(cam, k)}
+        periods without a frame. Returns (tracker, {(cam, k): circle},
+        {(cam, k): true pixel})."""
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, mode, self.t_of(0, 1))
+        got, truth = {}, {}
+        for k in range(n):
+            if tr.state == "done":
+                break
+            boxes = tr.boxes(k)
+            cands = {}
+            for cam in (1, 2):
+                if drop and (cam, k) in drop:
+                    cands[cam] = None
+                    continue
+                pos = path(self.t_of(k, cam))
+                ex = (lambda img, cam=cam, k=k: extra(cam, k, img)) if extra else None
+                img = cv2.imdecode(jpeg(scene(self.rig, self.mmap, cam, [pos], ex)),
+                                   cv2.IMREAD_GRAYSCALE)
+                truth[(cam, k)] = rest_ball._project(self.rig, cam, pos)[0]
+                cands[cam] = fast_track.crop_candidates(self.refs[cam], img, boxes[cam],
+                                                        self.low, self.high)
+            for cam, kk, t, c in tr.update(k, cands):
+                got[(cam, kk)] = c
+        return tr, got, truth
+
+    def moved(self, path, k, cam):
+        return float(np.linalg.norm(path(self.t_of(k, cam)) - self.rest))
+
+    def test_offset_chip_is_tracked_every_period(self):
+        path = self.chip()
+        tr, got, truth = self.run_tracker(path, 12)
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        r_m = 0.021335
+        for k in range(12):
+            for cam in (1, 2):
+                if self.moved(path, k, cam) < r_m or (cam, k) not in truth:
+                    continue
+                u, v = truth[(cam, k)]
+                if not (0 <= u < 1280 and 0 <= v < 800):
+                    continue
+                self.assertIn((cam, k), got, "cam%d period %d not accepted" % (cam, k))
+                c = got[(cam, k)]
+                self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (cam, k, c, (u, v)))
+
+    def test_slow_putt_seeds_within_the_putt_start_window(self):
+        path = self.roll(0.30)
+        tr, got, _ = self.run_tracker(path, 80, mode="putt")
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        first = min(k for _, k in got)
+        self.assertLessEqual(self.t_of(first, 1) - self.t_of(0, 1), 0.15)
+        tr2, _, _ = self.run_tracker(path, 30, mode="short")
+        self.assertEqual(tr2.verdict, ("no shot", "no ball left the rest spot"))
+
+    def test_club_blob_beside_the_ball_is_not_seeded(self):
+        path = self.chip()
+        (ru, rv), _ = rest_ball._project(self.rig, 1, self.rest)
+        r_px = rest_ball._expected_radius(self.rig, self.rest)[1]
+
+        def extra(cam, k, img):
+            if k > 3:
+                return
+            (u, v), _ = rest_ball._project(self.rig, cam, path(self.t_of(k, cam)))
+            cv2.circle(img, (int(u - 60), int(v)), int(1.6 * r_px), 200, -1)
+            if cam == 1:
+                cv2.circle(img, (int(ru), int(rv - 90)), int(r_px), 200, -1)
+
+        tr, got, truth = self.run_tracker(path, 10, extra=extra)
+        self.assertTrue(got)
+        for key, c in got.items():
+            u, v = truth[key]
+            self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
+
+    def test_a_missing_cam2_frame_is_skipped(self):
+        path = self.chip()
+        tr, got, truth = self.run_tracker(path, 10, drop={(2, 5)})
+        for cam in (1, 2):
+            self.assertIn((cam, 6), got)
+            u, v = truth[(cam, 6)]
+            self.assertLess(np.hypot(got[(cam, 6)][0] - u, got[(cam, 6)][1] - v),
+                            TOL_R * got[(cam, 6)][2])
+
+    def test_ball_leaving_the_image_ends_tracking(self):
+        path = self.chip(speed=6.0, angle_deg=60.0)
+        tr, got, truth = self.run_tracker(path, 25)
+        self.assertEqual(tr.state, "done")
+        self.assertIn(tr.ended_by, ("left the image", "lost"))
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+
+    def test_no_ball_leaving_is_no_shot_after_the_start_window(self):
+        tr, got, _ = self.run_tracker(lambda t: self.rest, 12, mode="short")
+        self.assertEqual(tr.verdict, ("no shot", "no ball left the rest spot"))
+        self.assertEqual(tr.ended_by, "start window")
+        self.assertFalse(got)
+        last_k = max(k for k in range(12) if self.t_of(k, 1) - self.t_of(0, 1) <= 0.06 + 1e-9)
+        self.assertLessEqual(tr.last_k, last_k + 1)
+
+    def test_cap_ends_tracking(self):
+        path = self.roll(0.5)
+        tr, got, _ = self.run_tracker(path, 100, mode="putt")
+        self.assertEqual(tr.ended_by, "cap")
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        t_end = self.t_of(tr.last_k, 1) - self.t_of(0, 1)
+        self.assertGreaterEqual(t_end, 0.60 - 1e-9)
+        self.assertLess(t_end, 0.60 + PERIOD + 1e-9)
+
+
 if __name__ == "__main__":
     unittest.main()
