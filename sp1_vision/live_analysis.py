@@ -15,7 +15,7 @@ import time
 
 from sp1_vision import strobe_spin
 
-LIVE_FLIGHT_S = {"putt": 0.40, "short": 0.25, "full": 0.25}
+LIVE_FLIGHT_S = {"putt": 0.60, "short": 0.25, "full": 0.25}
 
 
 def flight_s(mode):

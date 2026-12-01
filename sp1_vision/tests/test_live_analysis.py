@@ -119,7 +119,7 @@ class RenderedRecording(unittest.TestCase):
 
     def test_putt_window_is_longer(self):
         f = live_analysis.flight_s("putt")
-        self.assertEqual(f, 0.40)
+        self.assertEqual(f, 0.60)
         w = strobe_spin.shot_window(self.got, self.info, self.t_imp, flight_s=f)
         last = max(t for t, _ in self.got[1] if t < self.t_imp + f)
         self.assertEqual(len(w["frames"]["cam1"]),

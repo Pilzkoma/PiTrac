@@ -1,0 +1,104 @@
+Live replay - live-shots plan Task 6/7 (2026-12-01, Jetson, branch live-shots)
+===============================================================================
+
+python3 -m sp1_vision.live_replay RECDIR --compare [--window W]
+Acceptance 1: the live short-window analysis against strobe_spin's full 0.6 s
+window: same verdict, speed within 1 %, angles within 0.5 deg, spin within 3 %.
+
+Summary
+- 2026-11-29_chips       (short, 0.25 s): 14 / 14 PASS
+- 2026-11-29_putts_fast  (putt,  0.40 s): 14 / 14 PASS
+- 2026-11-27c_putts      (putt,  0.40 s):  4 /  7 PASS - the 0.38-0.46 m/s putts'
+  speed off by 1.4-5 % (too little travel in 0.4 s)
+- 2026-11-27c_putts at 0.5 s: 4 / 4 PASS, at 0.6 s: 6 / 6 PASS. The two runs
+  detected different impact sets (the window decides where the next rest
+  search resumes), so 0.5 s is not shown to pass every putt 0.6 s passed.
+
+Ruling (ledger, live-shots Task 6): LIVE_FLIGHT_S["putt"] = 0.60 s, the
+smallest window that passed every sendable slow putt.
+
+Latency: NOT met. 13-60 s per sendable shot on the Jetson, rejections up to
+minutes (the 0.5/0.6 s runs ran two at once: their latencies are inflated).
+Task 7 (speed to <= 1.5 s compute) was stopped by the plan's rule; per-stage
+cost of one putt on Windows (cProfile, 9.6 s): consensus association 3.6,
+positive images 2.1, Hough 1.2, rolling fits 1.5, launch_track 0.7 s; a chip
+6.1-6.3 s; the Jetson is 2.5-3x slower. A batched consensus gave nothing (the
+cost is arithmetic, not loop overhead).
+
+The 2026-12-01 crop spike (scratch spike_track.py, 2026-11-29_chips, Jetson)
+that led to the fast-live design (docs/superpowers/specs/2026-12-01-fast-live-analysis-design.md):
+
+                        live today      crops, association   tracked hits only,
+                        (0.25 s)        unchanged            60 hypotheses
+  compute, chips        13-28 s         5.3-7.9 s            1.0-1.5 s
+  compute, rejections   15-88 s         6-52 s               1.0-5.5 s
+  same verdict as live  -               14 / 14              12 / 14
+  values vs live        -               speed <= 0.7 %, VLA <= 0.3 deg,
+                                        HLA <= 0.4 deg (one 1.3 deg)
+Stage medians (crops, 60 hypotheses): decode 0.15, positive 0.24, Hough 0.12,
+association 0.35, cone 0.23, trajectory 0.04, launch 0.01 s; reference built
+before the impact 1.0-1.1 s. Chips lost from the IR beam 100-140 ms after the
+impact. Per-camera tracking locked onto something else in 2 of 14 chips.
+
+Per-shot output
+---------------
+== /tmp/replay_2026-11-29_chips.txt
+/home/brain/recordings/2026-11-29_chips: 9016 / 9016 frames, mode short, window 0.25 s
+shot 1 @3.722 s  short    rejected: launch speed 0.15 m/s (need > 0.30)                 | latency 23.75 s (compute 23.48: window 3.92 analyse 19.56; rest 3.45 before)  | PASS not sent by either
+shot 2 @6.250 s  short    rejected: 38 of 44 images fail the centre check (at most 25   | latency 87.72 s (compute 87.45: window 3.58 analyse 83.88; rest 2.87 before)  | PASS not sent by either
+shot 3 @10.350 s  short    spin                                                          9.10 mph VLA +25.0 HLA +0.5 spin 905 (measured)  | latency 28.42 s (compute 28.15: window 6.37 analyse 21.78; rest 7.00 before)  | PASS 
+shot 4 @19.422 s  short    no spin: no pair pins the rate                                8.85 mph VLA +35.2 HLA +2.3 spin 910 (estimated)  | latency 18.69 s (compute 18.42: window 3.13 analyse 15.29; rest 5.08 before)  | PASS 
+shot 5 @22.910 s  short    rejected: 15 of 16 images fail the centre check (at most 25   | latency 77.33 s (compute 77.06: window 6.67 analyse 70.39; rest 5.17 before)  | PASS not sent by either
+shot 6 @26.982 s  short    no spin: no pair pins the rate                                9.66 mph VLA +37.0 HLA -2.6 spin 993 (estimated)  | latency 25.50 s (compute 25.23: window 4.20 analyse 21.03; rest 6.66 before)  | PASS 
+shot 7 @34.849 s  short    spin                                                          10.35 mph VLA +32.3 HLA +3.9 spin 1188 (measured)  | latency 15.41 s (compute 15.14: window 2.96 analyse 12.18; rest 2.55 before)  | PASS 
+shot 8 @41.261 s  short    rejected: 5 of 13 images fail the centre check (at most 25 %  | latency 15.03 s (compute 14.76: window 3.07 analyse 11.69; rest 3.23 before)  | PASS not sent by either
+shot 9 @48.690 s  short    no spin: no pair pins the rate                                9.94 mph VLA +33.4 HLA +1.8 spin 1022 (estimated)  | latency 17.13 s (compute 16.86: window 3.50 analyse 13.36; rest 3.58 before)  | PASS 
+shot 10 @55.221 s  short    no spin: no pair pins the rate                                11.28 mph VLA +24.2 HLA -0.4 spin 1159 (estimated)  | latency 13.18 s (compute 12.91: window 2.95 analyse 9.96; rest 2.64 before)  | PASS 
+shot 11 @61.789 s  short    no spin: no pair pins the rate                                10.60 mph VLA +34.4 HLA +2.3 spin 1089 (estimated)  | latency 14.85 s (compute 14.58: window 2.89 analyse 11.69; rest 3.55 before)  | PASS 
+shot 12 @70.421 s  short    no spin: no pair pins the rate                                11.67 mph VLA +34.4 HLA +1.5 spin 1200 (estimated)  | latency 13.51 s (compute 13.24: window 2.77 analyse 10.48; rest 2.50 before)  | PASS 
+shot 13 @81.489 s  short    spin                                                          11.10 mph VLA +33.0 HLA +3.6 spin 1066 (measured)  | latency 17.42 s (compute 17.15: window 2.70 analyse 14.45; rest 2.63 before)  | PASS 
+shot 14 @88.521 s  short    no spin: no pair pins the rate                                10.55 mph VLA +37.2 HLA +0.4 spin 1085 (estimated)  | latency 14.87 s (compute 14.60: window 2.66 analyse 11.94; rest 3.16 before)  | PASS 
+acceptance 1: 14 of 14 PASS; latency max 87.72 s, median 17.42 s
+== /tmp/replay_2026-11-29_putts_fast.txt
+/home/brain/recordings/2026-11-29_putts_fast: 9018 / 9018 frames, mode putt, window 0.40 s
+shot 1 @4.920 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   2.91 mph VLA -0.0 HLA +1.0 spin 0 (none)  | latency 45.76 s (compute 45.34: window 5.32 analyse 40.02; rest 4.60 before)  | PASS 
+shot 2 @6.552 s  putt     rejected: 3 of 5 images fail the centre check (at most 25 %)  | latency 35.94 s (compute 35.52: window 4.75 analyse 30.77; rest 3.39 before)  | PASS not sent by either
+shot 3 @12.200 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   4.20 mph VLA -0.0 HLA +1.9 spin 0 (none)  | latency 27.19 s (compute 26.77: window 4.08 analyse 22.69; rest 2.88 before)  | PASS 
+shot 4 @20.453 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   4.43 mph VLA -0.0 HLA +0.5 spin 0 (none)  | latency 41.36 s (compute 40.94: window 4.74 analyse 36.20; rest 3.05 before)  | PASS 
+shot 5 @33.401 s  putt     rejected: 8 of 8 images fail the centre check (at most 25 %)  | latency 22.52 s (compute 22.10: window 8.70 analyse 13.41; rest 6.49 before)  | PASS not sent by either
+shot 6 @41.053 s  putt     rejected: 6 of 10 images fail the centre check (at most 25 %  | latency 20.72 s (compute 20.30: window 6.14 analyse 14.17; rest 6.80 before)  | PASS not sent by either
+shot 7 @48.181 s  putt     rejected: 4 of 10 images fail the centre check (at most 25 %  | latency 16.31 s (compute 15.89: window 4.04 analyse 11.85; rest 2.98 before)  | PASS not sent by either
+shot 8 @55.120 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   3.84 mph VLA -0.0 HLA +4.5 spin 0 (none)  | latency 56.52 s (compute 56.10: window 6.89 analyse 49.21; rest 6.68 before)  | PASS 
+shot 9 @65.141 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   4.88 mph VLA -0.0 HLA +2.5 spin 0 (none)  | latency 37.49 s (compute 37.07: window 6.21 analyse 30.86; rest 5.93 before)  | PASS 
+shot 10 @67.561 s  putt     rejected: 12 of 12 images fail the centre check (at most 25   | latency 125.96 s (compute 125.54: window 5.04 analyse 120.50; rest 5.38 before)  | PASS not sent by either
+shot 11 @71.741 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   2.77 mph VLA +0.0 HLA +0.6 spin 0 (none)  | latency 57.89 s (compute 57.47: window 3.79 analyse 53.69; rest 2.78 before)  | PASS 
+shot 12 @82.221 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   2.83 mph VLA +0.0 HLA -0.1 spin 0 (none)  | latency 57.37 s (compute 56.95: window 3.88 analyse 53.08; rest 2.58 before)  | PASS 
+shot 13 @85.753 s  putt     rejected: launch speed 0.01 m/s (need > 0.30)                 | latency 47.66 s (compute 47.24: window 3.72 analyse 43.53; rest 2.50 before)  | PASS not sent by either
+shot 14 @89.393 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   2.42 mph VLA +0.0 HLA +1.3 spin 0 (none)  | latency 44.62 s (compute 44.20: window 4.01 analyse 40.19; rest 2.39 before)  | PASS 
+acceptance 1: 14 of 14 PASS; latency max 125.96 s, median 44.62 s
+== /tmp/replay_2026-11-27c_putts.txt
+/home/brain/recordings/2026-11-27c_putts: 12011 / 12011 frames, mode putt, window 0.40 s
+shot 1 @3.680 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   0.95 mph VLA -0.0 HLA +1.9 spin 0 (none)  | latency 52.84 s (compute 52.42: window 5.80 analyse 46.62; rest 4.69 before)  | FAIL speed 0.424 vs 0.430
+shot 2 @34.720 s  putt     rejected: 18 of 19 images fail the centre check (at most 25   | latency 166.03 s (compute 165.61: window 5.04 analyse 160.57; rest 3.46 before)  | PASS not sent by either
+shot 3 @40.472 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   1.01 mph VLA -0.0 HLA +2.4 spin 0 (none)  | latency 45.20 s (compute 44.78: window 4.34 analyse 40.44; rest 2.36 before)  | FAIL speed 0.451 vs 0.462
+shot 4 @74.772 s  putt     rejected: 15 of 15 images fail the centre check (at most 25   | latency 198.90 s (compute 198.48: window 4.30 analyse 194.18; rest 2.86 before)  | PASS not sent by either
+shot 5 @79.100 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   0.85 mph VLA -0.0 HLA +4.8 spin 0 (none)  | latency 44.15 s (compute 43.73: window 4.23 analyse 39.49; rest 2.26 before)  | FAIL speed 0.381 vs 0.401
+shot 6 @102.413 s  putt     rejected: 19 of 19 images fail the centre check (at most 25   | latency 214.40 s (compute 213.98: window 4.25 analyse 209.73; rest 2.79 before)  | PASS not sent by either
+shot 7 @107.033 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   1.37 mph VLA -0.0 HLA +2.9 spin 0 (none)  | latency 62.54 s (compute 62.12: window 4.31 analyse 57.81; rest 2.25 before)  | PASS 
+acceptance 1: 4 of 7 PASS; latency max 214.40 s, median 62.54 s
+== /tmp/replay_27c_w0.5.txt
+/home/brain/recordings/2026-11-27c_putts: 12011 / 12011 frames, mode putt, window 0.50 s
+shot 1 @3.680 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   0.95 mph VLA +0.0 HLA +1.7 spin 0 (none)  | latency 60.92 s (compute 60.40: window 6.34 analyse 54.06; rest 3.06 before)  | PASS 
+shot 2 @79.312 s  putt     rejected: launch speed 0.28 m/s (need > 0.30)                 | latency 47.26 s (compute 46.74: window 5.36 analyse 41.38; rest 2.87 before)  | PASS not sent by either
+shot 3 @91.620 s  putt     rejected: 13 of 13 images fail the centre check (at most 25   | latency 157.52 s (compute 157.00: window 4.79 analyse 152.21; rest 3.29 before)  | PASS not sent by either
+shot 4 @102.340 s  putt     rejected: 16 of 17 images fail the centre check (at most 25   | latency 353.63 s (compute 353.11: window 5.00 analyse 348.11; rest 3.05 before)  | PASS not sent by either
+acceptance 1: 4 of 4 PASS; latency max 353.63 s, median 157.52 s
+== /tmp/replay_27c_w0.6.txt
+/home/brain/recordings/2026-11-27c_putts: 12011 / 12011 frames, mode putt, window 0.60 s
+shot 1 @3.680 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   0.96 mph VLA +0.0 HLA +1.7 spin 0 (none)  | latency 92.56 s (compute 91.94: window 7.50 analyse 84.44; rest 3.06 before)  | PASS 
+shot 2 @34.680 s  putt     rejected: 30 of 30 images fail the centre check (at most 25   | latency 330.86 s (compute 330.24: window 6.38 analyse 323.86; rest 3.16 before)  | PASS not sent by either
+shot 3 @40.472 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   1.03 mph VLA -0.0 HLA +2.4 spin 0 (none)  | latency 98.60 s (compute 97.98: window 6.48 analyse 91.50; rest 2.53 before)  | PASS 
+shot 4 @74.693 s  putt     rejected: 0 images on the track pass the centre check (need   | latency 410.76 s (compute 410.14: window 5.89 analyse 404.25; rest 3.33 before)  | PASS not sent by either
+shot 5 @102.553 s  putt     rejected: 20 of 20 images fail the centre check (at most 25   | latency 392.73 s (compute 392.11: window 6.13 analyse 385.98; rest 3.40 before)  | PASS not sent by either
+shot 6 @107.033 s  putt     rolling: no spin for a rolling ball (--putt-spin to fit it)   1.36 mph VLA -0.0 HLA +2.7 spin 0 (none)  | latency 176.73 s (compute 176.11: window 5.78 analyse 170.33; rest 2.48 before)  | PASS 
+acceptance 1: 6 of 6 PASS; latency max 410.76 s, median 330.86 s
