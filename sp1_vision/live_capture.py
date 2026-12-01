@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Cameras, strobe and the frame ring buffer of the live service (live shots
+design 2026-11-30).
+
+- RingBuffer: the last RING_S of raw MJPEG frames per camera with their
+  arrival times (time.monotonic), the shape strobe_shot.load_raw gives, so
+  strobe_spin / live_analysis read it as a recording. Appends never wait for
+  a reader longer than a list copy.
+- LiveCameras: both cameras opened manual (strobe_capture.open_cameras: never
+  auto exposure), gamma 72, 0.5 ms exposure, in trigger mode, one reader
+  thread each; arm() starts the offset pattern of part 3 on the Teensy
+  without a cap but with the v0.5 keepalive (fed every FEED_S), disarm()
+  stops it. Frames arriving before arm time + ARM_SETTLE_S are dropped (in
+  trigger mode a read can return a frame from before; 2026-11-13).
+
+    python3 -m sp1_vision.live_capture --check 5      # frames per camera while armed
+    python3 -m sp1_vision.live_capture --kill-test    # the strobe stops without the feed
+"""
+
+import argparse
+import collections
+import os
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+RING_S = 3.0
+PERIOD_MS = 10.0
+DELAY_US = 900
+PULSE_US = 100
+OFFSET_US = 1000
+EXPOSURE_UNITS = 5
+KEEPALIVE_MS = 2000
+FEED_S = 0.5
+ARM_SETTLE_S = 0.05
+
+
+class RingBuffer:
+    def __init__(self, seconds=RING_S):
+        self.seconds = seconds
+        self._frames = {1: collections.deque(), 2: collections.deque()}
+        self._cond = threading.Condition()
+
+    def append(self, cam, t, buf):
+        with self._cond:
+            q = self._frames[cam]
+            q.append((t, buf))
+            while q and q[0][0] < t - self.seconds:
+                q.popleft()
+            self._cond.notify_all()
+
+    def window(self, cam, t0, t1):
+        """[(t, buf)] with t0 <= t < t1, a copy."""
+        with self._cond:
+            frames = list(self._frames[cam])
+        return [(t, b) for t, b in frames if t0 <= t < t1]
+
+    def newest(self, cam):
+        with self._cond:
+            q = self._frames[cam]
+            return q[-1][0] if q else None
+
+    def wait_until(self, t, timeout):
+        """True once both cameras hold a frame at or after t."""
+        deadline = time.monotonic() + timeout
+        with self._cond:
+            while True:
+                if all(q and q[-1][0] >= t for q in self._frames.values()):
+                    return True
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                self._cond.wait(left)
+
+    def as_got(self, t0, t1):
+        return {1: self.window(1, t0, t1), 2: self.window(2, t0, t1)}
+
+    def clear(self):
+        with self._cond:
+            for q in self._frames.values():
+                q.clear()
+
+
+class LiveCameras:
+    """Hardware: both cameras and the Teensy (module docstring)."""
+
+    def __init__(self, ring):
+        self.ring = ring
+        self.caps = None
+        self.teensy = None
+        self._stop = threading.Event()
+        self._readers = []
+        self._feeder = None
+        self._feeding = threading.Event()
+        self._accept_from = float("inf")
+        self.armed = False
+
+    def open(self):
+        from sp1_vision import strobe_capture as sc
+        from sp1_vision.calibration_capture import set_manual_exposure
+        sc.release_dashboard()
+        self.teensy = sc.Teensy(sc.TEENSY)
+        self.caps = sc.open_cameras()
+        sc.set_gamma(self.caps, sc.MEASURE_GAMMA)
+        for _, dev in self.caps.values():
+            set_manual_exposure(dev, EXPOSURE_UNITS)
+        sc.set_trigger_mode(self.caps, True)
+        self.teensy.cmd("TRIG_ARM")
+        self._stop.clear()
+        self._readers = [threading.Thread(target=self._read, args=(n, cap), daemon=True,
+                                          name="cam%d" % n)
+                         for n, (cap, _) in self.caps.items()]
+        for th in self._readers:
+            th.start()
+
+    def _read(self, n, cap):
+        while not self._stop.is_set():
+            ok, buf = cap.read()
+            t = time.monotonic()
+            if ok and buf is not None and t >= self._accept_from:
+                self.ring.append(n, t, buf.copy().reshape(-1))
+
+    def _feed(self):
+        while self._feeding.is_set():
+            try:
+                self.teensy.feed()
+            except Exception:       # noqa: BLE001 - a dead serial line: the Teensy stops itself
+                pass
+            time.sleep(FEED_S)
+
+    def arm(self, mode_state=None):
+        """Start the offset pattern (no cap, keepalive); returns trigger.json's dict."""
+        from sp1_vision import strobe_shot
+        self.teensy.cmd("KEEP,%d" % KEEPALIVE_MS)
+        self._feeding.set()
+        self._feeder = threading.Thread(target=self._feed, daemon=True, name="keepalive")
+        self._feeder.start()
+        self.ring.clear()
+        self._accept_from = time.monotonic() + ARM_SETTLE_S
+        for line in strobe_shot.trigger_run_commands(PERIOD_MS, DELAY_US, PULSE_US, 0, OFFSET_US):
+            self.teensy.cmd(line)
+        self.armed = True
+        return strobe_shot.trigger_info(PERIOD_MS, DELAY_US, PULSE_US, EXPOSURE_UNITS, OFFSET_US,
+                                        mode_state)
+
+    def disarm(self):
+        if self.teensy is None:
+            return
+        try:
+            self.teensy.cmd("STOP", expect=None)
+            self.teensy.cmd("KEEP,0")
+        finally:
+            self._feeding.clear()
+            self._accept_from = float("inf")
+            self.armed = False
+
+    def close(self):
+        from sp1_vision import strobe_capture as sc
+        try:
+            self.disarm()
+        except Exception:           # noqa: BLE001
+            pass
+        self._stop.set()
+        if self.caps:
+            sc.set_trigger_mode(self.caps, False)     # blocked reads return
+            for th in self._readers:
+                th.join(timeout=2)
+            sc.set_gamma(self.caps, sc.DEFAULT_GAMMA)
+            for cap, _ in self.caps.values():
+                cap.release()                          # stays manual (FIXED_GAIN)
+        if self.teensy is not None:
+            try:
+                self.teensy.cmd("TRIG_DISARM")
+            except Exception:       # noqa: BLE001
+                pass
+            self.teensy.close()
+        self.caps = self.teensy = None
+
+
+def _check(seconds):
+    ring = RingBuffer(seconds=seconds + 1.0)
+    cams = LiveCameras(ring)
+    cams.open()
+    try:
+        cams.arm()
+        time.sleep(seconds)
+        status = cams.teensy.cmd("STATUS", expect=None)
+        cams.disarm()
+        for n in (1, 2):
+            fr = ring.window(n, 0.0, float("inf"))
+            ts = [t for t, _ in fr]
+            gap = max((b - a for a, b in zip(ts, ts[1:])), default=float("nan"))
+            print("cam%d: %d frames in %.1f s, max arrival gap %.1f ms"
+                  % (n, len(fr), seconds, gap * 1000))
+        print("Teensy: " + status)
+    finally:
+        cams.close()
+
+
+def _kill_test():
+    ring = RingBuffer()
+    cams = LiveCameras(ring)
+    cams.open()
+    try:
+        cams.arm()
+        time.sleep(1.0)
+        cams._feeding.clear()                       # as if the service died
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 5.0:
+            st = cams.teensy.cmd("STATUS", expect=None)
+            if "STATE=RUNNING" not in st:
+                print("strobe stopped %.2f s after the last feed: %s"
+                      % (time.monotonic() - t0, st))
+                break
+            time.sleep(0.1)
+        else:
+            print("STROBE STILL RUNNING after 5 s")
+    finally:
+        cams.close()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python3 -m sp1_vision.live_capture")
+    ap.add_argument("--check", type=float, default=None, metavar="SECONDS")
+    ap.add_argument("--kill-test", action="store_true")
+    args = ap.parse_args(argv)
+    if args.kill_test:
+        _kill_test()
+    else:
+        _check(args.check or 5.0)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
