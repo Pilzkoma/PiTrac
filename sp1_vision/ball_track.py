@@ -68,12 +68,19 @@ class Floor(object):
         return -(self.height_m - BALL_RADIUS_M) * self.up
 
     def basis(self):
-        """Two orthonormal vectors parallel to the floor, (3, 2)."""
-        a = np.array([1.0, 0.0, 0.0])
-        e1 = a - (a @ self.up) * self.up
-        e1 /= np.linalg.norm(e1)
-        e2 = np.cross(self.up, e1)
-        return np.stack([e1, e2], axis=1)
+        """Two orthonormal vectors parallel to the floor, (3, 2); computed
+        once (read-only - a putt's fits asked for it 42 000 times, 10 s on
+        the Jetson, 2026-12-02)."""
+        b = getattr(self, "_basis", None)
+        if b is None:
+            a = np.array([1.0, 0.0, 0.0])
+            e1 = a - (a @ self.up) * self.up
+            e1 /= np.linalg.norm(e1)
+            e2 = np.cross(self.up, e1)
+            b = np.stack([e1, e2], axis=1)
+            b.setflags(write=False)
+            self._basis = b
+        return b
 
 
 class Obs(object):
@@ -185,6 +192,35 @@ def _design(model, floor, tau, tau_switch=None, free=False):
     return np.hstack(cols)
 
 
+def _designs(model, floor, taus, tau_switch=None, free=False):
+    """(n, 3, P): _design for every tau of an array at once (the same
+    matrices; fits build their rows from these instead of one call per
+    observation)."""
+    _check(model)
+    taus = np.asarray(taus, float).reshape(-1)
+    n = len(taus)
+    if model == "flight":
+        D = np.zeros((n, 3, 6))
+        D[:, :, :3] = np.eye(3)
+        D[:, :, 3:] = taus[:, None, None] * np.eye(3)
+        return D
+    B = np.eye(3) if free else floor.basis()
+    facs = [np.ones(n), taus, taus * taus]
+    if tau_switch is not None:
+        facs.append(np.maximum(0.0, taus - tau_switch) ** 2)
+    return np.concatenate([f[:, None, None] * B[None, :, :] for f in facs], axis=2)
+
+
+def _bases(model, floor, taus, free=False):
+    """(n, 3): _base for every tau of an array at once."""
+    _check(model)
+    taus = np.asarray(taus, float).reshape(-1)
+    if model == "flight":
+        return -0.5 * G_MPS2 * floor.up[None, :] * (taus * taus)[:, None]
+    point = np.zeros(3) if free else floor.roll_plane_point()
+    return np.tile(point, (len(taus), 1))
+
+
 def _base(model, floor, tau, free=False):
     _check(model)
     if model == "flight":
@@ -207,19 +243,27 @@ def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None,
         raise ValueError("a switch belongs to the rolling model only")
     _n_params(model, t_switch, free)
     tau_s = None if t_switch is None else t_switch - t0
-    rows, rhs = [], []
-    for o in obs:
-        tau = o.t - t0
-        M = _design(model, floor, tau, tau_s, free)
-        b = _base(model, floor, tau, free)
-        d = o.direction
-        P = np.eye(3) - np.outer(d, d)
-        rows.append(P @ M)
-        rhs.append(P @ (o.origin - b))
-        if o.range_m is not None and size_weight > 0:
-            rows.append(size_weight * (d @ M).reshape(1, -1))
-            rhs.append(np.array([size_weight * (d @ (o.origin - b)
-                                                + o.range_m)]))
+    obs = list(obs)
+    if not obs:
+        raise ValueError("rank-deficient system: no observations")
+    # all observations at once (2026-12-02: one call per observation was
+    # most of a putt's 26 s on the Jetson); the same rows as before
+    taus = np.array([o.t - t0 for o in obs])
+    D = _designs(model, floor, taus, tau_s, free)               # (n, 3, P)
+    base = _bases(model, floor, taus, free)                     # (n, 3)
+    dirs = np.array([o.direction for o in obs])
+    origins = np.array([o.origin for o in obs])
+    Pm = np.eye(3)[None, :, :] - dirs[:, :, None] * dirs[:, None, :]
+    rows = [np.einsum("nij,njk->nik", Pm, D).reshape(-1, D.shape[2])]
+    rhs = [np.einsum("nij,nj->ni", Pm, origins - base).reshape(-1)]
+    if size_weight > 0:
+        sized = [i for i, o in enumerate(obs) if o.range_m is not None]
+        if sized:
+            dM = np.einsum("nj,njk->nk", dirs[sized], D[sized])
+            rows.append(size_weight * dM)
+            rhs.append(size_weight * (np.einsum("nj,nj->n", dirs[sized],
+                                                origins[sized] - base[sized])
+                                      + np.array([obs[i].range_m for i in sized])))
     return Track(model, _solve(rows, rhs), t0, floor, t_switch, free)
 
 
@@ -324,11 +368,16 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT, free=False):
 
 
 def across_residuals_m(track, obs):
-    out = []
-    for o in obs:
-        r = track.position(o.t) - o.origin
-        out.append(np.linalg.norm(r - (r @ o.direction) * o.direction))
-    return np.array(out)
+    obs = list(obs)
+    if not obs:
+        return np.zeros(0)
+    taus = np.array([o.t - track.t0 for o in obs])
+    pos = _bases(track.model, track.floor, taus, track.free) + np.einsum(
+        "nik,k->ni", _designs(track.model, track.floor, taus, track.tau_switch, track.free),
+        track.params)
+    r = pos - np.array([o.origin for o in obs])
+    d = np.array([o.direction for o in obs])
+    return np.linalg.norm(r - np.einsum("ni,ni->n", r, d)[:, None] * d, axis=1)
 
 
 def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):
@@ -378,9 +427,9 @@ def _positions(model, floor, params, taus, tau_switch=None, free=False):
     same."""
     p = np.asarray(params, float)
     if tau_switch is not None or free:
-        return np.array([_base(model, floor, t, free)
-                         + _design(model, floor, t, tau_switch, free) @ p
-                         for t in np.asarray(taus, float).reshape(-1)])
+        taus = np.asarray(taus, float).reshape(-1)
+        return _bases(model, floor, taus, free) + np.einsum(
+            "nik,k->ni", _designs(model, floor, taus, tau_switch, free), p)
     if len(p) != 6:
         raise ValueError("%d parameters need the switch time" % len(p))
     taus = np.asarray(taus, float).reshape(-1, 1)
