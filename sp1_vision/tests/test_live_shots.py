@@ -147,8 +147,14 @@ class FakeRing:
     def wait_until(self, t, timeout):
         return True
 
+    def window(self, cam, t0, t1):
+        return [(t, b) for t, b in self.got[cam] if t0 <= t < t1]
+
+    def newest(self, cam):
+        return self.got[cam][-1][0] if self.got[cam] else None
+
     def as_got(self, t0, t1):
-        return {n: [(t, b) for t, b in self.got[n] if t0 <= t < t1] for n in (1, 2)}
+        return {n: self.window(n, t0, t1) for n in (1, 2)}
 
 
 class FakeCams:
@@ -174,33 +180,99 @@ class FakeCams:
 
 
 class FakeWatch:
-    def __init__(self, still=False):
-        self.still = still
+    """gone() from the frame buffer: frames labelled b"g" are gone."""
+
+    def gone(self, buf):
+        return bytes(buf) == b"g"
 
     def still_there(self, buf):
-        return self.still
+        return not self.gone(buf)
 
 
-def service(tmp, state, got=None, still=False):
-    """A LiveService without hardware: fakes for ring, cameras and watch."""
-    from unittest import mock
+class FakePrep:
+    def __init__(self, t_p, rest=(0.0, 0.1, 0.45)):
+        self.t_p, self.rest_xyz = t_p, np.array(rest)
+        self.rest_refined, self.rest_note, self.cost_s = True, "refined (fake)", 0.5
+
+    def ref(self, cam):
+        return None
+
+
+class FakePool:
+    def __init__(self):
+        self.jobs = []
+
+    def apply_async(self, fn, args):
+        self.jobs.append((fn, args))
+        return type("J", (), {"ready": lambda self: False})()
+
+
+class FakeTracker:
+    """Scripted: seed_at - the period whose update seeds (None: never);
+    done_at - the period whose update ends tracking."""
+    made = []
+
+    def __init__(self, rig, rest, info, mode, t_cand, seed_at=None, done_at=3):
+        self.rest, self.t_cand, self.seed_at, self.done_at = rest, t_cand, seed_at, done_at
+        self.state, self.points, self.circles, self.verdict, self.ended_by = "seeking", [], [], None, None
+        self.k0 = None
+        FakeTracker.made.append(self)
+
+    def boxes(self, k):
+        return {1: None, 2: None}
+
+    def update(self, k, cands):
+        self.k0 = k if self.k0 is None else self.k0
+        n = k - self.k0
+        acc = []
+        if self.seed_at is not None and n >= self.seed_at:
+            self.state = "tracking"
+            self.points.append(n)
+            acc = [(1, k, 0.0, (1.0, 2.0, 40.0)), (2, k, 0.001, (3.0, 4.0, 40.0))]
+            self.circles += acc
+        if n >= self.done_at:
+            self.stop("lost")
+        return acc
+
+    def stop(self, why):
+        if self.state != "done":
+            self.state, self.ended_by = "done", why
+            self.verdict = ("track", self.circles) if self.points else ("no shot", "no ball left the rest spot")
+
+
+def labelled(pattern, t0=10.0):
+    """Ring frames from a pattern string: "p" present, "g" gone, one per period."""
+    got = {1: [], 2: []}
+    for k, ch in enumerate(pattern):
+        b = np.frombuffer(ch.encode(), np.uint8)
+        got[1].append((t0 + 0.01 * k, b))
+        got[2].append((t0 + 0.01 * k + 0.001, b))
+    return got
+
+
+def service(tmp, state, got=None):
+    """A LiveService without hardware: fakes for ring, cameras, watch, pool."""
     s = ls.LiveService.__new__(ls.LiveService)
     s.socket_path = os.path.join(tmp, "none.sock")
     s.shots_root = os.path.join(tmp, "shots")
     s.rig = s.mmap = s.floor = None
-    buf = np.frombuffer(b"x", np.uint8)
-    s.ring = FakeRing(got or {1: [(10.0 + 0.01 * k, buf) for k in range(200)],
-                              2: [(10.001 + 0.01 * k, buf) for k in range(200)]})
+    s.ring = FakeRing(got or labelled("p" * 200))
     s.cams = FakeCams()
-    s.pool = None
+    s.pool = FakePool()
+    s.threads = None
     s.state = state
     s.sim = {"connected": True, "ready": True, "mode": "putt", "club": "PT"}
     s.mode = "putt"
     s.info = strobe_shot.trigger_info(10.0, 900, 100, 5, 1000, s.sim)
     s.last_shot = None
     s._reset_ball()
-    s.ball = type("B", (), {"xyz_m": np.array([0.0, 0.1, 0.45]), "uv1": (640.0, 400.0), "radius1_px": 44.0})()
-    s.impact_watch = FakeWatch(still)
+    s.ball = type("B", (), {"xyz_m": np.array([0.0, 0.1, 0.45]), "uv1": (640.0, 400.0),
+                            "radius1_px": 44.0})()
+    s.impact_watch = FakeWatch()
+    s._make_watch = lambda ball, buf: FakeWatch()
+    s.bounds = (30.0, 100.0)
+    s.prep = FakePrep(9.5) if state == ls.READY else None
+    s.last_frame_t = 9.99
     return s
 
 
@@ -208,14 +280,116 @@ class ServiceLogic(unittest.TestCase):
     def setUp(self):
         from unittest import mock
         self.tmp = tempfile.mkdtemp()
+        self.sent = []
+        FakeTracker.made = []
         self.patches = [mock.patch.object(ls, "led", lambda m: None),
-                        mock.patch.object(ls, "LIVE_STATE_PATH", os.path.join(self.tmp, "live.json"))]
+                        mock.patch.object(ls, "LIVE_STATE_PATH", os.path.join(self.tmp, "live.json")),
+                        mock.patch.object(ls, "send_request",
+                                          lambda path, msg, timeout_s=8.0: self.sent.append(msg) or
+                                          {"status": "ok", "gspro_code": 200}),
+                        mock.patch.object(ls, "_decode", lambda buf: buf),
+                        mock.patch.object(ls.fast_track, "crop_candidates", lambda *a: []),
+                        mock.patch.object(ls.fast_analysis, "cone_ray", lambda *a: "ray")]
         for p in self.patches:
             p.start()
 
     def tearDown(self):
         for p in self.patches:
             p.stop()
+
+    def run_frames(self, s, tracker_kw, finish=None):
+        """Drive the impact / tracking steps over every ring frame."""
+        from unittest import mock
+        finish = finish or (lambda *a, **k: {"status": "rejected: test", "track": None,
+                                             "launch": None, "components": None, "timing": {}})
+        make = lambda *a: FakeTracker(*a, **tracker_kw.pop(0) if tracker_kw else {})  # noqa: E731
+        with mock.patch.object(ls.fast_track, "Tracker", make), \
+                mock.patch.object(ls.fast_analysis, "finish", side_effect=finish) as fin:
+            for _ in range(400):
+                if s.tracking is not None:
+                    s._track_step()
+                elif s.state == ls.READY:
+                    s._impact_step()
+                else:
+                    break
+            return fin
+
+    def test_ready_waits_for_the_first_prep(self):
+        s = service(self.tmp, ls.ARMED)
+        s._on_rest_ball(s.ball, 10.5)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertEqual(len(s.pool.jobs), 1)
+        self.assertFalse([m for m in self.sent if m.get("type") == "ball_detected"])
+        s._on_prep(FakePrep(10.5))
+        self.assertEqual(s.state, ls.READY)
+        self.assertIn({"type": "ball_detected", "value": True}, self.sent)
+
+    def test_a_flicker_keeps_the_ball_ready_and_the_next_shot_is_found(self):
+        s = service(self.tmp, ls.READY, labelled("ppppgpppppppgggggggggggggggg" + "p" * 40))
+        good = {"status": "no spin: estimated (fast path)", "launch": {"speed_mps": 4.5, "launch_deg": 30.0,
+                "direction_deg": 1.0}, "components": None, "track": None, "timing": {}}
+        fin = self.run_frames(s, [{"seed_at": None, "done_at": 2}, {"seed_at": 1, "done_at": 4}],
+                              finish=lambda *a, **k: dict(good))
+        self.assertEqual(len(FakeTracker.made), 2)
+        self.assertEqual(s.cams.calls.count("disarm"), 1)
+        shots = [m for m in self.sent if m.get("type") == "shot"]
+        self.assertEqual(len(shots), 1)
+        self.assertEqual(shots[0]["spin_source"], "estimated")
+        self.assertEqual(s.state, ls.IDLE)
+        self.assertEqual(fin.call_count, 1)
+
+    def test_seeding_enters_analysing(self):
+        s = service(self.tmp, ls.READY, labelled("pppgggggggggggggg" + "p" * 20))
+        from unittest import mock
+        make = lambda *a: FakeTracker(*a, seed_at=1, done_at=50)  # noqa: E731
+        with mock.patch.object(ls.fast_track, "Tracker", make):
+            for _ in range(10):
+                if s.tracking is not None:
+                    s._track_step()
+                else:
+                    s._impact_step()
+                if s.state == ls.ANALYSING:
+                    break
+        self.assertEqual(s.state, ls.ANALYSING)
+        self.assertIn({"type": "ball_detected", "value": False}, self.sent)
+
+    def test_finished_track_is_sent_and_recorded(self):
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        good = {"status": "no spin: estimated (fast path)", "launch": {"speed_mps": 4.5, "launch_deg": 30.0,
+                "direction_deg": 1.0}, "components": None, "track": None, "timing": {"fit": 0.01}}
+        self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=lambda *a, **k: dict(good))
+        self.assertEqual(s.state, ls.IDLE)
+        self.assertEqual([m["type"] for m in self.sent if m.get("type") == "shot"], ["shot"])
+        rec = s.last_shot["recording"]
+        with open(os.path.join(rec, "result.json")) as fh:
+            self.assertEqual(json.load(fh)["status"], good["status"])
+        with open(os.path.join(rec, "timing.json")) as fh:
+            tm = json.load(fh)
+        self.assertIn("latency_s", tm)
+        self.assertIn("prep_age_s", tm)
+
+    def test_rejected_track_returns_to_armed(self):
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        self.run_frames(s, [{"seed_at": 0, "done_at": 3}])
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertFalse([m for m in self.sent if m.get("type") == "shot"])
+        self.assertTrue(s.last_shot["status"].startswith("rejected"))
+
+    def test_an_unseeded_candidate_is_not_analysed(self):
+        # a nudged ball, a passing foot: nothing left the spot - no finish,
+        # nothing recorded, the ball stays ready
+        s = service(self.tmp, ls.READY, labelled("pppgpppp" + "p" * 20))
+        fin = self.run_frames(s, [{"seed_at": None, "done_at": 2}])
+        self.assertEqual(fin.call_count, 0)
+        self.assertEqual(s.state, ls.READY)
+        self.assertEqual(s.cams.calls, [])
+        self.assertIsNone(s.last_shot)
+
+    def test_the_shot_uses_the_newest_prep_before_the_candidate(self):
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        s.prep = FakePrep(9.8, rest=(0.01, 0.1, 0.46))
+        self.run_frames(s, [{"seed_at": 0, "done_at": 3}])
+        self.assertTrue(np.allclose(FakeTracker.made[0].rest, [0.01, 0.1, 0.46]))
 
     def test_mode_change_while_ready_keeps_the_strobe_and_the_ball(self):
         # final review I4: one pattern for every mode - a club change never re-arms
@@ -232,56 +406,24 @@ class ServiceLogic(unittest.TestCase):
 
     def test_an_analysis_error_is_refused_and_recorded(self):
         # final review I6: an exception in the analysis never ends the service
-        from unittest import mock
-        s = service(self.tmp, ls.READY)
-        with mock.patch.object(ls.rest_ball, "rest_position", return_value=(s.ball.xyz_m, "refined x")), \
-                mock.patch.object(ls.live_analysis, "analyse_window", side_effect=RuntimeError("boom")):
-            s._shot(11.0)
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+
+        def boom(*a, **k):
+            raise RuntimeError("boom")
+        self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=boom)
         self.assertEqual(s.state, ls.ARMED)
         self.assertTrue(s.last_shot["status"].startswith("error: RuntimeError: boom"))
-        self.assertIsNotNone(s.last_shot["recording"])
         self.assertTrue(os.path.isdir(s.last_shot["recording"]))
-
-    def test_a_ball_back_at_its_spot_is_refused_without_analysis(self):
-        # final review I7: no half minute of analysis for a nudged ball
-        from unittest import mock
-        s = service(self.tmp, ls.READY, still=True)
-        with mock.patch.object(ls.live_analysis, "analyse_window",
-                               side_effect=AssertionError("must not run")) as aw:
-            s._shot(11.0)
-        self.assertEqual(s.state, ls.ARMED)
-        self.assertIn("rest spot", s.last_shot["status"])
-        aw.assert_not_called()
-
-    def test_the_rest_is_refined_at_the_impact_as_the_replay_does(self):
-        # final review I8: the same rest path as acceptance 1's replay
-        from unittest import mock
-        s = service(self.tmp, ls.READY)
-        seen = {}
-
-        def rest_position(rig, got, t_imp, seed):
-            seen["t_imp"], seen["n"] = t_imp, len(got[1])
-            return seed, "refined from test"
-
-        res = {"status": "rejected: test", "track": None, "launch": None, "timing": {}}
-        with mock.patch.object(ls.rest_ball, "rest_position", side_effect=rest_position), \
-                mock.patch.object(ls.live_analysis, "analyse_window", return_value=res) as aw:
-            s._shot(11.0)
-        self.assertEqual(seen["t_imp"], 11.0)
-        self.assertGreater(seen["n"], 50)              # the frames of the second before the impact
-        self.assertIs(aw.call_args[0][7], True)        # rest_refined
 
     def test_failed_send_is_marked(self):
         # final review I5: the live pill shows "nicht gesendet"
         from unittest import mock
-        s = service(self.tmp, ls.READY)
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
         res = {"status": "rolling: x", "track": type("T", (), {"model": "rolling"})(),
                "launch": {"speed_mps": 1.0, "launch_deg": 0.0, "direction_deg": 0.0},
                "components": None, "timing": {}}
-        with mock.patch.object(ls.rest_ball, "rest_position", return_value=(s.ball.xyz_m, "refined")), \
-                mock.patch.object(ls.live_analysis, "analyse_window", return_value=res), \
-                mock.patch.object(ls, "send_request", return_value={"status": "ok", "gspro_code": None}):
-            s._shot(11.0)
+        with mock.patch.object(ls, "send_request", return_value={"status": "ok", "gspro_code": None}):
+            self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=lambda *a, **k: dict(res))
         self.assertEqual(s.state, ls.IDLE)
         self.assertIs(s.last_shot["sent"], False)
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The live service: arm when the simulator is ready, find the ball at rest,
-detect the shot, analyse it, send it (live shots design 2026-11-30).
+detect the shot, analyse it, send it (live shots design 2026-11-30; the
+fast path of the fast live analysis design 2026-12-01).
 
     python3 -m sp1_vision.live_shots [--socket /tmp/jetson_lm.sock] [--shots-root ~/shots]
 
@@ -8,17 +9,24 @@ States (transition()):
     offline   - no simulator (sim_link's state file says disconnected); cameras released
     idle      - simulator connected but not ready; cameras open, no strobe
     armed     - simulator ready; strobe + trigger running in the offset pattern, no ball yet
-    ready     - a ball lies still in both cameras (LED slow blink, ball_detected to the simulator)
-    analysing - impact seen: the flight window is captured, the strobe stops, the
-                shot is analysed, sent and recorded (LED fast blink)
-A sent shot (or a failed send) -> idle, until the simulator is ready again; a
-refused one (ball nudged, picked up: no track, rejected) -> armed, the simulator
-never saw it.
+    ready     - a ball lies still in both cameras and its pre-impact work (crop
+                references, refined rest: fast_analysis.prepare, renewed every
+                PREP_REFRESH_S) is done (LED slow blink, ball_detected to the
+                simulator); the first gone frame starts the stereo tracker
+                (fast_track), frame pair by frame pair as they arrive
+    analysing - the tracker seeded (a ball left the rest spot): tracking goes on
+                to its end, the strobe stops, fast_analysis.finish, the shot
+                is sent and recorded (LED fast blink)
+A candidate where nothing left the spot keeps the ball ready (the next one
+needs the spot present again); a sent shot (or a failed send) -> idle, until
+the simulator is ready again; a refused one (rejected, an error) -> armed,
+the simulator never saw it.
 
-The capture threads run in this process; the rest samples, the rest refine and
-the analysis's helpers run in worker processes at nice +10 so a busy CPU never
-starves the cameras (2026-12-01: under load arrival gaps reached 34 ms, and
-shot_times snaps arrival steps to whole periods).
+The capture threads and the tracking run in this process (the two cameras'
+crops of a period in two threads); the rest samples and the preps run in
+worker processes at nice +10 so a busy CPU never starves the cameras
+(2026-12-01: under load arrival gaps reached 34 ms, and shot_times snaps
+arrival steps to whole periods).
 """
 
 import argparse
@@ -32,8 +40,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sp1_vision import live_analysis, live_detect, rest_ball, shot_message, shot_mode  # noqa: E402
-from sp1_vision import strobe_shot, strobe_spin  # noqa: E402
+from sp1_vision import fast_analysis, fast_track, live_detect, shot_message, shot_mode  # noqa: E402
+from sp1_vision import shot_times, strobe_shot, strobe_spin  # noqa: E402
 
 OFFLINE, IDLE, ARMED, READY, ANALYSING = "offline", "idle", "armed", "ready", "analysing"
 
@@ -58,6 +66,8 @@ REST_SAMPLE_S = 0.5
 REST_LOST_SAMPLES = 2       # empty rest samples in a row before ready -> armed
 SIM_POLL_S = 0.2
 FRAME_LATENCY_S = 0.02
+PREP_WINDOW_S = 1.0         # frames before t_p a prep needs (rest_ball.WINDOW_S, the reference)
+TRACK_STALL_S = 1.0         # tracking ends this long past the cap when frames stop coming
 RECORD_BEFORE_S = 1.0       # the recording starts this long before the impact
 WORKER_NICE = 10
 
@@ -119,9 +129,10 @@ def write_live_state(path, state):
         pass
 
 
-def write_recording(root, when, mode, got, info, res, timing):
+def write_recording(root, when, mode, got, info, res, timing, to_json=None):
     """~/shots/YYYY-MM-DD/HHMMSS_<mode>/ with raw/, trigger.json, result.json,
-    timing.json; the path."""
+    timing.json; the path. to_json: res -> plain dict (default
+    strobe_spin.result_json)."""
     dt = datetime.datetime.fromtimestamp(when)
     path = os.path.join(root, dt.strftime("%Y-%m-%d"), dt.strftime("%H%M%S") + "_" + mode)
     n = 1
@@ -133,7 +144,7 @@ def write_recording(root, when, mode, got, info, res, timing):
     strobe_shot.save_raw(path, got, t0)
     _atomic_json(os.path.join(path, "trigger.json"), info)
     try:
-        rj = strobe_spin.result_json(res)
+        rj = (to_json or strobe_spin.result_json)(res)
     except Exception:           # noqa: BLE001 - a short "no track" dict: keep what there is
         rj = {"status": res.get("status")}
     rj["recording_t0"] = t0
@@ -192,6 +203,15 @@ def _w_rest_sample(b1, b2):
     return strobe_event.rest_sample(_W["rig"], b1, b2)
 
 
+def _w_prepare(got, t_p, seed_xyz):
+    return fast_analysis.prepare(_W["rig"], got, t_p, seed_xyz)
+
+
+def _decode(buf):
+    from sp1_vision import strobe_capture as sc
+    return sc.decode(buf)
+
+
 # ---- the service --------------------------------------------------------------
 
 class LiveService:
@@ -206,6 +226,11 @@ class LiveService:
         self.cams = live_capture.LiveCameras(self.ring)
         ctx = multiprocessing.get_context("fork")
         self.pool = ctx.Pool(2, initializer=_worker_init)
+        from concurrent.futures import ThreadPoolExecutor
+        from sp1_vision import ball_pair
+        self.threads = ThreadPoolExecutor(2)        # the two cameras' crops of a period
+        self.bounds = ball_pair.radius_bounds_px(self.rig)
+        self.prep = None
         self.state = OFFLINE
         self.sim = shot_mode.read_shot_mode()
         self.mode = None
@@ -217,11 +242,20 @@ class LiveService:
     def _reset_ball(self):
         self.rest_watch = live_detect.RestWatch()
         self.ball = None
+        self.pending_ball = None
         self.impact_watch = None
         self.rest_job = None
+        self.prep_job = None
+        self.prep = None
+        self.next_prep = 0.0
+        self.tracking = None
+        self.present = True
         self.empty_samples = 0
         self.next_sample = 0.0
         self.last_frame_t = 0.0
+
+    def _make_watch(self, ball, buf):
+        return live_detect.ImpactWatch(ball, buf)
 
     def _publish(self):
         write_live_state(LIVE_STATE_PATH, {
@@ -299,16 +333,8 @@ class LiveService:
                 objs, amb = [], False
             self.rest_job = None
             ball = self.rest_watch.add(self.sample_t, objs, amb)
-            if self.state == ARMED and ball is not None:
-                frames = self.ring.window(1, self.sample_t, float("inf"))
-                if frames:
-                    try:
-                        self.impact_watch = live_detect.ImpactWatch(ball, frames[0][1])
-                    except ValueError:
-                        return
-                    self.ball = ball
-                    self.last_frame_t = frames[0][0]
-                    self._event("rest_stable")
+            if self.state == ARMED and ball is not None and self.pending_ball is None:
+                self._on_rest_ball(ball, self.sample_t)
             elif self.state == READY:
                 self.empty_samples = 0 if objs else self.empty_samples + 1
                 if self.empty_samples >= REST_LOST_SAMPLES:
@@ -320,38 +346,155 @@ class LiveService:
                 self.rest_job = self.pool.apply_async(_w_rest_sample, pair[1:])
                 self.next_sample = now + REST_SAMPLE_S
 
+    # -- ball ready: the pre-impact work first (fast live design) -----------------
+    def _on_rest_ball(self, ball, t_sample):
+        """A stable rest ball while armed: its impact watch, and the first
+        prep requested; "ready" waits for that prep (_on_prep)."""
+        frames = self.ring.window(1, t_sample, float("inf"))
+        if not frames:
+            return
+        try:
+            self.impact_watch = self._make_watch(ball, frames[0][1])
+        except ValueError:
+            return
+        self.pending_ball = ball
+        self.last_frame_t = frames[0][0]
+        self._request_prep(t_sample, ball)
+
+    def _request_prep(self, t_p, ball):
+        got = self.ring.as_got(t_p - PREP_WINDOW_S, t_p + 1e-6)
+        self.prep_job = self.pool.apply_async(_w_prepare, (got, t_p, ball.xyz_m))
+
+    def _on_prep(self, prep):
+        self.prep = prep
+        if self.state == ARMED and self.pending_ball is not None:
+            self.ball, self.pending_ball = self.pending_ball, None
+            self.present = True
+            print("[live] prep %.2f s: %s" % (prep.cost_s, prep.rest_note), flush=True)
+            self._event("rest_stable")
+
+    def _prep_step(self, now):
+        if self.prep_job is not None and self.prep_job.ready():
+            try:
+                prep = self.prep_job.get()
+            except Exception as e:      # noqa: BLE001
+                print("[live] prep failed: %s" % e, flush=True)
+                prep = None
+            self.prep_job = None
+            if prep is not None:
+                self._on_prep(prep)
+        if (self.state == READY and self.prep_job is None and self.ball is not None
+                and now >= self.next_prep):
+            t = self.ring.newest(1)
+            if t is not None:
+                self._request_prep(t, self.ball)
+                self.next_prep = now + fast_analysis.PREP_REFRESH_S
+
+    # -- the shot: tracked frame pair by frame pair -----------------------------
     def _impact_step(self):
+        """New cam1 frames through the impact watch; the first gone frame
+        after a present one starts tracking (no hold)."""
         frames = self.ring.window(1, self.last_frame_t + 1e-6, float("inf"))
         for t, buf in frames:
             self.last_frame_t = t
-            t_imp = self.impact_watch.feed(t, buf)
-            if t_imp is not None:
-                return t_imp
-        return None
+            if self.impact_watch.gone(buf):
+                if self.present:
+                    self.present = False
+                    self._start_tracking(t)
+                    return
+            else:
+                self.present = True
 
-    def _shot(self, t_imp):
-        self._event("impact")
-        mode = self.mode or "full"
-        f_s = live_analysis.flight_s(mode)
-        self.ring.wait_until(t_imp + f_s + FRAME_LATENCY_S, timeout=1.0)
+    def _start_tracking(self, t_cand):
+        self.tracking = {"t_cand": t_cand, "mode": self.mode or "full", "prep": self.prep,
+                         "tr": None, "base": None, "k_done": None, "grays": {}, "rays": [],
+                         "refused": 0, "seeded": False, "started": time.monotonic(),
+                         "lag_s": 0.0, "work_s": 0.0}
+
+    def _track_step(self):
+        ctx = self.tracking
+        t0 = ctx["t_cand"] - strobe_spin.FLIGHT_FROM_S
+        w1 = self.ring.window(1, t0, float("inf"))
+        w2 = self.ring.window(2, t0, float("inf"))
+        if w1:
+            grid = shot_times.period_grid([t for t, _ in w1], [t for t, _ in w2],
+                                          strobe_spin.period_s(self.info))
+            if ctx["tr"] is None:
+                ctx["base"] = w1[0][0] - shot_times.flash_times_s(self.info)[0]
+                ctx["tr"] = fast_track.Tracker(self.rig, ctx["prep"].rest_xyz, self.info,
+                                               ctx["mode"], ctx["t_cand"] - ctx["base"])
+            tr = ctx["tr"]
+            last_k = grid[-1][0] if grid else None
+            for k, i1, i2 in grid:
+                if ctx["k_done"] is not None and k <= ctx["k_done"]:
+                    continue
+                if not ((i1 is not None and i2 is not None) or k < last_k):
+                    break                   # wait for the other camera's frame
+                frames = {1: None if i1 is None else w1[i1], 2: None if i2 is None else w2[i2]}
+                a = time.monotonic()
+                self._period(ctx, k, frames)
+                ctx["work_s"] += time.monotonic() - a
+                newest = max(f[0] for f in frames.values() if f is not None)
+                ctx["lag_s"] = max(ctx["lag_s"], time.monotonic() - newest)
+                ctx["k_done"] = k
+                if tr.points and not ctx["seeded"]:
+                    ctx["seeded"] = True
+                    self._event("impact")
+                if tr.state == "done":
+                    break
+        tr = ctx["tr"]
+        cap = fast_track.CAP_S.get(ctx["mode"], fast_track.CAP_S["full"])
+        if time.monotonic() - ctx["started"] > cap + TRACK_STALL_S:
+            if tr is None:
+                self.tracking = None
+                return
+            tr.stop("frames stalled")
+        if tr is not None and tr.state == "done":
+            self.tracking = None
+            if ctx["seeded"]:
+                self._finish_shot(ctx)
+            # unseeded: nothing left the spot - the ball stays ready, the next
+            # candidate needs the spot present again
+
+    def _period(self, ctx, k, frames):
+        tr, prep = ctx["tr"], ctx["prep"]
+        boxes = tr.boxes(k)
+        low, high = self.bounds
+
+        def work(cam):
+            f = frames[cam]
+            if f is None:
+                return cam, None, None
+            img = _decode(f[1])
+            return cam, img, fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high)
+        results = list(self.threads.map(work, (1, 2))) if self.threads else [work(1), work(2)]
+        cands = {}
+        for cam, img, c in results:
+            cands[cam] = c
+            if img is not None:
+                ctx["grays"][(cam, k)] = img
+        for cam, kk, t, c in tr.update(k, cands):
+            g = ctx["grays"].get((cam, kk))
+            o = None if g is None else fast_analysis.cone_ray(self.rig, cam, g, c, t, kk)
+            if o is None:
+                ctx["refused"] += 1
+            else:
+                ctx["rays"].append(o)
+        for key in [key for key in ctx["grays"] if key[1] < k - 2]:
+            del ctx["grays"][key]
+
+    def _finish_shot(self, ctx):
+        tr, prep, t_cand = ctx["tr"], ctx["prep"], ctx["t_cand"]
         try:
             self.cams.disarm()
         except Exception as e:      # noqa: BLE001 - a serial timeout: the keepalive stops the strobe
             print("[live] disarm failed: %s" % e, flush=True)
-        got = self.ring.as_got(t_imp - RECORD_BEFORE_S, t_imp + f_s + FRAME_LATENCY_S)
         t_a = time.monotonic()
         try:
-            if got[1] and self.impact_watch.still_there(got[1][-1][1]):
-                # final review I7: nudged or covered, not hit - no analysis
-                res = {"status": "rejected: the ball lies at its rest spot again (no shot)",
-                       "track": None, "launch": None, "components": None, "timing": {}}
-            else:
-                # final review I8: the rest refined at the impact from the second
-                # before it, as acceptance 1's replay does
-                rest_xyz, note = rest_ball.rest_position(self.rig, got, t_imp, self.ball.xyz_m)
-                res = live_analysis.analyse_window(self.rig, self.mmap, self.floor, self.info, got,
-                                                   t_imp, rest_xyz, note.startswith("refined"), mode)
-                res["rest_note"] = note
+            res = fast_analysis.finish(ctx["rays"], ctx["refused"], prep.rest_xyz, prep.rest_refined,
+                                       t_cand - ctx["base"], self.floor, tr.verdict)
+            res.setdefault("tracker", {})["ended_by"] = tr.ended_by
+            res["rest_note"] = prep.rest_note
         except Exception as e:      # noqa: BLE001 - final review I6: a bad shot never ends the service
             res = {"status": "error: %s: %s" % (type(e).__name__, e), "track": None, "launch": None,
                    "components": None, "timing": {}}
@@ -361,13 +504,18 @@ class LiveService:
             req = shot_message.shot_request(res, self.sim.get("club"))
             reply = send_request(self.socket_path, req)
             sent = reply is not None and reply.get("gspro_code") == 200
-        latency = time.monotonic() - t_imp
-        timing = dict(res.get("timing", {}), latency_s=latency, compute_s=time.monotonic() - t_a)
+        latency = time.monotonic() - t_cand
+        timing = dict(res.get("timing", {}), latency_s=latency, compute_s=time.monotonic() - t_a,
+                      track_work_s=ctx["work_s"], lag_s=ctx["lag_s"], prep_age_s=t_cand - prep.t_p,
+                      prep_cost_s=prep.cost_s, ended_by=tr.ended_by)
         ball = shot_message.ball_data(res)[0] if ok else None
+        mode = ctx["mode"]
         print("[live] shot %s: %s; sent %s; latency %.2f s" % (mode, res["status"], sent, latency),
               flush=True)
         try:
-            path = write_recording(self.shots_root, time.time(), mode, got, self.info, res, timing)
+            got = self.ring.as_got(t_cand - RECORD_BEFORE_S, float("inf"))
+            path = write_recording(self.shots_root, time.time(), mode, got, self.info, res, timing,
+                                   to_json=fast_analysis.result_json)
             prune_recordings(self.shots_root)
         except OSError as e:
             path = None
@@ -393,17 +541,23 @@ class LiveService:
                 if now >= next_poll:
                     self._poll_sim()
                     next_poll = now + SIM_POLL_S
+                if self.tracking is not None:
+                    # no rest samples while tracking: the empty spot would
+                    # read as "rest lost" mid-shot
+                    self._track_step()
+                    continue
                 if self.state in (ARMED, READY):
                     self._rest_step(now)
+                    self._prep_step(now)
                 if self.state == READY and self.impact_watch is not None:
-                    t_imp = self._impact_step()
-                    if t_imp is not None:
-                        self._shot(t_imp)
+                    self._impact_step()
+                    if self.tracking is not None:
                         continue
                 time.sleep(0.005)
         finally:
             self.cams.close()
             self.pool.terminate()
+            self.threads.shutdown(wait=False)
             led("on")
             write_live_state(LIVE_STATE_PATH, {"state": OFFLINE, "mode": None,
                                                "cameras_held": False, "last_shot": self.last_shot})
