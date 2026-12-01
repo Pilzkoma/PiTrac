@@ -1,0 +1,133 @@
+"""live_analysis: the strobe_spin pipeline on the live (short) window
+(live shots design 2026-11-30, "Fast analysis").
+
+A rendered offset chip as a recording would hold it: raw JPEGs per camera
+with arrival times (flash + a constant latency), the ball at rest before the
+impact (the positive reference window) and in flight after it."""
+
+import math
+import unittest
+
+import cv2
+import numpy as np
+
+from sp1_vision import ball_track as bt
+from sp1_vision import live_analysis, mark_map, shot_times, spin_fit, stereo_geometry
+from sp1_vision import strobe_shot, strobe_spin
+from sp1_vision.tests.render_ball import render_ball
+from sp1_vision.tests.test_strobe_spin import R_INIT, RPM, _on_roll_plane
+
+PERIOD = 0.010
+LATENCY = 0.014          # arrival - flash, the same for both cameras
+
+
+def jpeg(img):
+    ok, buf = cv2.imencode(".jpg", np.clip(img, 0, 255).astype(np.uint8),
+                           [cv2.IMWRITE_JPEG_QUALITY, 95])
+    return buf.reshape(-1)
+
+
+class RenderedRecording(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = stereo_geometry.load_rig()
+        cls.mmap = mark_map.load_map()
+        cls.floor = bt.Floor.default()
+        floor = cls.floor
+        up, e1 = floor.up, floor.basis()[:, 0]
+        cls.rest = _on_roll_plane(floor, -0.15, 0.42)
+        cls.t_l = 0.0
+        speed, angle = 4.5, math.radians(30.0)
+        cls.v0 = speed * (math.cos(angle) * e1 + math.sin(angle) * up)
+        s = np.cross(cls.v0 / speed, up)
+        s /= np.linalg.norm(s)
+        omega = 2500.0 * RPM * s
+        rest, v0, t_l = cls.rest, cls.v0, cls.t_l
+
+        def path(t):
+            tau = max(t - t_l, 0.0)
+            return rest + v0 * tau - 0.5 * bt.G_MPS2 * up * tau * tau
+
+        def rot(t):
+            return spin_fit.exp_so3(omega * max(t - t_l, 0.0)) @ R_INIT
+
+        cls.info = strobe_shot.trigger_info(10, 900, 100, 5, 1000)
+        f1, f2 = shot_times.flash_times_s(cls.info)
+        rig = cls.rig
+        got = {1: [], 2: []}
+        still = {}
+        for k in range(-120, 60):
+            for cam, f in ((1, f1), (2, f2)):
+                t = k * PERIOD + f
+                if t < t_l and cam in still:
+                    buf = still[cam]
+                else:
+                    if cam == 1:
+                        img = render_ball(cls.mmap, rig.k1, rig.d1, path(t), rot(t))
+                    else:
+                        img = render_ball(cls.mmap, rig.k2, rig.d2, rig.r @ path(t) + rig.t_m,
+                                          rig.r @ rot(t))
+                    buf = jpeg(img)
+                    if t < t_l:
+                        still[cam] = buf
+                got[cam].append((t + LATENCY, buf))
+        cls.got = got
+        cls.t_imp = 0.004 + LATENCY          # recording time, as find_impacts reports it
+
+    def analyse(self, mode):
+        return live_analysis.analyse_window(self.rig, self.mmap, self.floor, self.info, self.got,
+                                            self.t_imp, self.rest, True, mode)
+
+    def test_short_window_matches_the_full_window(self):
+        live = self.analyse("short")
+        w = strobe_spin.shot_window(self.got, self.info, self.t_imp)
+        full = strobe_spin.analyse_shot(self.rig, self.mmap, w["frames"], w["grid"], self.info,
+                                        self.rest, self.t_imp - w["base"], self.floor)
+        self.assertEqual(live["status"], "spin", live["status"])
+        self.assertEqual(full["status"], "spin", full["status"])
+        a, b = live["launch"], full["launch"]
+        self.assertLess(abs(a["speed_mps"] / b["speed_mps"] - 1.0), 0.01)
+        self.assertLess(abs(a["launch_deg"] - b["launch_deg"]), 0.5)
+        self.assertLess(abs(a["direction_deg"] - b["direction_deg"]), 0.5)
+        self.assertLess(abs(live["components"]["backspin_rpm"] / full["components"]["backspin_rpm"]
+                            - 1.0), 0.03)
+        self.assertLess(abs(a["speed_mps"] / 4.5 - 1.0), 0.02)
+        self.assertEqual(live["mode"], "short")
+        self.assertAlmostEqual(live["t_impact_recording_s"], self.t_imp)
+        self.assertEqual(set(live["timing"]), {"window", "analyse"})
+
+    def test_replay_finds_the_rendered_chip(self):
+        import json
+        import os
+        import tempfile
+        from sp1_vision import live_replay
+        with tempfile.TemporaryDirectory() as d:
+            strobe_shot.save_raw(d, self.got, -1.5)          # names from 0: load_raw sorts by name
+            with open(os.path.join(d, "trigger.json"), "w") as fh:
+                json.dump(self.info, fh)
+            lines = []
+            shots = live_replay.replay(d, mode="short", compare=True, out=lines.append)
+        self.assertEqual(len(shots), 1, "\n".join(lines))
+        (s,) = shots
+        self.assertAlmostEqual(s["t_imp"] - 1.5, self.t_imp, delta=0.012)
+        self.assertTrue(s["sendable"], s["status"])
+        self.assertEqual(s["spin_source"], "measured")
+        self.assertLess(abs(s["ball"]["Speed"] / (4.5 * 2.2369363) - 1.0), 0.02)
+        self.assertEqual(s["verdict"], "PASS", s.get("why"))
+        self.assertGreater(s["latency_s"], live_analysis.flight_s("short"))
+        self.assertTrue(any("PASS" in line for line in lines))
+
+    def test_putt_window_is_longer(self):
+        f = live_analysis.flight_s("putt")
+        self.assertEqual(f, 0.40)
+        w = strobe_spin.shot_window(self.got, self.info, self.t_imp, flight_s=f)
+        last = max(t for t, _ in self.got[1] if t < self.t_imp + f)
+        self.assertEqual(len(w["frames"]["cam1"]),
+                         sum(1 for t, _ in self.got[1]
+                             if self.t_imp - strobe_spin.FLIGHT_FROM_S <= t <= last))
+        self.assertEqual(live_analysis.flight_s("short"), 0.25)
+        self.assertEqual(live_analysis.flight_s(None), live_analysis.LIVE_FLIGHT_S["full"])
+
+
+if __name__ == "__main__":
+    unittest.main()

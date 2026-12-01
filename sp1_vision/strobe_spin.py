@@ -709,16 +709,17 @@ def print_compare(cmp, t_imp):
 
 # ---- recording I/O -----------------------------------------------------------
 
-def shot_window(got, info, t_imp):
-    """frames, grid and time base of one impact's flight window. Grid times
-    are shifted so cam1's first window frame sits at its arrival time
-    (base + frame_time_s); t_imp - base is the impact in grid time."""
+def shot_window(got, info, t_imp, flight_s=strobe_event.FLIGHT_S):
+    """frames, grid and time base of one impact's flight window (flight_s
+    after the impact; the live service uses a shorter one, live_analysis).
+    Grid times are shifted so cam1's first window frame sits at its arrival
+    time (base + frame_time_s); t_imp - base is the impact in grid time."""
     refs = dict((n, strobe_event.PositiveReference(
         [(t, b) for t, b in got[n]
          if t_imp - strobe_event.REF_FROM_S <= t < t_imp - strobe_event.REF_TO_S]))
         for n in (1, 2))
     win = dict((n, [(t, b) for t, b in got[n]
-                    if t_imp - FLIGHT_FROM_S <= t < t_imp + strobe_event.FLIGHT_S])
+                    if t_imp - FLIGHT_FROM_S <= t < t_imp + flight_s])
                for n in (1, 2))
     if not win[1]:
         return None
