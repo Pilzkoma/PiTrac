@@ -35,6 +35,8 @@ SPEED_TOL = 0.01
 ANGLE_TOL_DEG = 0.5
 SPIN_TOL = 0.03
 MATCH_TOL_S = 0.02        # a fast candidate and a reference impact are one event
+REARM_S = 1.0             # the spot empty this long after an unseeded candidate: rest search anew
+                          # (live: REST_LOST_SAMPLES x REST_SAMPLE_S)
 
 
 def mode_of(info, mode):
@@ -263,8 +265,9 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
     live service gets it (RestWatch; the first prep assumed done within
     fast_analysis.PREP_BUDGET_S, its real cost reported), preps renewed every
     PREP_REFRESH_S from then, candidates on the first ImpactWatch.gone frame
-    after a present one; an unseeded "no shot" keeps watching, anything
-    else resumes the rest search after the tracking. With compare: the
+    after a present one; an unseeded "no shot" keeps watching (and searches
+    the rest anew when the spot stays empty REARM_S), anything else resumes
+    the rest search after the tracking. With compare: the
     reference impacts of replay's loop, each analysed by strobe_spin on its
     full window with its own refined rest, matched within MATCH_TOL_S and
     judged by judge_fast; a sendable fast candidate without a reference
@@ -298,16 +301,19 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
             watch = live_detect.ImpactWatch(ball, got[1][min(i0, len(got[1]) - 1)][1])
         except ValueError:
             continue
-        t_stable, present, resume = t1, True, None
+        t_stable, present, resume, absent_since = t1, True, None, None
         i = i0
         while i < len(got[1]):
             ft, fb = got[1][i]
             gone = watch.gone(fb)
             if not gone:
-                present = True
+                present, absent_since = True, None
                 i += 1
                 continue
             if not present:
+                if absent_since is not None and ft - absent_since >= REARM_S:
+                    resume = ft                     # live: rest_lost -> armed, a new rest search
+                    break
                 i += 1
                 continue
             present = False
@@ -327,7 +333,8 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
                 resume = ft + timing["end_s"]
                 break
             # unseeded: keep watching from the frame after the tracker stopped
-            i = _first_at_or_after(got[1], ft + max(timing["end_s"], 0.0)) + 1
+            absent_since = ft + max(timing["end_s"], 0.0)
+            i = _first_at_or_after(got[1], absent_since) + 1
         if resume is None:
             break                                   # the ball lay to the end
         rw.reset()

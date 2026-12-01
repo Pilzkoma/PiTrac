@@ -14,7 +14,8 @@ import numpy as np
 
 from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_event, strobe_spin
 
-PREP_FRAMES = rest_ball.MAX_FRAMES  # frames per camera for the live rest refinement
+PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
+                                    # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
 PREP_BUDGET_S = 1.0                 # the first prep must be done this soon after the rest is stable
 PREP_REFRESH_S = 1.0                # while ready, the prep is renewed this often
 

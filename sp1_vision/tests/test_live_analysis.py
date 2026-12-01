@@ -140,6 +140,47 @@ class RenderedRecording(unittest.TestCase):
         self.assertIn("lag_s", s["timing"])
         self.assertTrue(any(line.startswith("acceptance fast:") for line in lines), lines)
 
+    def test_fast_replay_rearms_when_the_ball_is_moved(self):
+        """The ball picked up and put down elsewhere, then hit from there:
+        the old spot never shows the ball again, so after REARM_S the fast
+        replay searches the rest anew (live: rest_lost -> armed), and the
+        chip is still found."""
+        import json
+        import os
+        import tempfile
+        from sp1_vision import live_replay
+        rig = self.rig
+        b_xyz = self.rest + np.array([0.12, 0.0, 0.02])
+        f1, f2 = shot_times.flash_times_s(self.info)
+        b1 = jpeg(render_ball(self.mmap, rig.k1, rig.d1, b_xyz, R_INIT))
+        b2 = jpeg(render_ball(self.mmap, rig.k2, rig.d2, rig.r @ b_xyz + rig.t_m, rig.r @ R_INIT))
+        empty = jpeg(np.full((800, 1280), 15, np.uint8))
+        # first put down at B, picked up, then put down at A (the old spot B
+        # never shows a ball again) and hit from there
+        a1, a2 = self.got[1][0][1], self.got[2][0][1]
+        segments = [((b1, b2), 1.5), ((empty, empty), 0.3), ((a1, a2), 2.0)]
+        got, t0 = {1: [], 2: []}, self.got[1][0][0]
+        t = t0
+        for (c1, c2), dur in segments:
+            for k in range(int(round(dur / PERIOD))):
+                got[1].append((t + k * PERIOD, c1))
+                got[2].append((t + k * PERIOD + (f2 - f1), c2))
+            t += dur
+        shift = t - t0
+        for cam in (1, 2):
+            got[cam] += [(ft + shift, b) for ft, b in self.got[cam]]
+        with tempfile.TemporaryDirectory() as d:
+            strobe_shot.save_raw(d, got, -1.5)
+            with open(os.path.join(d, "trigger.json"), "w") as fh:
+                json.dump(self.info, fh)
+            lines = []
+            shots = live_replay.fast_replay(d, mode="short", compare=True, out=lines.append)
+        sent = [s for s in shots if s["sendable"]]
+        self.assertEqual(len(sent), 1, "\n".join(lines))
+        self.assertAlmostEqual(sent[0]["t_cand"] - 1.5, self.t_imp + shift, delta=0.012)
+        self.assertEqual(sent[0]["verdict"], "PASS", sent[0].get("why"))
+        self.assertFalse([s for s in shots if s.get("verdict") == "FAIL"], "\n".join(lines))
+
     def test_putt_window_is_longer(self):
         f = live_analysis.flight_s("putt")
         self.assertEqual(f, 0.60)
