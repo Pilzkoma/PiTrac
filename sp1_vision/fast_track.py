@@ -9,7 +9,7 @@
 
 import numpy as np
 
-from sp1_vision import ball_pair, frame_analysis, rest_ball, shot_times, strobe_event
+from sp1_vision import ball_pair, ball_track, frame_analysis, rest_ball, shot_times, strobe_event
 from sp1_vision import triangulate
 
 CAP_S = {"putt": 0.60, "short": 0.25, "full": 0.25}       # tracking ends this long after the candidate
@@ -29,6 +29,10 @@ LEAVE_FRACTION = 0.8        # a seed circle lies this many rest radii off the re
 GATE_MIN_M = 0.010          # a pair within this of the prediction is the ball (plus the step's share)
 GATE_STEP_SHARE = 0.4
 RADIUS_TOL = 0.3            # a candidate's radius against the predicted one
+ACROSS_GATE_M = ball_track.ACROSS_TOL_M   # the gate once the path is established (4 mm)
+PAIR_GATE_FACTOR = 2.5      # a pair's 3D miss may be this times the gate (depth is stereo's weak axis)
+SEED_SIZE_TOL = 0.35        # seed circles within this of the rest ball's radius
+HOUGH_TOL_R = 0.15          # Hough centre error allowed on top of the established gate
 BALL_R_M = ball_pair.GOLF_BALL_RADIUS_M
 
 
@@ -88,6 +92,13 @@ def _project(rig, cam, xyz):
 
 def _radius_px(rig, cam, xyz):
     return rest_ball._expected_radius(rig, np.asarray(xyz, float))[cam]
+
+
+def _inside(c, shape=(800, 1280), margin=1.0):
+    """The whole disc of circle c lies in the image."""
+    u, v, r = c
+    return (u - r >= margin and v - r >= margin and u + r <= shape[1] - 1 - margin
+            and v + r <= shape[0] - 1 - margin)
 
 
 def _focal(rig, cam):
@@ -150,6 +161,8 @@ class Tracker(object):
         self.pending = []           # seed hypotheses awaiting confirmation
         self._rest_uv = {cam: _project(rig, cam, self.rest) for cam in (1, 2)}
         self._rest_r = {cam: _radius_px(rig, cam, self.rest) for cam in (1, 2)}
+        self.up = ball_track.Floor.default().up
+        self.n_periods = self.n_stereo = 0
         self.circles = []           # (cam, k, t, (u, v, r))
         self.periods_tracked = 0
         self.misses = 0
@@ -181,17 +194,30 @@ class Tracker(object):
             periods.append(kk)
             n_both += both[kk] >= 2
         rays = [r for r in self.rays if r[0] in periods]
+        self.n_periods = len(periods)
+        self.n_stereo = n_both
         tm = float(np.mean([r[1] for r in rays]))
-        rows, rhs = [], []
-        for _, t, o, d in rays:
-            P = np.eye(3) - np.outer(d, d)
-            rows.append(np.hstack([P, (t - tm) * P]))
-            rhs.append(P @ o)
-        if len(periods) < ANCHOR_UNTIL:
-            rows.append(np.hstack([np.eye(3), (self.t_launch - tm) * np.eye(3)]))
-            rhs.append(self.rest)
-        sol = np.linalg.lstsq(np.vstack(rows), np.hstack(rhs), rcond=None)[0]
-        return sol[:3], sol[3:], tm
+        best = None
+        # with gravity (a flight) and without (rolling): the better fit
+        # predicts; a straight line misses a chip's curve by ~3 mm a period
+        # ahead, too much for the tracking gate
+        for g in (ball_track.G_MPS2, 0.0):
+            rows, rhs = [], []
+            for _, t, o, d in rays:
+                P = np.eye(3) - np.outer(d, d)
+                rows.append(np.hstack([P, (t - tm) * P]))
+                rhs.append(P @ (o + 0.5 * g * self.up * (t - tm) ** 2))
+            if len(periods) < ANCHOR_UNTIL:
+                tau = self.t_launch - tm
+                rows.append(np.hstack([np.eye(3), tau * np.eye(3)]))
+                rhs.append(self.rest + 0.5 * g * self.up * tau ** 2)
+            A, b = np.vstack(rows), np.hstack(rhs)
+            sol = np.linalg.lstsq(A, b, rcond=None)[0]
+            res = float(np.sum((A @ sol - b) ** 2))
+            if best is None or res < best[0] - 1e-12:
+                best = (res, sol, g)
+        _, sol, g = best
+        return sol[:3], sol[3:], tm, g
 
     def predict(self, t):
         """Predicted centre at t (camera 1's frame), None while seeking."""
@@ -199,8 +225,17 @@ class Tracker(object):
             return None
         if self._line is None:
             self._line = self._fit_line()
-        a, b, tm = self._line
-        return a + b * (t - tm)
+        a, b, tm, g = self._line
+        tau = t - tm
+        return a + b * tau - 0.5 * g * self.up * tau * tau
+
+    def established(self):
+        """The path is fixed by the rays alone: enough periods, two in
+        stereo; the tight across gate applies from then on."""
+        if not self.rays:
+            return False
+        self.predict(0.0)
+        return self.n_periods >= ANCHOR_UNTIL and self.n_stereo >= STEREO_PERIODS
 
     def _step_m(self, t):
         return float(np.linalg.norm(self._line_velocity()) * self.per)
@@ -223,24 +258,34 @@ class Tracker(object):
         o2, d2 = _ray(self.rig, 2, c2[:2])
         P1 = np.eye(3) - np.outer(d1, d1)
         P2 = np.eye(3) - np.outer(d2, d2)
-        best = None
         # a slow putt's spot goes late: the launch may lie up to the start
         # window before the candidate
         lo = self.t_cand - self.per - min(START_S[self.mode], 0.1)
         step = max(SEED_STEP_S, (t1 - lo) / 60.0)
-        for tl in np.arange(lo, t1 - 0.0002, step):
-            A = np.vstack([(t1 - tl) * P1, (t2 - tl) * P2])
-            b = np.hstack([P1 @ (o1 - self.rest), P2 @ (o2 - self.rest)])
-            v = np.linalg.lstsq(A, b, rcond=None)[0]
-            res = float(np.sqrt(np.mean((A @ v - b) ** 2)))
-            if best is None or res < best[0]:
-                best = (res, self.rest + v * (t1 - tl), v, float(tl))
-        return best
+        tls = np.arange(lo, t1 - 0.0002, step)
+        if len(tls) == 0:
+            return float("inf"), self.rest, np.zeros(3), float(lo)
+        s1, s2 = t1 - tls, t2 - tls
+        q1, q2 = P1 @ (o1 - self.rest), P2 @ (o2 - self.rest)
+        # normal equations for every launch instant at once (P is idempotent)
+        ata = s1[:, None, None] ** 2 * P1 + s2[:, None, None] ** 2 * P2
+        atb = s1[:, None] * q1 + s2[:, None] * q2
+        v = np.linalg.solve(ata + 1e-12 * np.eye(3), atb[:, :, None])[:, :, 0]
+        r1 = (s1[:, None] * (v @ P1.T)) - q1
+        r2 = (s2[:, None] * (v @ P2.T)) - q2
+        res = np.sqrt((np.sum(r1 * r1, axis=1) + np.sum(r2 * r2, axis=1)) / 6.0)
+        i = int(np.argmin(res))
+        return float(res[i]), self.rest + v[i] * s1[i], v[i], float(tls[i])
 
     def _reach_m(self, t):
         return TOP_SPEED_MPS[self.mode] * max(0.0, t - self.t_cand + self.per) + BALL_R_M
 
     def _gate_m(self, t):
+        """How far from the prediction the ball may be: loose until the path
+        is established, then ACROSS_GATE_M (associate's ACROSS_TOL_M) plus a
+        share of the step for every period missed."""
+        if self.established():
+            return ACROSS_GATE_M + GATE_STEP_SHARE * self._step_m(t) * self.misses
         return GATE_MIN_M + GATE_STEP_SHARE * self._step_m(t) * (1 + self.misses)
 
     # -- crops ---------------------------------------------------------------
@@ -357,11 +402,16 @@ class Tracker(object):
         uv = self._rest_uv[cam]
         return float(np.hypot(c[0] - uv[0], c[1] - uv[1])) >= LEAVE_FRACTION * self._rest_r[cam]
 
+    def _seed_size(self, cam, c):
+        """A seed circle near the rest ball's size (the marks give small
+        circles; each pair costs a launch-instant search)."""
+        return abs(c[2] / self._rest_r[cam] - 1.0) <= SEED_SIZE_TOL
+
     def _hypotheses(self, k, c1s, c2s):
         t1, t2 = self.t_of(k, 1), self.t_of(k, 2)
         out = []
-        c1s = [c for c in c1s if self._left_spot(1, c)]
-        c2s = [c for c in c2s if self._left_spot(2, c)]
+        c1s = [c for c in c1s if self._left_spot(1, c) and self._seed_size(1, c)]
+        c2s = [c for c in c2s if self._left_spot(2, c) and self._seed_size(2, c)]
         for c1 in c1s:
             for c2 in c2s:
                 if abs(c1[2] / c2[2] - 1.0) > ball_pair.MAX_RADIUS_RATIO_ERROR:
@@ -393,7 +443,10 @@ class Tracker(object):
         r = _radius_px(self.rig, cam, p)
         if abs(c[2] / r - 1.0) > RADIUS_TOL:
             return None
-        gate_px = 0.6 * r + _focal(self.rig, cam) * self._gate_m(t) / float(np.linalg.norm(p))
+        # Hough centres sit a few pixels off the projected centre (more near
+        # the image edge): HOUGH_TOL_R of the radius on top of the gate
+        loose = HOUGH_TOL_R * r if self.established() else 0.6 * r
+        gate_px = loose + _focal(self.rig, cam) * self._gate_m(t) / float(np.linalg.norm(p))
         d = float(np.hypot(c[0] - uv[0], c[1] - uv[1]))
         return d if d <= gate_px else None
 
@@ -414,24 +467,34 @@ class Tracker(object):
                                                     2 * ball_pair.MAX_REPROJECTION_PX):
                     continue
                 miss = float(np.linalg.norm(xyz - p1))
-                if miss > gate or float(np.linalg.norm(xyz - self.rest)) < last_d - 0.005:
+                if float(np.linalg.norm(xyz - self.rest)) < last_d - 0.005:
                     continue
-                if best is None or miss < best[0]:
-                    best = (miss, xyz, c1, c2)
+                # once established each camera is gated across its own ray
+                # (_on_prediction) and depth is stereo's weak axis (5 px of
+                # disparity = 13 mm): no 3D gate; before, the 3D miss decides
+                if not self.established() and miss > max(gate * PAIR_GATE_FACTOR, GATE_MIN_M):
+                    continue
+                score = (self._on_prediction(1, c1, t1) + self._on_prediction(2, c2, t2)
+                         if self.established() else miss)
+                if best is None or score < best[0]:
+                    best = (score, xyz, c1, c2)
         if best is not None:
             self.points.append((t1, best[1], True))
             self._add_ray(k, 1, t1, best[2])
             self._add_ray(k, 2, t2, best[3])
             return [(1, k, t1, best[2]), (2, k, t2, best[3])]
+        # no stereo pair: each camera's circle on the projected prediction
+        out = []
         for cam, cs, t, p in ((1, ok1, t1, p1), (2, ok2, t2, p2)):
             if not cs:
                 continue
             c = min(cs, key=lambda c: self._on_prediction(cam, c, t))
             o, d = _ray(self.rig, cam, c[:2])
             self.points.append((t, o + float((p - o) @ d) * d, False))
-            self._add_ray(k, cam, t, c)
-            return [(cam, k, t, c)]
-        return []
+            out.append((cam, k, t, c))
+        for cam, kk, t, c in out:
+            self._add_ray(kk, cam, t, c)
+        return out
 
     def update(self, k, cands):
         """Accept period k's ball circles from cands = {cam: [(u, v, r)] or
@@ -441,7 +504,9 @@ class Tracker(object):
         self.last_k = k
         if self.t_of(k, 1) < self.t_cand - 0.002:
             return []           # before the spot went: the ball still lies there
-        c1s, c2s = list(cands.get(1) or []), list(cands.get(2) or [])
+        # a ball cut by the image border gives a wrong centre
+        c1s = [c for c in (cands.get(1) or []) if _inside(c)]
+        c2s = [c for c in (cands.get(2) or []) if _inside(c)]
         acc = self._seek(k, c1s, c2s) if self.state == "seeking" else self._track(k, c1s, c2s)
         self.circles.extend(acc)
         if acc:

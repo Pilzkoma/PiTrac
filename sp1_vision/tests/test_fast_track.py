@@ -177,8 +177,9 @@ class TrackerScenes(unittest.TestCase):
                 if self.moved(path, k, cam) < r_m or (cam, k) not in truth:
                     continue
                 u, v = truth[(cam, k)]
-                if not (0 <= u < 1280 and 0 <= v < 800):
-                    continue
+                r = rest_ball._expected_radius(self.rig, path(self.t_of(k, cam)))[cam]
+                if not fast_track._inside((u, v, r), margin=2.0):
+                    continue            # cut by the border: refused on purpose
                 self.assertIn((cam, k), got, "cam%d period %d not accepted" % (cam, k))
                 c = got[(cam, k)]
                 self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (cam, k, c, (u, v)))
