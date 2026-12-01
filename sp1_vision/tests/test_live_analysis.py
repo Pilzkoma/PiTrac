@@ -117,6 +117,29 @@ class RenderedRecording(unittest.TestCase):
         self.assertGreater(s["latency_s"], live_analysis.flight_s("short"))
         self.assertTrue(any("PASS" in line for line in lines))
 
+    def test_fast_replay_sends_the_rendered_chip(self):
+        """live_replay --fast: the live fast path over the recording, judged
+        against the reference (fast live analysis design 2026-12-01)."""
+        import json
+        import os
+        import tempfile
+        from sp1_vision import live_replay
+        with tempfile.TemporaryDirectory() as d:
+            strobe_shot.save_raw(d, self.got, -1.5)
+            with open(os.path.join(d, "trigger.json"), "w") as fh:
+                json.dump(self.info, fh)
+            lines = []
+            shots = live_replay.fast_replay(d, mode="short", compare=True, out=lines.append)
+        sent = [s for s in shots if s["sendable"]]
+        self.assertEqual(len(sent), 1, "\n".join(lines))
+        (s,) = sent
+        self.assertAlmostEqual(s["t_cand"] - 1.5, self.t_imp, delta=0.012)
+        self.assertEqual(s["spin_source"], "estimated")
+        self.assertLess(abs(s["ball"]["Speed"] / (4.5 * 2.2369363) - 1.0), 0.02)
+        self.assertEqual(s["verdict"], "PASS", s.get("why"))
+        self.assertIn("lag_s", s["timing"])
+        self.assertTrue(any(line.startswith("acceptance fast:") for line in lines), lines)
+
     def test_putt_window_is_longer(self):
         f = live_analysis.flight_s("putt")
         self.assertEqual(f, 0.60)
@@ -127,6 +150,32 @@ class RenderedRecording(unittest.TestCase):
                              if self.t_imp - strobe_spin.FLIGHT_FROM_S <= t <= last))
         self.assertEqual(live_analysis.flight_s("short"), 0.25)
         self.assertEqual(live_analysis.flight_s(None), live_analysis.LIVE_FLIGHT_S["full"])
+
+
+
+class FastReplayHelpers(unittest.TestCase):
+    def test_match_candidates_within_20_ms(self):
+        from sp1_vision import live_replay
+        m = live_replay.match_impacts([1.000, 5.000, 9.000], [0.990, 5.015, 7.0, 9.030])
+        self.assertEqual(m, {0: 0, 1: 1})
+        m2 = live_replay.match_impacts([1.0], [1.019, 1.005])
+        self.assertEqual(m2, {0: 1})
+
+    def test_judge_fast_ignores_spin(self):
+        from sp1_vision import live_replay
+        la = {"speed_mps": 4.5, "launch_deg": 30.0, "direction_deg": 1.0}
+        a = {"status": "no spin: estimated (fast path)", "launch": la, "components": None}
+        b = {"status": "spin", "launch": dict(la), "components": {"total_rpm": 2500.0}}
+        self.assertEqual(live_replay.judge_fast(a, b), ("PASS", ""))
+        c = dict(a, launch=dict(la, speed_mps=4.6))
+        self.assertEqual(live_replay.judge_fast(c, b)[0], "FAIL")
+        d = {"status": "rejected: x", "launch": None, "components": None}
+        self.assertEqual(live_replay.judge_fast(d, b)[0], "FAIL")
+
+    def test_simulated_clock(self):
+        from sp1_vision import live_replay
+        self.assertAlmostEqual(live_replay.advance(0.0, 1.0, 0.005, 0.02), 1.025)
+        self.assertAlmostEqual(live_replay.advance(1.100, 1.0, 0.005, 0.02), 1.105)
 
 
 if __name__ == "__main__":

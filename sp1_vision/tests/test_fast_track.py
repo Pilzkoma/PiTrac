@@ -235,6 +235,16 @@ class TrackerScenes(unittest.TestCase):
         last_k = max(k for k in range(12) if self.t_of(k, 1) - self.t_of(0, 1) <= 0.06 + 1e-9)
         self.assertLessEqual(tr.last_k, last_k + 1)
 
+    def test_stop_ends_with_a_verdict(self):
+        path = self.chip()
+        tr, got, _ = self.run_tracker(path, 5)
+        self.assertEqual(tr.state, "tracking")
+        tr.stop("frames ended")
+        self.assertEqual((tr.state, tr.ended_by), ("done", "frames ended"))
+        self.assertEqual(tr.verdict[0], "track")
+        tr.stop("again")
+        self.assertEqual(tr.ended_by, "frames ended")
+
     def test_cap_ends_tracking(self):
         path = self.roll(0.5)
         tr, got, _ = self.run_tracker(path, 100, mode="putt")

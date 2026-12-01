@@ -473,6 +473,11 @@ class Tracker(object):
         r = _radius_px(self.rig, cam, p)
         return not (-r <= u < 1280 + r and -r <= v < 800 + r)
 
+    def stop(self, why):
+        """End now (the frames ran out); no effect once done."""
+        if self.state != "done":
+            self._finish(why)
+
     def _finish(self, why):
         from sp1_vision import strobe_spin
         self.state = "done"
