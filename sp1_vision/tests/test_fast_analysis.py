@@ -101,8 +101,7 @@ class Rendered(unittest.TestCase):
     def test_scattered_rays_are_rejected_without_the_peel(self):
         # a tracker that followed clutter (2026-11-29 chips at 22.9 s: 0
         # images passed the centre check, after 3.3 s of leave-one-out
-        # peeling): the median across residual above the centre flag
-        # rejects at once
+        # peeling): a median across residual of several mm rejects at once
         path, v0, t_l = self.chip_path()
         rng = np.random.RandomState(5)
         c2 = stereo_geometry.camera2_centre_in_camera1(self.rig)
@@ -113,12 +112,50 @@ class Rendered(unittest.TestCase):
                 p = path(t)
                 d = (p - origin) / np.linalg.norm(p - origin)
                 a = np.cross(d, rng.normal(size=3))
-                q = p + 0.003 * a / np.linalg.norm(a)
+                q = p + 0.008 * a / np.linalg.norm(a)
                 rays.append(ball_track.Obs(t, cam, origin, q - origin, k=k,
                                            ref=(cam, k, (0.0, 0.0, 40.0))))
         res = fast_analysis.finish(rays, 0, self.rest, True, self.t_of(0, 1), self.floor,
                                    ("track", []))
         self.assertTrue(res["status"].startswith("rejected: tracked images scatter"), res["status"])
+        self.assertNotIn("trajectory", res["timing"])
+
+    def test_one_gross_outlier_does_not_reject_a_chip(self):
+        # 2026-11-29: real chips' direct fits had median across 0.87-0.93 mm,
+        # one 5-7 mm outlier pulling the plain fit; they must reach the peel
+        path, v0, t_l = self.chip_path()
+        rng = np.random.RandomState(7)
+        c2 = stereo_geometry.camera2_centre_in_camera1(self.rig)
+        rays = []
+        for k in range(1, 9):
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, c2, 0.001)):
+                t = self.t_of(k, 1) + dt
+                p = path(t)
+                d = (p - origin) / np.linalg.norm(p - origin)
+                a = np.cross(d, rng.normal(size=3))
+                off = {(5, 1): 0.006, (3, 2): 0.003}.get((k, cam), 0.00035)
+                q = p + off * a / np.linalg.norm(a)
+                rays.append(ball_track.Obs(t, cam, origin, q - origin, k=k,
+                                           ref=(cam, k, (0.0, 0.0, 40.0))))
+        res = fast_analysis.finish(rays, 0, self.rest, True, self.t_of(0, 1), self.floor,
+                                   ("track", []))
+        self.assertTrue(shot_message.sendable(res)[0], res["status"])
+
+    def test_a_crawling_track_is_rejected_without_the_peel(self):
+        # 2026-11-29 chips at 3.7 s: something moving at 0.14 m/s followed to
+        # the cap, 2.3 s of peel before "launch speed 0.14 m/s"
+        e1 = self.floor.basis()[:, 0]
+        c2 = stereo_geometry.camera2_centre_in_camera1(self.rig)
+        rays = []
+        for k in range(1, 25):
+            for cam, origin, dt in ((1, np.zeros(3), 0.0), (2, c2, 0.001)):
+                t = self.t_of(k, 1) + dt
+                p = self.rest + 0.03 * e1 + 0.12 * (t + 0.002) * e1
+                rays.append(ball_track.Obs(t, cam, origin, p - origin, k=k,
+                                           ref=(cam, k, (0.0, 0.0, 40.0))))
+        res = fast_analysis.finish(rays, 0, self.rest, True, self.t_of(0, 1), self.floor,
+                                   ("track", []))
+        self.assertTrue(res["status"].startswith("rejected: launch speed"), res["status"])
         self.assertNotIn("trajectory", res["timing"])
 
     def test_result_json_is_plain(self):

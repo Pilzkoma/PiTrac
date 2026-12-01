@@ -12,13 +12,14 @@ import time
 
 import numpy as np
 
-from sp1_vision import ball_track, fast_track, orientation_check, rest_ball, sphere_fit
-from sp1_vision import strobe_event, strobe_spin
+from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_event, strobe_spin
 
 PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
                                     # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
 PREP_BUDGET_S = 1.0                 # the first prep must be done this soon after the rest is stable
 PREP_REFRESH_S = 1.0                # while ready, the prep is renewed this often
+SCATTER_REJECT_MM = 3.0             # direct fit's median across residual: clutter above this
+SLOW_REJECT_SHARE = 0.7             # direct fit's launch speed under this share of MIN_SPEED_MPS
 
 
 class Prep(object):
@@ -88,17 +89,25 @@ def finish(rays, n_refused, rest_xyz, rest_refined, t_imp, floor, tracker_verdic
         out["timing"]["fit"] = time.monotonic() - t0
         return out
     t1 = time.monotonic()
-    # a track of clutter: most rays off the direct fit - the reference's
-    # centre check refuses it whatever the peel does (more than half above
-    # the flag means more than MAX_FLAGGED_SHARE flagged); skip the peel's
-    # seconds of leave-one-out fits (2026-11-29 chips at 22.9 s: 3.3 s)
-    across = ball_track.across_residuals_m(track, kept)
-    flag_m = orientation_check.CENTRE_FLAG_MM / 1000.0
-    if float(np.median(across)) > flag_m:
+    # clutter followed to the cap costs the peel seconds of leave-one-out
+    # fits (2026-11-29 chips: 3.3 s at 22.9 s, 2.3 s at 3.7 s); two cheap
+    # refusals first, each far from anything the reference sends: the
+    # direct fit's median across residual (real chips <= 0.93 mm - one gross
+    # outlier pulls a plain fit that far - clutter 3.5 and 20.6 mm), and its
+    # launch speed well under the gate's MIN_SPEED_MPS
+    median_mm = 1000 * float(np.median(ball_track.across_residuals_m(track, kept)))
+    why = None
+    if median_mm > SCATTER_REJECT_MM:
+        why = "tracked images scatter (median across %.2f mm > %.1f)" % (median_mm, SCATTER_REJECT_MM)
+    else:
+        rough = ball_track.launch(track, rest, chord=False)["speed_mps"]
+        if rough < SLOW_REJECT_SHARE * strobe_event.MIN_SPEED_MPS:
+            why = "launch speed %.2f m/s on the direct fit (need > %.2f)" % (
+                rough, strobe_event.MIN_SPEED_MPS)
+    if why:
         out.update(track=track, images=_images(kept), model=info["model"])
-        out["status"] = "rejected: tracked images scatter (median across %.2f mm > %.1f)" % (
-            1000 * float(np.median(across)), orientation_check.CENTRE_FLAG_MM)
-        out["timing"] = {"fit": t1 - t0}
+        out["status"] = "rejected: %s" % why
+        out["timing"] = {"fit": time.monotonic() - t0}
         return out
     images = _images(kept)
     fine, passing, rms, n_flagged = strobe_spin.trajectory(images, [im["_ray"] for im in images],
