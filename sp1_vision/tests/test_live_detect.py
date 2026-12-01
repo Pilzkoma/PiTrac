@@ -43,6 +43,19 @@ class Impact(unittest.TestCase):
         frames = [(k * 0.01, self.empty if 100 <= k < 110 else self.full) for k in range(200)]
         self.assertIsNone(self.feed(w, frames))
 
+    def test_gone_matches_feed(self):
+        """gone() is the per-frame test feed() counts (fast live analysis:
+        the tracker starts on the first gone frame)."""
+        w = live_detect.ImpactWatch(BALL, self.full)
+        half = frame(True, level=60)
+        seq = [self.full, self.full, self.empty, half, self.full, self.empty, self.empty]
+        flags = [w.gone(b) for b in seq]
+        self.assertEqual(flags, [False, False, True, True, False, True, True])
+        w2 = live_detect.ImpactWatch(BALL, self.full)
+        for k, b in enumerate(seq):
+            w2.feed(k * 0.01, b)
+            self.assertEqual(w2.gone_since is not None, flags[k])
+
     def test_dim_ball_is_refused(self):
         with self.assertRaises(ValueError):
             live_detect.ImpactWatch(BALL, frame(True, level=25))

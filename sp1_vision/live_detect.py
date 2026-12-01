@@ -57,11 +57,18 @@ class ImpactWatch:
         p, look = se.ball_view(buf, self.u, self.v, self.r)
         return p >= se.GONE_FRACTION * self.base and float(look @ self.look0) >= se.LOOK_GONE
 
+    def gone(self, buf):
+        """True when the rest spot does not show the rest ball in this frame
+        (presence below GONE_FRACTION of the rest value, or the look below
+        LOOK_GONE): the per-frame test feed counts; the fast live analysis
+        starts tracking on the first gone frame."""
+        p, look = se.ball_view(buf, self.u, self.v, self.r)
+        return p < se.GONE_FRACTION * self.base or float(look @ self.look0) < se.LOOK_GONE
+
     def feed(self, t, buf):
         """The impact time (when the spot went) once it has been gone for
         GONE_HOLD_S, else None."""
-        p, look = se.ball_view(buf, self.u, self.v, self.r)
-        if p < se.GONE_FRACTION * self.base or float(look @ self.look0) < se.LOOK_GONE:
+        if self.gone(buf):
             if self.gone_since is None:
                 self.gone_since = t
             if t - self.gone_since >= se.GONE_HOLD_S:

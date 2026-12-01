@@ -12,7 +12,39 @@ import time
 
 import numpy as np
 
-from sp1_vision import ball_track, sphere_fit, strobe_spin
+from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_event, strobe_spin
+
+PREP_FRAMES = rest_ball.MAX_FRAMES  # frames per camera for the live rest refinement
+PREP_BUDGET_S = 1.0                 # the first prep must be done this soon after the rest is stable
+PREP_REFRESH_S = 1.0                # while ready, the prep is renewed this often
+
+
+class Prep(object):
+    """The pre-impact work for one instant t_p: the crop references of both
+    cameras and the refined rest ball (picklable: built in a worker)."""
+
+    def __init__(self, t_p, ref1, ref2, rest_xyz, rest_note, rest_refined, cost_s):
+        self.t_p, self.ref1, self.ref2 = float(t_p), ref1, ref2
+        self.rest_xyz = np.asarray(rest_xyz, float).reshape(3)
+        self.rest_note, self.rest_refined, self.cost_s = rest_note, bool(rest_refined), float(cost_s)
+
+    def ref(self, cam):
+        return self.ref1 if cam == 1 else self.ref2
+
+
+def prepare(rig, got, t_p, seed_xyz):
+    """Prep from frames before t_p only: per camera a CropReference of the
+    reference window's length (strobe_event REF_FROM_S - REF_TO_S) ending at
+    t_p, and rest_ball.rest_position over its window ending at t_p with
+    PREP_FRAMES frames."""
+    t0 = time.monotonic()
+    span = strobe_event.REF_FROM_S - strobe_event.REF_TO_S
+    refs = [fast_track.CropReference([(t, b) for t, b in got[n] if t_p - span <= t < t_p])
+            for n in (1, 2)]
+    xyz, note = rest_ball.rest_position(rig, got, t_p + rest_ball.WINDOW_S[1], seed_xyz,
+                                        max_frames=PREP_FRAMES)
+    return Prep(t_p, refs[0], refs[1], xyz, note, note.startswith("refined"),
+                time.monotonic() - t0)
 
 
 def cone_ray(rig, cam, gray, circle, t, k):

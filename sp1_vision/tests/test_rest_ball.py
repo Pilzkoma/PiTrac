@@ -114,6 +114,18 @@ class RestPosition(RestBallBase):
         self.assertLess(float(np.linalg.norm(xyz - self.truth)), 0.001)
         self.assertTrue(note.startswith("refined"), note)
 
+    def test_max_frames_limits_the_frames_used(self):
+        from unittest import mock
+        seen = []
+
+        def fake(rig, f1, f2, seed):
+            seen.append((len(f1), len(f2)))
+            return None, "fake"
+        got = self._got(1)
+        with mock.patch.object(rest_ball, "refine_rest", fake):
+            rest_ball.rest_position(self.rig, got, 1.0, self.truth, max_frames=5)
+        self.assertEqual(seen, [(5, 5)])
+
     def test_reports_the_flash_on_the_rest_ball(self):
         _, note = rest_ball.rest_position(self.rig, self._got(1), 1.0, self.truth)
         self.assertIn("flash +", note)

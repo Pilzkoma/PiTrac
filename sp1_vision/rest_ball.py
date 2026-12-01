@@ -150,12 +150,14 @@ def _flash_note(fl, warn=True):
     return note
 
 
-def rest_position(rig, got, t_imp, seed_xyz):
+def rest_position(rig, got, t_imp, seed_xyz, max_frames=MAX_FRAMES):
     """(xyz, note): the refined rest position, or seed_xyz unchanged when
-    refine_rest refuses; note says which, for the shot report."""
+    refine_rest refuses; note says which, for the shot report. max_frames:
+    frames per camera (the live service may use fewer to stay in its
+    budget, fast live analysis design 2026-12-01)."""
     seed = np.asarray(seed_xyz, float).reshape(3)
-    f1 = [g for _, g in frames_before(got[1], t_imp)]
-    f2 = [g for _, g in frames_before(got[2], t_imp)]
+    f1 = [g for _, g in frames_before(got[1], t_imp, max_frames)]
+    f2 = [g for _, g in frames_before(got[2], t_imp, max_frames)]
     if not f1 or not f2:
         return seed, "not refined: no frames in the %.1f-%.1f s before the impact" % WINDOW_S
     try:

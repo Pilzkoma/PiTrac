@@ -108,5 +108,39 @@ class Rendered(unittest.TestCase):
             self.assertIn("status", text)
 
 
+class Prepare(unittest.TestCase):
+    """The pre-impact work: the crop reference and the refined rest ball from
+    frames before t_p only (design "Pre-impact work before the impact")."""
+
+    @classmethod
+    def setUpClass(cls):
+        from sp1_vision.tests.test_rest_ball import RestBallBase
+        RestBallBase.setUpClass.__func__(cls)
+        cls.frame = RestBallBase.frame
+        f1, f2 = cls.frame(cls, 1, cls.truth), cls.frame(cls, 2, cls.truth)
+        later = f1.copy()
+        cv2.rectangle(later, (900, 100), (1000, 200), 250, -1)
+        b1, b2, bl = (cv2.imencode(".jpg", f)[1] for f in (f1, f2, later))
+        ts = np.arange(0.0, 2.0, 0.01)
+        cls.t_p = 1.5
+        cls.got = {1: [(t, b1 if t < cls.t_p else bl) for t in ts],
+                   2: [(t + 0.001, b2) for t in ts]}
+        cls.prep = fast_analysis.prepare(cls.rig, cls.got, cls.t_p, cls.truth + [0.0, 0.0, 0.006])
+
+    def test_prepare_uses_only_frames_before_t_p(self):
+        p = self.prep
+        self.assertLess(float(p.ref1.b[150, 950]), 100.0)       # no square in the reference
+        self.assertTrue(p.rest_refined, p.rest_note)
+        self.assertLess(float(np.linalg.norm(p.rest_xyz - self.truth)), 0.001)
+        self.assertEqual(p.t_p, self.t_p)
+        self.assertGreaterEqual(p.cost_s, 0.0)
+
+    def test_prep_pickles(self):
+        import pickle
+        q = pickle.loads(pickle.dumps(self.prep))
+        self.assertTrue(np.allclose(q.rest_xyz, self.prep.rest_xyz))
+        self.assertEqual(q.ref2.a.shape, self.prep.ref2.a.shape)
+
+
 if __name__ == "__main__":
     unittest.main()
