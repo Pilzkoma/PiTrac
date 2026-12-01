@@ -126,6 +126,7 @@ def shot_view(row):
         "hla": row.get("hla"),
         "spin": row.get("total_spin"),
         "spin_axis": row.get("spin_axis"),
+        "spin_source": row.get("spin_source"),
         "carry_m": None if carry_yd is None else carry_yd * YARDS_TO_M,
         "side_m": None if flight is None else flight["offline_yards"] * YARDS_TO_M,
         "apex_m": None if flight is None else flight["apex_yards"] * YARDS_TO_M,

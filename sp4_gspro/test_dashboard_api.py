@@ -116,6 +116,46 @@ class DashboardApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json(), state)
 
+    # live shots design 2026-11-30: the live state and estimated spins
+    def _live_file(self, state):
+        import json
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "live.json")
+        with open(p, "w") as fh:
+            json.dump(state, fh)
+        return p
+
+    def test_live_offline_without_file(self):
+        with mock.patch.object(dashboard.live_state, "LIVE_STATE_PATH", "/nonexistent/live.json"):
+            d = self.client.get("/api/live").get_json()
+        self.assertEqual(d["state"], "offline")
+
+    def test_live_state_from_file(self):
+        p = self._live_file({"state": "ready", "mode": "putt", "cameras_held": True,
+                             "last_shot": {"latency_s": 1.4}, "pid": os.getpid()})
+        with mock.patch.object(dashboard.live_state, "LIVE_STATE_PATH", p):
+            d = self.client.get("/api/live").get_json()
+        self.assertEqual((d["state"], d["mode"], d["last_shot"]["latency_s"]), ("ready", "putt", 1.4))
+
+    def test_live_dead_pid_is_offline(self):
+        p = self._live_file({"state": "ready", "cameras_held": True, "pid": 999999})
+        with mock.patch.object(dashboard.live_state, "LIVE_STATE_PATH", p):
+            d = self.client.get("/api/live").get_json()
+        self.assertEqual(d["state"], "offline")
+        self.assertFalse(d["cameras_held"])
+
+    def test_estimated_spin_is_marked(self):
+        sess = self.db.start_session(self.max, self.db.list_courses()[0]["id"], "Muni Golf",
+                                     "127.0.0.1", 9210)
+        self.db.log_shot(sess, 1, "PW", ball(10.4, vla=33, spin=1065, carry=8),
+                         spin_source="estimated")
+        d = self.client.get("/api/stats?player_id={}".format(self.max)).get_json()
+        (s,) = [x for x in d["shots"] if x["session_id"] == sess]
+        self.assertEqual(s["spin_source"], "estimated")
+        body = self.client.get("/").get_data(as_text=True)
+        self.assertIn("geschätzt", body)
+        self.assertIn('id="live-state"', body)
+
     def test_pages_render(self):
         for url in ("/", "/calibration"):
             r = self.client.get(url)

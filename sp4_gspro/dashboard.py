@@ -35,6 +35,7 @@ except ImportError:
     sys.exit(1)
 
 import dashboard_stats as stats
+import live_state
 import look
 import system_control
 from shot_db import ShotDB
@@ -160,6 +161,7 @@ STATS_HTML = r"""
   <div class="stats-head">
     <h1 class="title">Statistik <i id="period-title">&nbsp;</i></h1>
     <span class="pill" id="shot-mode" title="Schlagmodus vom Simulator">Schlagmodus …</span>
+    <span class="pill" id="live-state" title="Live-Betrieb">Live …</span>
     <div class="exports">
       <a class="pill" id="csv-shots" href="/api/export/all_shots" download>{{ download_icon|safe }}Schüsse · CSV</a>
       <a class="pill" id="csv-clubs" href="/api/export/club_averages" download>{{ download_icon|safe }}Durchschnitte · CSV</a></div>
@@ -337,7 +339,7 @@ function render(d) {
     '<td class="l"><span class="club">' + swatch(s.color) + esc(s.club_name) + '</span></td>' +
     '<td>' + f0(s.ball_kmh) + '</td>' +
     '<td>' + (s.vla == null ? dash : f1(s.vla) + '°') + '</td>' +
-    '<td>' + f0(s.spin) + '</td>' +
+    '<td>' + (s.spin_source === 'estimated' ? '<span title="geschätzt (kein Spin gemessen)">≈' + f0(s.spin) + '</span>' : f0(s.spin)) + '</td>' +
     '<td class="big gold">' + f0(s.carry_m) + '</td>' +
     '<td>' + f0(s.apex_m) + '</td>' +
     '<td>' + side(s.side_m) + '</td></tr>').join('')
@@ -478,10 +480,23 @@ async function loadMode() {
   } catch (e) { /* the stats page stays usable without it */ }
 }
 
+// The live service (live shots): what it is doing, the last shot's latency.
+const LIVE_NAMES = {offline: 'aus', idle: 'wartet auf Simulator', armed: 'scharf – Ball hinlegen',
+                    ready: 'Ball erkannt', analysing: 'misst …'};
+async function loadLive() {
+  try {
+    const l = await (await fetch('/api/live')).json();
+    let t = 'Live: ' + (LIVE_NAMES[l.state] || l.state);
+    if (l.last_shot && l.last_shot.latency_s != null) t += ' · letzter Schlag ' + nf(1).format(l.last_shot.latency_s) + ' s';
+    document.getElementById('live-state').textContent = t;
+  } catch (e) { /* the stats page stays usable without it */ }
+}
+
 // New shots appear on their own while the page is visible.
 load(true);
 loadMode();
-setInterval(() => { if (!document.hidden) { load(false); loadMode(); } }, 5000);
+loadLive();
+setInterval(() => { if (!document.hidden) { load(false); loadMode(); loadLive(); } }, 5000);
 </script>
 {{ header_script|safe }}
 </body>
@@ -517,7 +532,7 @@ def _shot_rows(player_ids):
     marks = ",".join("?" * len(player_ids))
     sql = """
         SELECT s.id, s.session_id, s.shot_number, s.club, s.timestamp, s.ball_speed,
-               s.vla, s.hla, s.total_spin, s.spin_axis, s.carry_distance,
+               s.vla, s.hla, s.total_spin, s.spin_axis, s.carry_distance, s.spin_source,
                sess.player_id, p.name AS player_name
         FROM shots s JOIN sessions sess ON s.session_id = sess.id
         JOIN players p ON sess.player_id = p.id
@@ -646,6 +661,13 @@ def api_shot_mode():
     """The shot mode from the simulator's player information, with its fallback
     (docs/superpowers/specs/2026-11-29-shot-mode-design.md)."""
     return jsonify(shot_mode.read_shot_mode())
+
+
+@app.route("/api/live")
+def api_live():
+    """The live service's state (sp1_vision/live_shots.py), offline when it is
+    not running (live shots design 2026-11-30)."""
+    return jsonify(live_state.read_live_state())
 
 
 @app.route("/api/system/status")

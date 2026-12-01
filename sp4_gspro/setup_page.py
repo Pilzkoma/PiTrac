@@ -32,6 +32,16 @@ from sp1_vision import (ball_pair, calibration_capture, flash_pair,  # noqa: E40
 
 setup_bp = Blueprint("setup", __name__)
 
+
+@setup_bp.before_request
+def _cameras_free():
+    """While the live service holds the cameras the measurement refuses
+    (live shots design 2026-11-30); the page itself still shows."""
+    import live_state
+    if request.endpoint == "setup.setup_measure" and live_state.cameras_busy():
+        return jsonify({"error": live_state.CAMERAS_BUSY}), 409
+    return None
+
 PULSE_US = 100
 # Flashes per measurement, median of their positions: a single flash's depth
 # jitters about +-5 mm (whole-pixel disparity), which flipped the verdict

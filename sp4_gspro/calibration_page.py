@@ -19,7 +19,7 @@ import sys
 import time
 
 import cv2
-from flask import Blueprint, Response, jsonify, render_template_string
+from flask import Blueprint, Response, jsonify, render_template_string, request
 
 import look
 
@@ -30,6 +30,20 @@ if _REPO_ROOT not in sys.path:
 from sp1_vision import calibration_capture, frame_analysis  # noqa: E402
 
 calibration_bp = Blueprint("calibration", __name__)
+
+
+_CAMERA_ENDPOINTS = ("calibration.calibration_stream", "calibration.calibration_capture_pair",
+                     "calibration.calibration_sharpness")
+
+
+@calibration_bp.before_request
+def _cameras_free():
+    """While the live service holds the cameras the camera routes refuse
+    (live shots design 2026-11-30); release and the page still work."""
+    import live_state
+    if request.endpoint in _CAMERA_ENDPOINTS and live_state.cameras_busy():
+        return jsonify({"error": live_state.CAMERAS_BUSY}), 409
+    return None
 
 # Where captured pairs land. Under the repo root so the CLI and the dashboard
 # agree on one location.

@@ -184,5 +184,28 @@ class SetupPageTest(unittest.TestCase):
         self.assertIn('href="/setup"', self.client.get("/calibration").get_data(as_text=True))
 
 
+class CamerasHeldByLive(unittest.TestCase):
+    """While the live service holds the cameras, the setup and calibration
+    camera routes refuse instead of competing (live shots design 2026-11-30)."""
+
+    def test_setup_refuses_while_live_holds_cameras(self):
+        import json
+        import tempfile
+        from unittest import mock
+        import dashboard
+        import live_state
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "live.json")
+        with open(p, "w") as fh:
+            json.dump({"state": "armed", "cameras_held": True, "pid": os.getpid()}, fh)
+        client = dashboard.app.test_client()
+        with mock.patch.object(live_state, "LIVE_STATE_PATH", p):
+            for method, url in (("post", "/setup/measure"), ("post", "/calibration/capture"),
+                                ("get", "/calibration/stream/1"), ("get", "/calibration/sharpness")):
+                r = getattr(client, method)(url)
+                self.assertEqual(r.status_code, 409, url)
+                self.assertEqual(r.get_json()["error"], "Kameras belegt – Live-Betrieb läuft")
+
+
 if __name__ == "__main__":
     unittest.main()
