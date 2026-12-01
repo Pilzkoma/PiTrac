@@ -236,6 +236,45 @@ class TrackerScenes(unittest.TestCase):
         last_k = max(k for k in range(12) if self.t_of(k, 1) - self.t_of(0, 1) <= 0.06 + 1e-9)
         self.assertLessEqual(tr.last_k, last_k + 1)
 
+    def frames_for(self, path, k):
+        out = {}
+        for cam in (1, 2):
+            img = cv2.imdecode(jpeg(scene(self.rig, self.mmap, cam, [path(self.t_of(k, cam))])),
+                               cv2.IMREAD_GRAYSCALE)
+            out[cam] = img
+        return out
+
+    def feed(self, tr, path, k):
+        imgs = self.frames_for(path, k)
+        boxes = tr.boxes(k)
+        return tr.update(k, {cam: fast_track.crop_candidates(self.refs[cam], imgs[cam], boxes[cam],
+                                                             self.low, self.high) for cam in (1, 2)})
+
+    def test_the_candidate_frame_itself_is_searched(self):
+        # arrival jitter puts the candidate a few ms after its frame's grid
+        # time (2026-11-29 chips: 2.5 ms); that frame must still count
+        path = self.chip(t_l=-0.008)
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1) + 0.0025)
+        got = []
+        for k in range(4):
+            got += self.feed(tr, path, k)
+        self.assertEqual(min(k for _, k, _, _ in got), 0, got)
+
+    def test_a_seed_with_a_wrong_speed_is_still_confirmed(self):
+        # one period's two rays fix the seed's speed badly (both cameras look
+        # from nearly one direction; 2026-11-29 chip: 8.5 m/s for ~4.5): the
+        # confirmation fits both periods' rays, not the seed's prediction
+        path = self.chip()
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        self.feed(tr, path, 0)
+        self.feed(tr, path, 1)
+        self.assertTrue(tr.pending)
+        for h in tr.pending:
+            h["v"] = h["v"] * 1.9
+        acc = self.feed(tr, path, 2)
+        self.assertEqual(tr.state, "tracking")
+        self.assertEqual(sorted((cam, k) for cam, k, _, _ in acc), [(1, 1), (1, 2), (2, 1), (2, 2)])
+
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()
         tr, got, _ = self.run_tracker(path, 5)

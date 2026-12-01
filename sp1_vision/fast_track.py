@@ -276,31 +276,42 @@ class Tracker(object):
 
     def _anchored_seed(self, c1, c2, t1, t2):
         """(residual_m, X1, v, t_launch) of the path from the rest ball
-        through the two rays: p(t) = rest + v (t - t_launch); for each launch
-        instant on a grid up to a period before the candidate, v by least
-        squares across both rays; the instant with the smallest residual."""
-        o1, d1 = _ray(self.rig, 1, c1[:2])
-        o2, d2 = _ray(self.rig, 2, c2[:2])
-        P1 = np.eye(3) - np.outer(d1, d1)
-        P2 = np.eye(3) - np.outer(d2, d2)
-        # a slow putt's spot goes late: the launch may lie up to the start
-        # window before the candidate
+        through one period's two rays (see _anchored)."""
+        rays = [_ray(self.rig, 1, c1[:2]) + (t1,), _ray(self.rig, 2, c2[:2]) + (t2,)]
+        res, v, tl = self._anchored(rays)
+        return res, self.rest + v * (t1 - tl), v, tl
+
+    def _anchored(self, rays):
+        """(residual_m, v, t_launch) of the path p(t) = rest + v (t -
+        t_launch) through rays [(origin, direction, t)]: for each launch
+        instant on a grid up to a period (plus a slow putt's start window)
+        before the candidate, v by least squares across the rays, all
+        instants at once; the instant with the smallest rms residual."""
+        t_first = min(r[2] for r in rays)
         lo = self.t_cand - self.per - min(START_S[self.mode], 0.1)
-        step = max(SEED_STEP_S, (t1 - lo) / 60.0)
-        tls = np.arange(lo, t1 - 0.0002, step)
+        step = max(SEED_STEP_S, (t_first - lo) / 60.0)
+        tls = np.arange(lo, t_first - 0.0002, step)
         if len(tls) == 0:
-            return float("inf"), self.rest, np.zeros(3), float(lo)
-        s1, s2 = t1 - tls, t2 - tls
-        q1, q2 = P1 @ (o1 - self.rest), P2 @ (o2 - self.rest)
-        # normal equations for every launch instant at once (P is idempotent)
-        ata = s1[:, None, None] ** 2 * P1 + s2[:, None, None] ** 2 * P2
-        atb = s1[:, None] * q1 + s2[:, None] * q2
+            return float("inf"), np.zeros(3), float(lo)
+        ata = np.zeros((len(tls), 3, 3))
+        atb = np.zeros((len(tls), 3))
+        parts = []
+        for o, d, t in rays:
+            P = np.eye(3) - np.outer(d, d)
+            q = P @ (o - self.rest)
+            sv = t - tls
+            # normal equations (P is idempotent)
+            ata += sv[:, None, None] ** 2 * P
+            atb += sv[:, None] * q
+            parts.append((P, q, sv))
         v = np.linalg.solve(ata + 1e-12 * np.eye(3), atb[:, :, None])[:, :, 0]
-        r1 = (s1[:, None] * (v @ P1.T)) - q1
-        r2 = (s2[:, None] * (v @ P2.T)) - q2
-        res = np.sqrt((np.sum(r1 * r1, axis=1) + np.sum(r2 * r2, axis=1)) / 6.0)
+        ss = np.zeros(len(tls))
+        for P, q, sv in parts:
+            r = sv[:, None] * (v @ P.T) - q
+            ss += np.sum(r * r, axis=1)
+        res = np.sqrt(ss / (3.0 * len(rays)))
         i = int(np.argmin(res))
-        return float(res[i]), self.rest + v[i] * s1[i], v[i], float(tls[i])
+        return float(res[i]), v[i], float(tls[i])
 
     def _reach_m(self, t):
         return TOP_SPEED_MPS[self.mode] * max(0.0, t - self.t_cand + self.per) + BALL_R_M
@@ -379,46 +390,41 @@ class Tracker(object):
 
     def _confirm(self, k, c1s, c2s):
         """(hypothesis, xyz, c1, c2) of the pending seed this period's pair
-        confirms best, or None."""
+        confirms best, or None. Confirmed: the path from the rest ball fits
+        both periods' four rays together (one period's two rays fix the
+        speed badly - the cameras look from nearly one direction, only the
+        1 ms between them gives the scale: a 2026-11-29 chip seeded at
+        8.5 m/s for ~4.5), the ball moved on, and the new pair's size
+        matches its range."""
         t1, t2 = self.t_of(k, 1), self.t_of(k, 2)
+        c1s = [c for c in c1s if self._left_spot(1, c) and self._seed_size(1, c)]
+        c2s = [c for c in c2s if self._left_spot(2, c) and self._seed_size(2, c)]
+        new1 = [_ray(self.rig, 1, c[:2]) + (t1,) for c in c1s]
+        new2 = [_ray(self.rig, 2, c[:2]) + (t2,) for c in c2s]
         best = None
         for h in self.pending:
             if h["k"] >= k:
                 continue
-            p1 = self.rest + h["v"] * (t1 - h["tl"])
-            p2 = self.rest + h["v"] * (t2 - h["tl"])
-            if p1[2] <= 0.05:
-                continue
-            gate = GATE_MIN_M + GATE_STEP_SHARE * float(np.linalg.norm(h["v"])) * self.per * (k - h["k"])
-            ok1 = [c for c in c1s if self._near(1, c, p1, gate) is not None]
-            ok2 = [c for c in c2s if self._near(2, c, p2, gate) is not None]
-            shift = _project(self.rig, 2, p1) - _project(self.rig, 2, p2)
-            for c1 in ok1:
-                for c2 in ok2:
-                    uv2 = (c2[0] + shift[0], c2[1] + shift[1])
-                    xyz = self._triangulate(c1, uv2)
-                    if xyz is None or not self._pair_ok(xyz, c1, c2, uv2,
-                                                        2 * ball_pair.MAX_REPROJECTION_PX):
+            old = [_ray(self.rig, 1, h["c1"][:2]) + (h["t1"],),
+                   _ray(self.rig, 2, h["c2"][:2]) + (h["t2"],)]
+            d_old = float(np.linalg.norm(h["x1"] - self.rest))
+            for i1, c1 in enumerate(c1s):
+                for i2, c2 in enumerate(c2s):
+                    if abs(c1[2] / c2[2] - 1.0) > ball_pair.MAX_RADIUS_RATIO_ERROR:
                         continue
-                    miss = float(np.linalg.norm(xyz - p1))
-                    if miss > gate:
+                    res, v, tl = self._anchored(old + [new1[i1], new2[i2]])
+                    if res > SEED_RESIDUAL_M or float(np.linalg.norm(v)) > TOP_SPEED_MPS[self.mode]:
                         continue
-                    if float(np.linalg.norm(xyz - self.rest)) < float(np.linalg.norm(h["x1"] - self.rest)):
+                    xyz = self.rest + v * (t1 - tl)
+                    if xyz[2] <= 0 or not ball_pair._in_measurement_volume(xyz, in_flight=True):
                         continue
-                    if best is None or miss < best[0]:
-                        best = (miss, h, xyz, c1, c2)
+                    if float(np.linalg.norm(xyz - self.rest)) <= d_old:
+                        continue
+                    if ball_pair._radius_error(self.rig, xyz, c1[2], c2[2]) > ball_pair.MAX_RADIUS_ERROR:
+                        continue
+                    if best is None or res < best[0]:
+                        best = (res, dict(h, tl=tl, x1=self.rest + v * (h["t1"] - tl)), xyz, c1, c2)
         return None if best is None else best[1:]
-
-    def _near(self, cam, c, p, gate_m):
-        """Pixel distance of circle c from point p projected, None outside
-        0.6 r plus the gate or off p's radius by more than RADIUS_TOL."""
-        uv = _project(self.rig, cam, p)
-        r = _radius_px(self.rig, cam, p)
-        if abs(c[2] / r - 1.0) > RADIUS_TOL:
-            return None
-        gate_px = 0.6 * r + _focal(self.rig, cam) * gate_m / float(np.linalg.norm(p))
-        d = float(np.hypot(c[0] - uv[0], c[1] - uv[1]))
-        return d if d <= gate_px else None
 
     def _left_spot(self, cam, c):
         """True when circle c lies at least LEAVE_FRACTION of the rest ball's
@@ -527,8 +533,8 @@ class Tracker(object):
         if self.state == "done":
             return []
         self.last_k = k
-        if self.t_of(k, 1) < self.t_cand - 0.002:
-            return []           # before the spot went: the ball still lies there
+        if self.t_of(k, 1) < self.t_cand - 0.5 * self.per:
+            return []           # before the spot went (arrival jitter: half a period)
         # a ball cut by the image border gives a wrong centre
         c1s = [c for c in (cands.get(1) or []) if _inside(c)]
         c2s = [c for c in (cands.get(2) or []) if _inside(c)]
