@@ -354,8 +354,10 @@ class TrackerScenes(unittest.TestCase):
         self.assertEqual(tr.ended_by, "cap")
         self.assertEqual(tr.verdict[0], "track", tr.verdict)
         t_end = self.t_of(tr.last_k, 1) - self.t_of(0, 1)
-        self.assertGreaterEqual(t_end, 0.60 - 1e-9)
-        self.assertLess(t_end, 0.60 + PERIOD + 1e-9)
+        # owner 2026-12-02: putts judged within 0.02 m/s under 1 m/s, so
+        # 0.3 s of travel is enough and keeps putts under 2 s
+        self.assertGreaterEqual(t_end, 0.30 - 1e-9)
+        self.assertLess(t_end, 0.30 + PERIOD + 1e-9)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,8 @@ import numpy as np
 from sp1_vision import ball_pair, ball_track, frame_analysis, rest_ball, shot_times, strobe_event
 from sp1_vision import triangulate
 
-CAP_S = {"putt": 0.60, "short": 0.25, "full": 0.25}       # tracking ends this long after the candidate
+CAP_S = {"putt": 0.30, "short": 0.25, "full": 0.25}       # tracking ends this long after the candidate
+# (putt 0.6 -> 0.3 s 2026-12-02: putts judged within 0.02 m/s under 1 m/s; 1.5 s median latency)
 START_S = {"putt": 0.15, "short": 0.06, "full": 0.06}     # a ball must have left the rest spot by then
 TOP_SPEED_MPS = {"putt": 3.0, "short": 30.0, "full": 30.0}  # how far the seek crops reach
 LOST_AFTER = 3              # periods without the ball after MIN_TRACKED accepted periods
