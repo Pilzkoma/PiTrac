@@ -19,6 +19,9 @@ TOP_SPEED_MPS = {"putt": 3.0, "short": 30.0, "full": 30.0}  # how far the seek c
 LOST_AFTER = 3              # periods without the ball after MIN_TRACKED accepted periods
 MIN_TRACKED = 3
 SEEK_MAX_HALF_PX = 300      # seek crops are capped at this half-size
+NOISE_CIRCLES = 40          # more circles than this in one crop: the scene changed, the tracker
+                            # ends (real shots <= 13 on 23 chips and putts; a foot or club gave
+                            # 49 then 100+ and 14.6 s of Hough and pairs, 2026-12-02)
 FIT_PERIODS = 4             # the prediction: a line through the rays of the newest periods
 ANCHOR_UNTIL = 3            # the rest ball joins that fit while fewer periods are in
 STEREO_PERIODS = 2          # ...and the fit reaches back until this many have both cameras
@@ -656,6 +659,10 @@ class Tracker(object):
             self.seen[k] = (self.t_of(k, 1), self.t_of(k, 2), c1s, c2s)
         if self.t_of(k, 1) < self.t_cand - 0.5 * self.per:
             return []           # before the spot went (arrival jitter: half a period)
+        n_most = max(len(cands.get(1) or []), len(cands.get(2) or []))
+        if n_most > NOISE_CIRCLES:
+            self._finish("scene changed (%d circles in a crop)" % n_most)
+            return []
         acc = self._seek(k, c1s, c2s) if self.state == "seeking" else self._track(k, c1s, c2s)
         self.circles.extend(acc)
         if acc:
@@ -697,7 +704,8 @@ class Tracker(object):
         self.state = "done"
         self.ended_by = why
         if not self.points:
-            self.verdict = ("no shot", "no ball left the rest spot")
+            self.verdict = ("no shot", why if why.startswith("scene changed")
+                            else "no ball left the rest spot")
         elif len(self.circles) < strobe_spin.MIN_TRACK_OBS:
             self.verdict = ("no shot", "lost before %d images" % strobe_spin.MIN_TRACK_OBS)
         else:

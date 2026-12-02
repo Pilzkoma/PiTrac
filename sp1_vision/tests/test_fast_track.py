@@ -417,6 +417,38 @@ class TrackerScenes(unittest.TestCase):
         early = [(cam, kk, round(t - t_l, 4)) for cam, kk, t, c in got if t < t_l]
         self.assertFalse(early, "circles from before the launch: %s" % early)
 
+    def noise(self, n):
+        return [(100.0 + 7 * i, 300.0, 40.0) for i in range(n)]
+
+    def test_a_crop_full_of_circles_ends_the_seek_as_no_shot(self):
+        # 2026-12-02, 27c at 102.5 s: no shot, but a foot or club in the seek
+        # crops gave 49, then 100+ circles a crop; the pairs and the Hough
+        # passes took 14.6 s before the rejection, the tracker blind all that
+        # time. Real shots gave at most 13 (23 chips and putts).
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        tr.update(0, {1: self.noise(fast_track.NOISE_CIRCLES + 1), 2: []})
+        self.assertEqual(tr.state, "done")
+        self.assertEqual(tr.verdict[0], "no shot")
+        self.assertIn("scene changed", tr.verdict[1])
+
+    def test_a_noisy_crop_while_tracking_keeps_the_track(self):
+        path = self.chip()
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        for k in range(6):
+            self.feed(tr, path, k)
+        n = len(tr.circles)
+        self.assertGreaterEqual(n, 6)
+        tr.update(6, {1: [], 2: self.noise(fast_track.NOISE_CIRCLES + 1)})
+        self.assertEqual(tr.state, "done")
+        self.assertIn("scene changed", tr.ended_by)
+        self.assertEqual(tr.verdict[0], "track")
+        self.assertEqual(len(tr.verdict[1]), n)
+
+    def test_up_to_the_noise_limit_the_seek_goes_on(self):
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(0, 1))
+        tr.update(0, {1: self.noise(fast_track.NOISE_CIRCLES), 2: self.noise(13)})
+        self.assertEqual(tr.state, "seeking")
+
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()
         tr, got, _ = self.run_tracker(path, 5)
