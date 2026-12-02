@@ -168,6 +168,49 @@ class Rendered(unittest.TestCase):
             self.assertIn("status", text)
 
 
+class ConeCrops(unittest.TestCase):
+    """Cone fits on a crop with the principal point moved (they run in
+    worker processes; a whole frame would cost a megabyte per circle)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = stereo_geometry.load_rig()
+        cls.mmap = mark_map.load_map()
+
+    def frame(self, xyz):
+        from sp1_vision.tests.render_ball import render_ball
+        img = render_ball(self.mmap, self.rig.k1, self.rig.d1, xyz, np.eye(3), background=15)
+        p, _ = cv2.projectPoints(np.asarray(xyz, float).reshape(1, 1, 3), np.zeros(3), np.zeros(3),
+                                 self.rig.k1, self.rig.d1)
+        u, v = p.reshape(2)
+        r = 917 * 0.021335 / float(np.linalg.norm(xyz))
+        return img, (u + 2.5, v - 1.5, 0.93 * r)
+
+    def test_cone_on_a_crop_matches_the_full_frame(self):
+        from sp1_vision import sphere_fit
+        for xyz in ([-0.1, 0.05, 0.45], [0.2, -0.1, 0.5], [0.0, 0.08, 0.40]):
+            img, c = self.frame(np.array(xyz))
+            full = sphere_fit.refine_ball_cone(img, c[0], c[1], c[2], self.rig.k1, self.rig.d1)
+            crop = fast_analysis.cone_px(fast_analysis.cone_payload(self.rig, 1, img, c))
+            self.assertIsNotNone(full)
+            self.assertIsNotNone(crop)
+            self.assertLess(max(abs(a - b) for a, b in zip(full, crop)), 0.1, (full, crop))
+
+    def test_cone_workers_hand_back_every_ray(self):
+        from concurrent.futures import ThreadPoolExecutor
+        img, c = self.frame(np.array([-0.1, 0.05, 0.45]))
+        for ex in (None, ThreadPoolExecutor(2)):
+            w = fast_analysis.ConeWorkers(ex)
+            for k in range(3):
+                w.submit(self.rig, 1, img, c, 0.01 * k, k)
+            got = w.ready() + w.wait_all()
+            self.assertEqual(sorted(g[1] for g in got), [0, 1, 2])
+            self.assertTrue(all(g[4] is not None for g in got))
+            self.assertEqual(w.wait_all(), [])
+            if ex is not None:
+                ex.shutdown()
+
+
 class Prepare(unittest.TestCase):
     """The pre-impact work: the crop reference and the refined rest ball from
     frames before t_p only (design "Pre-impact work before the impact")."""

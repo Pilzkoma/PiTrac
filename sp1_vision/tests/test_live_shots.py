@@ -207,6 +207,23 @@ class FakePool:
         return type("J", (), {"ready": lambda self: False})()
 
 
+class FakeCones:
+    """fast_analysis.ConeWorkers without fits: every circle a ray at once."""
+
+    def __init__(self, executor=None):
+        self.done = []
+
+    def submit(self, rig, cam, gray, circle, t, k):
+        self.done.append((cam, k, t, circle, "ray"))
+
+    def ready(self):
+        out, self.done = self.done, []
+        return out
+
+    def wait_all(self):
+        return self.ready()
+
+
 class FakeTracker:
     """Scripted: seed_at - the period whose update seeds (None: never);
     done_at - the period whose update ends tracking."""
@@ -289,7 +306,7 @@ class ServiceLogic(unittest.TestCase):
                                           {"status": "ok", "gspro_code": 200}),
                         mock.patch.object(ls, "_decode", lambda buf: buf),
                         mock.patch.object(ls.fast_track, "crop_candidates", lambda *a: []),
-                        mock.patch.object(ls.fast_analysis, "cone_ray", lambda *a: "ray")]
+                        mock.patch.object(ls.fast_analysis, "ConeWorkers", FakeCones)]
         for p in self.patches:
             p.start()
 

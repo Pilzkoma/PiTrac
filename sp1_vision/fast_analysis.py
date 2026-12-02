@@ -50,16 +50,84 @@ def prepare(rig, got, t_p, seed_xyz):
                 time.monotonic() - t0)
 
 
+CONE_MARGIN_R = 2.0                 # cone crops: this x r ...
+CONE_MARGIN_PX = 30                 # ... plus this round the circle
+
+
+def cone_payload(rig, cam, gray, circle):
+    """What a worker needs for one cone fit: a crop round the circle and the
+    camera matrix with its principal point moved by the crop's offset (the
+    same fit as on the whole frame to <0.1 px, 2026-12-02 - a megabyte of
+    frame per circle would not cross to a worker cheaply)."""
+    u, v, r = (float(x) for x in circle)
+    half = int(np.ceil(CONE_MARGIN_R * r + CONE_MARGIN_PX))
+    x0, y0 = max(0, int(u) - half), max(0, int(v) - half)
+    crop = np.ascontiguousarray(gray[y0:int(v) + half + 1, x0:int(u) + half + 1])
+    K = np.array(rig.k1 if cam == 1 else rig.k2, float).copy()
+    K[0, 2] -= x0
+    K[1, 2] -= y0
+    dist = np.array(rig.d1 if cam == 1 else rig.d2, float)
+    return crop, u - x0, v - y0, r, K, dist, x0, y0
+
+
+def cone_px(payload):
+    """sphere_fit.refine_ball_cone on a payload: (u, v, r) in full-frame
+    pixels, or None (a top-level function: it runs in worker processes)."""
+    crop, u, v, r, K, dist, x0, y0 = payload
+    cone = sphere_fit.refine_ball_cone(crop, u, v, r, K, dist)
+    return None if cone is None else (cone[0] + x0, cone[1] + y0, cone[2])
+
+
+def ray_from_cone(rig, cam, cone, circle, t, k):
+    return ball_track.obs_from_pixel(rig, cam, cone[:2], cone[2], t, k=k,
+                                     ref=(cam, k, tuple(float(x) for x in circle)))
+
+
 def cone_ray(rig, cam, gray, circle, t, k):
     """The circle's cone-centre ray (sphere_fit.refine_ball_cone) as an Obs
     at its image instant, ref = (cam, k, circle); None when the cone fit
     refuses."""
-    K, dist = (rig.k1, rig.d1) if cam == 1 else (rig.k2, rig.d2)
-    cone = sphere_fit.refine_ball_cone(gray, circle[0], circle[1], circle[2], K, dist)
-    if cone is None:
-        return None
-    return ball_track.obs_from_pixel(rig, cam, cone[:2], cone[2], t, k=k,
-                                     ref=(cam, k, tuple(float(x) for x in circle)))
+    cone = cone_px(cone_payload(rig, cam, gray, circle))
+    return None if cone is None else ray_from_cone(rig, cam, cone, circle, t, k)
+
+
+class ConeWorkers(object):
+    """Cone fits off the tracking loop: submit each accepted circle, collect
+    the rays as they finish (ready) or all of them (wait_all). executor:
+    a concurrent.futures executor (live: worker processes), None = at once
+    in the caller. Yields (cam, k, t, circle, Obs or None)."""
+
+    def __init__(self, executor=None):
+        self.executor = executor
+        self.pending = []           # (cam, k, t, circle, future or result)
+        self.rig = None
+
+    def submit(self, rig, cam, gray, circle, t, k):
+        self.rig = rig
+        payload = cone_payload(rig, cam, gray, circle)
+        job = cone_px(payload) if self.executor is None else self.executor.submit(cone_px, payload)
+        self.pending.append((cam, k, t, circle, job))
+
+    def _take(self, block):
+        out, keep = [], []
+        for cam, k, t, circle, job in self.pending:
+            if hasattr(job, "result"):
+                if not block and not job.done():
+                    keep.append((cam, k, t, circle, job))
+                    continue
+                cone = job.result()
+            else:
+                cone = job
+            o = None if cone is None else ray_from_cone(self.rig, cam, cone, circle, t, k)
+            out.append((cam, k, t, circle, o))
+        self.pending = keep
+        return out
+
+    def ready(self):
+        return self._take(False)
+
+    def wait_all(self):
+        return self._take(True)
 
 
 def _images(rays):

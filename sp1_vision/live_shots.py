@@ -229,6 +229,8 @@ class LiveService:
         from concurrent.futures import ThreadPoolExecutor
         from sp1_vision import ball_pair
         self.threads = ThreadPoolExecutor(2)        # the two cameras' crops of a period
+        from concurrent.futures import ProcessPoolExecutor
+        self.cone_pool = ProcessPoolExecutor(3, mp_context=ctx)   # cone fits off the loop
         self.bounds = ball_pair.radius_bounds_px(self.rig)
         self.prep = None
         self.state = OFFLINE
@@ -409,7 +411,8 @@ class LiveService:
         self.tracking = {"t_cand": t_cand, "mode": self.mode or "full", "prep": self.prep,
                          "tr": None, "base": None, "k_done": None, "grays": {}, "rays": [],
                          "refused": 0, "seeded": False, "started": time.monotonic(),
-                         "lag_s": 0.0, "work_s": 0.0}
+                         "lag_s": 0.0, "work_s": 0.0,
+                         "cones": fast_analysis.ConeWorkers(getattr(self, "cone_pool", None))}
 
     def _track_step(self):
         ctx = self.tracking
@@ -475,21 +478,30 @@ class LiveService:
                 ctx["grays"][(cam, k)] = img
         for cam, kk, t, c in tr.update(k, cands):
             g = ctx["grays"].get((cam, kk))
-            o = None if g is None else fast_analysis.cone_ray(self.rig, cam, g, c, t, kk)
-            if o is None:
+            if g is None:
                 ctx["refused"] += 1
             else:
-                ctx["rays"].append(o)
-                if hasattr(tr, "set_ray"):
-                    tr.set_ray(kk, cam, o.origin, o.direction)
+                ctx["cones"].submit(self.rig, cam, g, c, t, kk)
+        self._take_cones(ctx, ctx["cones"].ready())
         if tr.state != "seeking":
             # while seeking every frame is kept: a confirmed seed backfills
             # the periods before it
             for key in [key for key in ctx["grays"] if key[1] < k - 2]:
                 del ctx["grays"][key]
 
+    def _take_cones(self, ctx, done):
+        tr = ctx["tr"]
+        for cam, kk, t, c, o in done:
+            if o is None:
+                ctx["refused"] += 1
+            else:
+                ctx["rays"].append(o)
+                if hasattr(tr, "set_ray"):
+                    tr.set_ray(kk, cam, o.origin, o.direction)
+
     def _finish_shot(self, ctx):
         tr, prep, t_cand = ctx["tr"], ctx["prep"], ctx["t_cand"]
+        self._take_cones(ctx, ctx["cones"].wait_all())
         try:
             self.cams.disarm()
         except Exception as e:      # noqa: BLE001 - a serial timeout: the keepalive stops the strobe
@@ -563,6 +575,7 @@ class LiveService:
             self.cams.close()
             self.pool.terminate()
             self.threads.shutdown(wait=False)
+            self.cone_pool.shutdown(wait=False)
             led("on")
             write_live_state(LIVE_STATE_PATH, {"state": OFFLINE, "mode": None,
                                                "cameras_held": False, "last_shot": self.last_shot})

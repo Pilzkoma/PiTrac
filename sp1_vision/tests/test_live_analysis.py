@@ -249,12 +249,25 @@ class FastReplayHelpers(unittest.TestCase):
                 return True
 
         seen = []
+
+        class Recorder(object):
+            def __init__(self, executor=None):
+                pass
+
+            def submit(self, rig, cam, gray, c, t, k):
+                seen.append((cam, k, gray is not None))
+
+            def ready(self):
+                return []
+
+            def wait_all(self):
+                return []
+
         prep = type("P", (), {"rest_xyz": np.zeros(3), "rest_refined": True, "rest_note": "x",
                               "t_p": 9.5, "cost_s": 0.1, "ref": lambda self, cam: None})()
         with mock.patch.object(fast_track, "Tracker", Late), \
                 mock.patch.object(fast_track, "crop_candidates", lambda *a: []), \
-                mock.patch.object(fast_analysis, "cone_ray",
-                                  lambda rig, cam, gray, c, t, k: seen.append((cam, k, gray is not None))), \
+                mock.patch.object(fast_analysis, "ConeWorkers", Recorder), \
                 mock.patch.object(fast_analysis, "finish",
                                   lambda *a: {"status": "rejected: x", "track": None, "launch": None,
                                               "components": None, "timing": {}, "tracker": {}}):

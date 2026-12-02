@@ -181,7 +181,7 @@ def _armed_loop(rig, got, on_impact):
 
 # ---- the fast path ------------------------------------------------------------
 
-def fast_shot(rig, floor, info, got, prep, t_cand, mode):
+def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
     """The live fast path on one candidate (recording time t_cand): periods
     from shot_times.period_grid over the frames from t_cand -
     strobe_spin.FLIGHT_FROM_S, each decoded, cropped (tracker.boxes),
@@ -207,6 +207,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
     low, high = ball_pair.radius_bounds_px(rig)
     clock, lag, last_arrival = t_cand, 0.0, t_cand
     grays, rays, refused = {}, [], 0
+    cones = fast_analysis.ConeWorkers(cone_executor)
     for k, i1, i2 in grid:
         if tr.state == "done":
             break
@@ -232,7 +233,11 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
         a = time.perf_counter()
         for cam, kk, t, c in accepted:
             g = grays.get((cam, kk))
-            o = None if g is None else fast_analysis.cone_ray(rig, cam, g, c, t, kk)
+            if g is None:
+                refused += 1
+            else:
+                cones.submit(rig, cam, g, c, t, kk)
+        for cam, kk, t, c, o in cones.ready():
             if o is None:
                 refused += 1
             else:
@@ -250,6 +255,14 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
         last_arrival = arrival
     tr.stop("frames ended")
     a = time.perf_counter()
+    for cam, kk, t, c, o in cones.wait_all():
+        if o is None:
+            refused += 1
+        else:
+            rays.append(o)
+    timing["cone_wait"] = time.perf_counter() - a
+    clock += timing["cone_wait"]
+    a = time.perf_counter()
     res = fast_analysis.finish(rays, refused, prep.rest_xyz, prep.rest_refined, t_cand - base,
                                floor, tr.verdict)
     timing["finish"] = time.perf_counter() - a
@@ -263,6 +276,19 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
     timing.update(latency_s=clock - t_cand, lag_s=lag, end_s=last_arrival - t_cand,
                   prep_age_s=t_cand - prep.t_p, prep_cost_s=prep.cost_s)
     return res, timing
+
+
+CONE_WORKERS = 3          # the live service's cone-fit worker processes
+
+
+def cone_executor():
+    """The worker processes the live service fits cones in (fork, POSIX);
+    None elsewhere (the fits then run in the caller)."""
+    if os.name != "posix":
+        return None
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    return ProcessPoolExecutor(CONE_WORKERS, mp_context=multiprocessing.get_context("fork"))
 
 
 def fast_replay(rec_dir, mode=None, compare=False, out=print):
@@ -289,6 +315,7 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
     t = strobe_shot.REFERENCE_SKIP_S
     t_end = got[1][-1][0]
     preps = {}
+    executor = cone_executor()
     while t < t_end:
         t1, b1 = strobe_event.nearest(got[1], t)
         t2, b2 = strobe_event.nearest(got[2], t1)
@@ -326,7 +353,7 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
                 * fast_analysis.PREP_REFRESH_S
             if t_p not in preps:
                 preps[t_p] = fast_analysis.prepare(rig, got, t_p, ball.xyz_m)
-            res, timing = fast_shot(rig, floor, info, got, preps[t_p], ft, mode)
+            res, timing = fast_shot(rig, floor, info, got, preps[t_p], ft, mode, executor)
             ok, why = shot_message.sendable(res)
             s = {"n": len(shots) + 1, "t_cand": ft, "mode": mode, "status": res["status"],
                  "sendable": ok, "seeded": res["tracker"].get("seeded", False),
@@ -396,9 +423,10 @@ def _fast_line(s):
     tm = s["timing"]
     if tm:
         txt += "  | latency %.2f s lag %.2f end %.2f (decode %.2f crop %.2f track %.2f cone %.2f " \
-               "finish %.2f; prep %.2f s, age %.2f)" % (
+               "+%.2f finish %.2f; prep %.2f s, age %.2f)" % (
                    tm["latency_s"], tm["lag_s"], tm["end_s"], tm["decode"], tm["crop"],
-                   tm["track"], tm["cone"], tm["finish"], tm["prep_cost_s"], tm["prep_age_s"])
+                   tm["track"], tm["cone"], tm.get("cone_wait", 0.0), tm["finish"],
+                   tm["prep_cost_s"], tm["prep_age_s"])
     if "verdict" in s:
         txt += "  | %s %s" % (s["verdict"], s["why"])
     return txt
