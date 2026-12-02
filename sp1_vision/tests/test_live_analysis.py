@@ -213,6 +213,20 @@ class FastReplayHelpers(unittest.TestCase):
         d = {"status": "rejected: x", "launch": None, "components": None}
         self.assertEqual(live_replay.judge_fast(d, b)[0], "FAIL")
 
+    def test_slow_putts_are_judged_by_an_absolute_speed_limit(self):
+        """Owner 2026-12-02: 1 % of a 0.43 m/s putt is too tight; under
+        1 m/s the speed passes within 0.02 m/s."""
+        from sp1_vision import live_replay
+
+        def shot(v):
+            return {"status": "rolling: no spin for a rolling ball", "components": None,
+                    "launch": {"speed_mps": v, "launch_deg": 0.0, "direction_deg": 2.0}}
+        for judge in (live_replay.judge_fast, live_replay.judge):
+            self.assertEqual(judge(shot(0.421), shot(0.430))[0], "PASS")
+            self.assertEqual(judge(shot(0.405), shot(0.430))[0], "FAIL")
+            self.assertEqual(judge(shot(0.985), shot(1.000))[0], "FAIL")   # 1 m/s and up: 1 %
+            self.assertEqual(judge(shot(0.995), shot(1.000))[0], "PASS")
+
     def test_backfilled_periods_keep_their_frames(self):
         # 2026-12-02 Jetson: KeyError (2, 11) - the tracker's backfill
         # returned circles of periods whose frames fast_shot had dropped

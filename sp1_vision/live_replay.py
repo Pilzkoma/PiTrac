@@ -16,7 +16,7 @@ Latency = the mode's window + FRAME_LATENCY_S (the last frame's arrival) +
 the compute after the window (window + analyse). --compare also runs
 strobe_spin's analysis of the same impact on its full 0.6 s window and judges
 acceptance 1: same verdict (sendable or not, spin measured or not), speed
-within 1 %, launch angle and direction within 0.5 deg, spin within 3 %.
+within 1 % (under 1 m/s within 0.02 m/s), launch angle and direction within 0.5 deg, spin within 3 %.
 """
 
 import argparse
@@ -32,6 +32,8 @@ from sp1_vision import strobe_shot, strobe_spin  # noqa: E402
 
 FRAME_LATENCY_S = 0.02
 SPEED_TOL = 0.01
+SLOW_SPEED_MPS = 1.0      # reference speeds under this are judged by SLOW_SPEED_ABS_MPS
+SLOW_SPEED_ABS_MPS = 0.02  # (owner 2026-12-02: 1 % of a 0.43 m/s putt is too tight)
 ANGLE_TOL_DEG = 0.5
 SPIN_TOL = 0.03
 MATCH_TOL_S = 0.02        # a fast candidate and a reference impact are one event
@@ -53,6 +55,14 @@ def _first_at_or_after(frames, t):
     return len(frames)
 
 
+def speed_ok(a, b):
+    """Speed a against the reference b: within SPEED_TOL, or within
+    SLOW_SPEED_ABS_MPS when b is under SLOW_SPEED_MPS."""
+    if b < SLOW_SPEED_MPS:
+        return abs(a - b) <= SLOW_SPEED_ABS_MPS
+    return abs(a / b - 1.0) <= SPEED_TOL
+
+
 def judge(live, ref):
     """(verdict, why) of acceptance 1 for one shot."""
     ok_l, _ = shot_message.sendable(live)
@@ -63,7 +73,7 @@ def judge(live, ref):
         return "PASS", "not sent by either"
     a, b = live["launch"], ref["launch"]
     why = []
-    if abs(a["speed_mps"] / b["speed_mps"] - 1.0) > SPEED_TOL:
+    if not speed_ok(a["speed_mps"], b["speed_mps"]):
         why.append("speed %.3f vs %.3f" % (a["speed_mps"], b["speed_mps"]))
     for k in ("launch_deg", "direction_deg"):
         if abs(a[k] - b[k]) > ANGLE_TOL_DEG:
@@ -107,7 +117,7 @@ def judge_fast(live, ref):
         return "PASS", "not sent by either"
     a, b = live["launch"], ref["launch"]
     why = []
-    if abs(a["speed_mps"] / b["speed_mps"] - 1.0) > SPEED_TOL:
+    if not speed_ok(a["speed_mps"], b["speed_mps"]):
         why.append("speed %.3f vs %.3f" % (a["speed_mps"], b["speed_mps"]))
     for k in ("launch_deg", "direction_deg"):
         if abs(a[k] - b[k]) > ANGLE_TOL_DEG:
