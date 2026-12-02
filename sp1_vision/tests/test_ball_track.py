@@ -332,6 +332,44 @@ class TestFitTracked(AssocBase):
             bt.fit_tracked(obs, self.rest, 0.0, self.floor)
 
 
+class TestAnchoredAtRest(AssocBase):
+    """anchored_at_rest (fast path, owner 2026-12-02 step 2): the same path
+    refitted with the rest ball pinned at its launch instant."""
+
+    def putt(self, seed):
+        rng = np.random.RandomState(seed)
+        u = 0.45 * self.B[:, 0] + 0.04 * self.B[:, 1]
+
+        def path(t):
+            return self.rest + u * t - 0.4 * u * t * t
+        obs = []
+        for o in self.ball_obs(path, range(10, 31)):
+            a = np.cross(o.direction, rng.normal(size=3))
+            q = path(o.t) + 0.0006 * rng.randn() * a / np.linalg.norm(a)
+            obs.append(bt.Obs(o.t, o.cam, o.origin, q - o.origin, k=o.k))
+        return obs
+
+    def test_the_path_passes_through_the_rest_ball_at_launch(self):
+        f = self.floor.through(self.rest)
+        for seed in range(4):
+            obs = self.putt(seed)
+            tr = bt.fit_rolling(obs, 0.0, f, bt._size_weight(obs))
+            an = bt.anchored_at_rest(tr, obs, self.rest)
+            self.assertEqual((an.model, an.t_switch, an.free, an.t0),
+                             (tr.model, tr.t_switch, tr.free, tr.t0))
+            t_l = bt.launch(an, self.rest, chord=False)["t_s"]
+            self.assertLess(np.linalg.norm(an.position(t_l) - self.rest), 0.0005, seed)
+
+    def test_exact_rays_through_the_rest_ball_are_left_as_they_are(self):
+        f = self.floor.through(self.rest)
+        u = 0.45 * self.B[:, 0] + 0.04 * self.B[:, 1]
+        obs = self.ball_obs(lambda t: self.rest + u * t - 0.4 * u * t * t, range(10, 31))
+        tr = bt.fit_rolling(obs, 0.0, f, bt._size_weight(obs))
+        an = bt.anchored_at_rest(tr, obs, self.rest)
+        for t in (0.0, 0.1, 0.3):
+            self.assertLess(np.abs(an.position(t) - tr.position(t)).max(), 1e-6)
+
+
 class TestRollingPlaneFromRest(AssocBase):
     """2026-11-23, putt of 2026-11-18: the rest ball sat 3.5 mm off the plane
     of the 2026-11-11 floor attitude, and the rolling fit, held to that plane,

@@ -27,6 +27,7 @@ SEED_RESIDUAL_M = 0.002     # the seed's rays within this of the path from the r
 SEED_KEEP_PERIODS = 3       # a seed waits this many periods for its confirmation
 SEED_MAX_PENDING = 8
 LEAVE_FRACTION = 0.8        # a seed circle lies this many rest radii off the rest image
+CLEAR_FRACTION = 2.0        # ...a putt's, and every circle a putt's backfill takes: clear of it
 GATE_MIN_M = 0.010          # a pair within this of the prediction is the ball (plus the step's share)
 GATE_STEP_SHARE = 0.4
 RADIUS_TOL = 0.2            # a candidate's radius against the predicted one: a ball's own
@@ -429,11 +430,10 @@ class Tracker(object):
         """The periods before the seed, newest first, on the confirmed path:
         each camera's best circle on the prediction (the loose gate - the
         path is not established yet), while the predicted ball lies at
-        least BACKFILL_FROM_M from the rest ball. A seed waits for 0.8 r of
-        image offset (~17 mm of roll for a putt); without these periods the
-        path missed the rest ball by more than CHORD_MAX_MISS_M and the putt
-        direction switched from the chord to the velocity (2026-11-29
-        putts, degrees apart). Returns the circles, also as rays."""
+        least BACKFILL_FROM_M from the rest ball (a putt's circles only
+        clear of the rest image, _clear). A chip's seed waits for 0.8 r of
+        image offset; the periods before it put its direction right
+        (2026-11-29). Returns the circles, also as rays."""
         out = []
         for kk in sorted((kk for kk in self.seen if kk < k_seed), reverse=True):
             t1, t2, c1s, c2s = self.seen[kk]
@@ -442,7 +442,7 @@ class Tracker(object):
                 p = self.predict(t)
                 if float(np.linalg.norm(p - self.rest)) < BACKFILL_FROM_M:
                     continue
-                scored = [(self._on_prediction(cam, c, t), c) for c in cs]
+                scored = [(self._on_prediction(cam, c, t), c) for c in cs if self._clear(cam, c)]
                 scored = [x for x in scored if x[0] is not None]
                 if not scored:
                     continue
@@ -495,12 +495,26 @@ class Tracker(object):
                         best = (res, dict(h, tl=tl, x1=self.rest + v * (h["t1"] - tl)), xyz, c1, c2)
         return None if best is None else best[1:]
 
+    def _offset_r(self, cam, c):
+        """Circle c's distance from the rest ball's image in rest radii."""
+        uv = self._rest_uv[cam]
+        return float(np.hypot(c[0] - uv[0], c[1] - uv[1])) / self._rest_r[cam]
+
     def _left_spot(self, cam, c):
         """True when circle c lies at least LEAVE_FRACTION of the rest ball's
-        radius from its image: the depth of a seed is free, its image offset
-        in each camera is not."""
-        uv = self._rest_uv[cam]
-        return float(np.hypot(c[0] - uv[0], c[1] - uv[1])) >= LEAVE_FRACTION * self._rest_r[cam]
+        radius from its image (a putt's: CLEAR_FRACTION, _clear): the depth
+        of a seed is free, its image offset in each camera is not."""
+        return self._offset_r(cam, c) >= LEAVE_FRACTION and self._clear(cam, c)
+
+    def _clear(self, cam, c):
+        """False for a putt's circle overlapping the rest ball's image (owner
+        2026-12-02, step 2): the reference holds the rest ball, so the
+        difference of a ball still on it is a crescent and Hough circles
+        land 5-25 px off - a 0.46 m/s putt seeded at 4-5 m/s, others lost
+        their start (2026-11-27c). A putt spends 5-9 periods there, a chip
+        about one, so chips keep LEAVE_FRACTION. The launch track is pinned
+        to the rest ball instead (ball_track.anchored_at_rest)."""
+        return self.mode != "putt" or self._offset_r(cam, c) >= CLEAR_FRACTION
 
     def _seed_size(self, cam, c):
         """A seed circle near the rest ball's size (the marks give small

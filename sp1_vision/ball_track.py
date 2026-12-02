@@ -861,6 +861,38 @@ def fit_tracked(obs, rest_xyz, t_imp, floor):
     return tr, kept, info
 
 
+ANCHOR_WEIGHT = 30.0        # anchored_at_rest: the rest ball's rows against one ray's (metres both)
+ANCHOR_ROUNDS = 2
+
+
+def anchored_at_rest(track, obs, rest_xyz, weight=ANCHOR_WEIGHT, rounds=ANCHOR_ROUNDS):
+    """track refitted to obs with the rest ball pinned at the launch
+    instant (launch's closest approach, taken again after each round): its
+    model, switch, plane and t0 kept, three rows of weight x position minus
+    rest added to the fit's own.
+
+    Why (fast path, owner 2026-12-02 step 2): a putt's circles that overlap
+    its rest image are not tracked (crescent differences), so its rays start
+    ~45 mm out; extrapolated back, the free path missed the rest ball by
+    more than CHORD_MAX_MISS_M in 5 of 12 noisy synthetic putts and the
+    direction fell to the velocity, 5-20 deg off. Along the path the pin adds
+    nothing (the launch instant is free); across it, it holds the start at
+    the refined rest ball."""
+    rest = np.asarray(rest_xyz, float).reshape(3)
+    obs = list(obs)
+    a = _ObsArrays(obs)
+    w = _size_weight(obs)
+    tr = track
+    for _ in range(rounds):
+        tau = launch(tr, rest, chord=False)["t_s"] - tr.t0
+        A, b = _system(a, tr.model, tr.t0, tr.floor, w, tr.t_switch, tr.free)
+        D = _design(tr.model, tr.floor, tau, tr.tau_switch, tr.free)
+        base = _base(tr.model, tr.floor, tau, tr.free)
+        tr = Track(tr.model, _solve([A, weight * D], [b, weight * (rest - base)]),
+                   tr.t0, tr.floor, tr.t_switch, tr.free)
+    return tr
+
+
 def _rolling_chord(track, rest, t_l, v_l):
     """The floor-plane offset of the path from rest where it first lies
     LAUNCH_CHORD_M away, searched forward from t_l (0.1 ms grid, vectorised)

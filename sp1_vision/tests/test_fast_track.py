@@ -324,19 +324,24 @@ class TrackerScenes(unittest.TestCase):
         self.assertNotIn(2, [cam for cam, _, _, _ in acc], acc)
         self.assertIn(1, [cam for cam, _, _, _ in acc], acc)
 
-    def test_a_putt_seeded_late_gets_its_early_periods_back(self):
-        # 2026-11-29 putts: the seed waits for 0.8 r of image offset (~17 mm
-        # of roll); without the periods before it the path missed the rest
-        # ball by more than CHORD_MAX_MISS_M and the direction switched from
-        # the chord to the velocity - degrees apart
-        path = self.roll(0.30)
+    def test_a_putt_takes_no_circle_overlapping_its_rest_image(self):
+        # owner 2026-12-02 ("hier ist mein okay", step 2): while a slow putt
+        # overlaps its own rest image in the reference its difference is a
+        # crescent, Hough circles land 5-25 px off and seeded a 0.46 m/s
+        # putt at 4-5 m/s (2026-11-27c); a putt's circles count from two
+        # rest radii out (the launch track is pinned to the rest ball
+        # instead, fast_analysis.finish)
+        path = self.roll(0.5)
         tr, got, truth = self.run_tracker(path, 30, mode="putt")
+        self.assertEqual(tr.state, "tracking")
+        for (cam, k), c in got.items():
+            (ru, rv), _ = rest_ball._project(self.rig, cam, self.rest)
+            r = rest_ball._expected_radius(self.rig, self.rest)[cam]
+            self.assertGreaterEqual(np.hypot(c[0] - ru, c[1] - rv), 2.0 * r, (cam, k, c))
+            u, v = truth[(cam, k)]
+            self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (cam, k, c, (u, v)))
         first = min(k for _, k in got)
-        self.assertLess(self.moved(path, first, 1), 0.012,
-                        "first accepted period %d, moved %.1f mm" % (first, 1000 * self.moved(path, first, 1)))
-        for key, c in got.items():
-            u, v = truth[key]
-            self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
+        self.assertLess(self.moved(path, first, 1), 0.06, first)
 
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()
