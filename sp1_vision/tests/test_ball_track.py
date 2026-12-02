@@ -688,11 +688,12 @@ class TestLaunch(AssocBase):
         self.assertEqual(L["launch_deg"], 0.0)
 
     def _curving_putt(self, lat_w):
-        # leaves the rest ball along B[:,0] at 0.5 m/s, braking 2 m/s^2,
-        # and drifts sideways lat_w * tau^2 (the fitted sliding phase)
+        # leaves the rest ball along B[:,0] at 0.5 m/s, braking 1 m/s^2
+        # (stops 125 mm on, past the chord), and drifts sideways
+        # lat_w * tau^2 (the fitted sliding phase)
         f = self.floor
         qr = self.B.T @ (self.rest - f.roll_plane_point())
-        params = np.array([qr[0], qr[1], 0.5, 0.0, -1.0, lat_w])
+        params = np.array([qr[0], qr[1], 0.5, 0.0, -0.5, lat_w])
         return bt.Track("rolling", params, 0.0, f)
 
     def _chord_deg(self, tr, chord_m):
@@ -715,6 +716,17 @@ class TestLaunch(AssocBase):
         self.assertAlmostEqual(L["direction_deg"], want, delta=0.05)
         # and not the velocity at the start (heading 0 there)
         self.assertGreater(abs(want), 1.0)
+
+    def test_the_chord_reaches_80_mm(self):
+        # 2026-12-02 (owner: "alles was uns voran bringt"): over 40 mm the
+        # fast path and the reference read putts up to 1.34 deg apart from
+        # rays 0.1-0.2 mm apart, and the reference itself moved up to 1 deg
+        # between 40 and 80 mm; over 80 mm the two agree within 0.39 deg
+        # (13 bench putts), and a 0.4 m/s putt still covers it in 0.3 s
+        self.assertEqual(bt.LAUNCH_CHORD_M, 0.08)
+        tr = self._curving_putt(0.2)
+        L = bt.launch(tr, self.rest)
+        self.assertAlmostEqual(L["direction_deg"], self._chord_deg(tr, 0.08), delta=0.05)
 
     def test_rolling_velocity_points_along_the_chord(self):
         tr = self._curving_putt(-0.2)

@@ -628,7 +628,8 @@ def print_shot(n, res):
     if tr_.model == "rolling":
         print("    (rolling: launch read from the %s fit, direction from the %s)" % (
             "plane" if getattr(tr_, "free", False) else "track's",
-            "line from the rest ball 40 mm on" if la.get("direction_from") == "chord"
+            "line from the rest ball %.0f mm on" % (1000 * ball_track.LAUNCH_CHORD_M)
+            if la.get("direction_from") == "chord"
             else "fitted velocity"))
     print("     t ms  cam   k  LOO mm  image                               spin")
     for im in res["images"]:

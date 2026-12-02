@@ -539,7 +539,10 @@ PERIOD_S = 0.01
 # A rolling start's direction: the line from the rest ball to the path this
 # far on in the floor (launch). 2026-11-27c putts, precise rest: the chord
 # settles within 1-2 deg from 30 mm on; 0.3 mm across at 40 mm is 0.4 deg.
-LAUNCH_CHORD_M = 0.04
+# 40 -> 80 mm 2026-12-02: the fast path and the reference read putts up to
+# 1.34 deg apart over 40 mm (rays 0.1-0.2 mm apart), within 0.39 deg over
+# 80 mm (13 bench putts); a 0.4 m/s putt covers 80 mm in its 0.3 s.
+LAUNCH_CHORD_M = 0.08
 CHORD_SEARCH_S = 1.0
 # The chord is drawn only from a rest ball the path actually starts at: with
 # the cone-fit rest the 2026-11-27c putts started 0.2-1.6 mm from it; a path
