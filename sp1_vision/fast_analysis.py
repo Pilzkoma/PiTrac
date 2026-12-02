@@ -187,12 +187,7 @@ def finish(rays, n_refused, rest_xyz, rest_refined, t_imp, floor, tracker_verdic
     fine, passing, rms, n_flagged = strobe_spin.trajectory(images, [im["_ray"] for im in images],
                                                            track, track.floor)
     t2 = time.monotonic()
-    lt = strobe_spin.launch_track(fine, passing)
-    if rest_refined and lt.model == "rolling" and len(passing) >= ball_track.MIN_KEPT:
-        # a putt is tracked from two rest radii out (fast_track
-        # CLEAR_FRACTION): its launch track is pinned to the rest ball
-        lt = ball_track.anchored_at_rest(lt, passing, rest)
-    launch = ball_track.launch(lt, rest, chord=rest_refined)
+    launch = ball_track.launch(strobe_spin.launch_track(fine, passing), rest, chord=rest_refined)
     t3 = time.monotonic()
     out.update(track=fine, launch=launch, n_track_rays=len(passing), across_rms_mm=rms,
                images=images, model=info["model"], landed_at=info["landed_at"])

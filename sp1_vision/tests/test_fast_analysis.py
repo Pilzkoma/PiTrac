@@ -158,48 +158,6 @@ class Rendered(unittest.TestCase):
         self.assertTrue(res["status"].startswith("rejected: launch speed"), res["status"])
         self.assertNotIn("trajectory", res["timing"])
 
-    def putt_rays(self, seed, sigma, k0=10, k1=31):
-        """A 0.45 m/s putt 5 deg off the first floor axis, first seen ~45 mm
-        out (two radii: its circles overlapping the rest image are not
-        tracked), each ray sigma off across at random."""
-        rng = np.random.RandomState(seed)
-        B = self.floor.basis()
-        e = math.cos(math.radians(5.0)) * B[:, 0] + math.sin(math.radians(5.0)) * B[:, 1]
-        c2 = stereo_geometry.camera2_centre_in_camera1(self.rig)
-        rays = []
-        for k in range(k0, k1):
-            for cam, origin in ((1, np.zeros(3)), (2, c2)):
-                t = self.t_of(k, cam)
-                tau = max(0.0, t + 0.002)
-                p = self.rest + e * (0.45 * tau - 0.4 * tau * tau)
-                d = (p - origin) / np.linalg.norm(p - origin)
-                a = np.cross(d, rng.normal(size=3))
-                q = p + sigma * rng.randn() * a / np.linalg.norm(a)
-                rays.append(ball_track.Obs(t, cam, origin, q - origin, k=k,
-                                           ref=(cam, k, (0.0, 0.0, 40.0))))
-        return rays
-
-    def test_a_putt_seen_from_two_radii_out_keeps_the_chord(self):
-        # owner 2026-12-02 ("hier ist mein okay", step 2): without the
-        # crescent images the free path, extrapolated ~45 mm back, missed
-        # the rest ball by more than CHORD_MAX_MISS_M in 5 of 12 noisy
-        # putts and the direction fell to the velocity, 5-20 deg off; the
-        # launch track pinned to the rest ball keeps it on the chord
-        truth = fast_analysis.finish(self.putt_rays(0, 0.0), 0, self.rest, True,
-                                     self.t_of(0, 1), self.floor, ("track", []))["launch"]
-        judged = 0
-        for seed in range(8):
-            res = fast_analysis.finish(self.putt_rays(seed, 0.0006), 0, self.rest, True,
-                                       self.t_of(0, 1), self.floor, ("track", []))
-            if res["status"].startswith("rejected"):
-                continue        # the centre check (noise) - nothing is sent
-            judged += 1
-            la = res["launch"]
-            self.assertEqual(la["direction_from"], "chord", (seed, res["status"]))
-            self.assertLess(abs(la["direction_deg"] - truth["direction_deg"]), 1.5,
-                            (seed, la["direction_deg"], truth["direction_deg"]))
-        self.assertGreaterEqual(judged, 4)
-
     def test_result_json_is_plain(self):
         path, _, _ = self.chip_path()
         rays, refused, tr = self.track(path, 12, "short")
