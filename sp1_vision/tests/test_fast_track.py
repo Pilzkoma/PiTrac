@@ -470,6 +470,20 @@ class TrackerScenes(unittest.TestCase):
         self.assertGreaterEqual(t_end, 0.30 - 1e-9)
         self.assertLess(t_end, 0.30 + PERIOD + 1e-9)
 
+    def test_a_fast_putt_is_tracked_up_to_0_2_s_longer(self):
+        # 2026-12-02, putts_fast at 82.2 s (1.26 m/s): read over 0.31 s the
+        # speed was 2.8 % above the reference's 0.41 s; owner: a fast putt
+        # may take longer, by 0.2 s at most
+        self.assertEqual(fast_track.CAP_FAST_PUTT_S, 0.50)
+        self.assertEqual(fast_track.max_cap_s("putt"), 0.50)
+        self.assertEqual(fast_track.max_cap_s("full"), fast_track.CAP_S["full"])
+        path = self.roll(fast_track.FAST_PUTT_MPS + 0.1)
+        tr, got, _ = self.run_tracker(path, 100, mode="putt")
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        t_end = self.t_of(tr.last_k, 1) - self.t_of(0, 1)
+        self.assertGreater(t_end, 0.30 + PERIOD, tr.ended_by)
+        self.assertLess(t_end, 0.50 + PERIOD + 1e-9)
+
 
 if __name__ == "__main__":
     unittest.main()

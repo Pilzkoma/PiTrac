@@ -204,7 +204,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
     period's arrival - t_cand), stage sums}."""
     from sp1_vision import fast_analysis, fast_track, strobe_capture as sc
     per = strobe_spin.period_s(info)
-    t_to = t_cand + fast_track.CAP_S.get(mode, fast_track.CAP_S["full"]) + 0.05
+    t_to = t_cand + fast_track.max_cap_s(mode) + 0.05
     win = dict((n, [(t, b) for t, b in got[n] if t_cand - strobe_spin.FLIGHT_FROM_S <= t < t_to])
                for n in (1, 2))
     timing = {"decode": 0.0, "crop": 0.0, "track": 0.0, "cone": 0.0, "finish": 0.0}

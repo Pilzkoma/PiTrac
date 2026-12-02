@@ -14,6 +14,9 @@ from sp1_vision import triangulate
 
 CAP_S = {"putt": 0.30, "short": 0.25, "full": 0.25}       # tracking ends this long after the candidate
 # (putt 0.6 -> 0.3 s 2026-12-02: putts judged within 0.02 m/s under 1 m/s; 1.5 s median latency)
+CAP_FAST_PUTT_S = 0.50      # ...but a putt still faster than FAST_PUTT_MPS at its cap runs on to this
+FAST_PUTT_MPS = 0.75        # (owner 2026-12-02: 0.2 s longer at most; a 1 m/s putt is ~0.8 at 0.3 s,
+                            # and 1.26 m/s read over 0.31 s was 2.8 % off the reference's 0.41 s)
 START_S = {"putt": 0.15, "short": 0.06, "full": 0.06}     # a ball must have left the rest spot by then
 TOP_SPEED_MPS = {"putt": 3.0, "short": 30.0, "full": 30.0}  # how far the seek crops reach
 LOST_AFTER = 3              # periods without the ball after MIN_TRACKED accepted periods
@@ -48,6 +51,13 @@ BACKFILL_FROM_M = 0.25 * BALL_R_M  # earlier periods are searched while the ball
 
 CLEAR_MARGIN = 1.1          # CropReference.clear_ball: the rest disc out to this x r (1.3 was worse)
 CLEAR_RING = (1.25, 1.6)    # ...filled with the median of this ring
+
+
+def max_cap_s(mode):
+    """The longest a tracker in this mode may run after its candidate (the
+    frame window and the stall watchdog)."""
+    cap = CAP_S.get(mode, CAP_S["full"])
+    return max(cap, CAP_FAST_PUTT_S) if mode == "putt" else cap
 
 
 def clip_box(u, v, half, shape):
@@ -209,8 +219,9 @@ class Tracker(object):
     nearest the prediction).
 
     Ends: LOST_AFTER periods without the ball once tracking, both
-    predictions outside the images, CAP_S after the candidate, or still
-    seeking at START_S. The verdict: a track with at least
+    predictions outside the images, CAP_S after the candidate (a putt
+    still faster than FAST_PUTT_MPS: CAP_FAST_PUTT_S), NOISE_CIRCLES
+    exceeded in a crop, or still seeking at START_S. The verdict: a track with at least
     strobe_spin.MIN_TRACK_OBS images, else no shot.
     """
 
@@ -681,10 +692,16 @@ class Tracker(object):
             return
         if self.misses >= LOST_AFTER:
             self._finish("lost")
-        elif since >= CAP_S[self.mode] - 1e-9:
+        elif since >= self._cap_s() - 1e-9:
             self._finish("cap")
         elif all(self._outside(cam, self.t_of(k + 1, cam)) for cam in (1, 2)):
             self._finish("left the image")
+
+    def _cap_s(self):
+        cap = CAP_S[self.mode]
+        if self.mode == "putt" and float(np.linalg.norm(self._line_velocity())) > FAST_PUTT_MPS:
+            return CAP_FAST_PUTT_S
+        return cap
 
     def _outside(self, cam, t):
         p = self.predict(t)

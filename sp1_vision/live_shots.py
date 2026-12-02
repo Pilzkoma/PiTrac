@@ -446,7 +446,7 @@ class LiveService:
                 if tr.state == "done":
                     break
         tr = ctx["tr"]
-        cap = fast_track.CAP_S.get(ctx["mode"], fast_track.CAP_S["full"])
+        cap = fast_track.max_cap_s(ctx["mode"])
         if time.monotonic() - ctx["started"] > cap + TRACK_STALL_S:
             if tr is None:
                 self.tracking = None
