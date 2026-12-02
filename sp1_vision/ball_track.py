@@ -230,40 +230,75 @@ def _base(model, floor, tau, free=False):
 
 def _solve(rows, rhs):
     A = np.vstack(rows)
-    if A.shape[0] < A.shape[1] or np.linalg.matrix_rank(A) < A.shape[1]:
+    if A.shape[0] < A.shape[1]:
+        raise ValueError("rank-deficient system: %d rows for %d unknowns"
+                         % (A.shape[0], A.shape[1]))
+    # lstsq's rank with rcond=None counts the singular values above
+    # eps * max(M, N) * s_max - matrix_rank's own tolerance - so one SVD
+    # decides both (2026-12-02: the second SVD was a sixth of a putt's fits)
+    x, _res, rank, _sv = np.linalg.lstsq(A, np.concatenate(rhs), rcond=None)
+    if rank < A.shape[1]:
         raise ValueError("rank-deficient system: %d independent rows for %d "
-                         "unknowns" % (np.linalg.matrix_rank(A), A.shape[1]))
-    return np.linalg.lstsq(A, np.concatenate(rhs), rcond=None)[0]
+                         "unknowns" % (rank, A.shape[1]))
+    return x
+
+
+class _ObsArrays(object):
+    """An observation list as arrays, built once for the many fits of one
+    list (fit_rolling's switch scan, the leave-one-out refits)."""
+
+    def __init__(self, obs):
+        obs = list(obs)
+        self.n = len(obs)
+        self.t = np.array([o.t for o in obs])
+        self.cams = [o.cam for o in obs]
+        self.dirs = np.array([o.direction for o in obs]).reshape(-1, 3)
+        self.origins = np.array([o.origin for o in obs]).reshape(-1, 3)
+        self.ranges = np.array([np.nan if o.range_m is None else o.range_m for o in obs])
+        self.Pm = np.eye(3)[None, :, :] - self.dirs[:, :, None] * self.dirs[:, None, :]
+
+    def without(self, i):
+        out = _ObsArrays.__new__(_ObsArrays)
+        keep = np.arange(self.n) != i
+        out.n = self.n - 1
+        out.t, out.dirs, out.origins = self.t[keep], self.dirs[keep], self.origins[keep]
+        out.ranges, out.Pm = self.ranges[keep], self.Pm[keep]
+        out.cams = [c for j, c in enumerate(self.cams) if j != i]
+        return out
+
+    def size_weight(self):
+        return SIZE_WEIGHT if len(set(self.cams)) == 1 else 0.0
 
 
 def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None,
               free=False):
+    return _fit_arrays(obs if isinstance(obs, _ObsArrays) else _ObsArrays(obs),
+                       model, t0, floor, size_weight, t_switch, free)
+
+
+def _fit_arrays(a, model, t0, floor, size_weight, t_switch, free):
     _check(model)
     if t_switch is not None and model != "rolling":
         raise ValueError("a switch belongs to the rolling model only")
     _n_params(model, t_switch, free)
     tau_s = None if t_switch is None else t_switch - t0
-    obs = list(obs)
-    if not obs:
+    if a.n == 0:
         raise ValueError("rank-deficient system: no observations")
     # all observations at once (2026-12-02: one call per observation was
     # most of a putt's 26 s on the Jetson); the same rows as before
-    taus = np.array([o.t - t0 for o in obs])
+    taus = a.t - t0
     D = _designs(model, floor, taus, tau_s, free)               # (n, 3, P)
     base = _bases(model, floor, taus, free)                     # (n, 3)
-    dirs = np.array([o.direction for o in obs])
-    origins = np.array([o.origin for o in obs])
-    Pm = np.eye(3)[None, :, :] - dirs[:, :, None] * dirs[:, None, :]
-    rows = [np.einsum("nij,njk->nik", Pm, D).reshape(-1, D.shape[2])]
-    rhs = [np.einsum("nij,nj->ni", Pm, origins - base).reshape(-1)]
+    rows = [np.einsum("nij,njk->nik", a.Pm, D).reshape(-1, D.shape[2])]
+    rhs = [np.einsum("nij,nj->ni", a.Pm, a.origins - base).reshape(-1)]
     if size_weight > 0:
-        sized = [i for i, o in enumerate(obs) if o.range_m is not None]
-        if sized:
-            dM = np.einsum("nj,njk->nk", dirs[sized], D[sized])
+        sized = np.nonzero(~np.isnan(a.ranges))[0]
+        if len(sized):
+            dM = np.einsum("nj,njk->nk", a.dirs[sized], D[sized])
             rows.append(size_weight * dM)
-            rhs.append(size_weight * (np.einsum("nj,nj->n", dirs[sized],
-                                                origins[sized] - base[sized])
-                                      + np.array([obs[i].range_m for i in sized])))
+            rhs.append(size_weight * (np.einsum("nj,nj->n", a.dirs[sized],
+                                                a.origins[sized] - base[sized])
+                                      + a.ranges[sized]))
     return Track(model, _solve(rows, rhs), t0, floor, t_switch, free)
 
 
@@ -350,13 +385,14 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT, free=False):
     if len(periods) >= 2 * MIN_PHASE_PERIODS:
         lo = first[periods[MIN_PHASE_PERIODS - 1]]
         hi = first[periods[-MIN_PHASE_PERIODS]]
+        arr = _ObsArrays(obs)
         for ts in np.arange(lo, hi, SWITCH_STEP_S):
             try:
-                tr = fit_track(obs, "rolling", t0, floor, size_weight, float(ts),
+                tr = fit_track(arr, "rolling", t0, floor, size_weight, float(ts),
                                free)
             except ValueError:
                 continue
-            rss = float(np.sum(across_residuals_m(tr, obs) ** 2))
+            rss = float(np.sum(_across_arrays(tr, arr) ** 2))
             if best is None or rss < best[0]:
                 best = (rss, tr)
     one = fit_track(obs, "rolling", t0, floor, size_weight, free=free)
@@ -371,12 +407,16 @@ def across_residuals_m(track, obs):
     obs = list(obs)
     if not obs:
         return np.zeros(0)
-    taus = np.array([o.t - track.t0 for o in obs])
+    return _across_arrays(track, _ObsArrays(obs))
+
+
+def _across_arrays(track, a):
+    taus = a.t - track.t0
     pos = _bases(track.model, track.floor, taus, track.free) + np.einsum(
         "nik,k->ni", _designs(track.model, track.floor, taus, track.tau_switch, track.free),
         track.params)
-    r = pos - np.array([o.origin for o in obs])
-    d = np.array([o.direction for o in obs])
+    r = pos - a.origins
+    d = a.dirs
     return np.linalg.norm(r - np.einsum("ni,ni->n", r, d)[:, None] * d, axis=1)
 
 
@@ -385,10 +425,11 @@ def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):
     refit follows R5 as every other fit does (_size_weight of its own obs):
     the size term only when those come from one camera (ruling R17)."""
     obs = list(obs)
+    arr = _ObsArrays(obs)
     out = []
     for i, o in enumerate(obs):
-        rest = obs[:i] + obs[i + 1:]
-        tr = fit_track(rest, model, t0, floor, _size_weight(rest), t_switch,
+        rest = arr.without(i)
+        tr = fit_track(rest, model, t0, floor, rest.size_weight(), t_switch,
                        free)
         out.append(across_residuals_m(tr, [o])[0])
     return np.array(out)
