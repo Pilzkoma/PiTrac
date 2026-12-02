@@ -277,6 +277,14 @@ def fit_track(obs, model, t0, floor, size_weight=SIZE_WEIGHT, t_switch=None,
 
 
 def _fit_arrays(a, model, t0, floor, size_weight, t_switch, free):
+    A, b = _system(a, model, t0, floor, size_weight, t_switch, free)
+    return Track(model, _solve([A], [b]), t0, floor, t_switch, free)
+
+
+def _system(a, model, t0, floor, size_weight, t_switch, free):
+    """(A, b) of the least-squares fit: three rows per observation (its
+    across projection), then one size row per observation with a range
+    when size_weight > 0."""
     _check(model)
     if t_switch is not None and model != "rolling":
         raise ValueError("a switch belongs to the rolling model only")
@@ -299,7 +307,23 @@ def _fit_arrays(a, model, t0, floor, size_weight, t_switch, free):
             rhs.append(size_weight * (np.einsum("nj,nj->n", a.dirs[sized],
                                                 a.origins[sized] - base[sized])
                                       + a.ranges[sized]))
-    return Track(model, _solve(rows, rhs), t0, floor, t_switch, free)
+    return np.vstack(rows), np.concatenate(rhs)
+
+
+def _solve_many(As, bs, m_rows):
+    """lstsq on a stack of systems As (k, M, P), bs (k, M) at once, through
+    one batched SVD; m_rows: each system's real row count (rows of zeros
+    stand in for left-out observations - they change neither the solution
+    nor the singular values). The rank is lstsq's with rcond=None, the
+    singular values above eps * max(M, P) * s_max. Returns (x (k, P),
+    full_rank (k,) bool); x of a rank-deficient system is meaningless."""
+    k, M, P = As.shape
+    U, sv, Vt = np.linalg.svd(As, full_matrices=False)
+    tol = np.finfo(float).eps * np.maximum(np.asarray(m_rows, float), P) * sv[:, 0]
+    full = (sv > tol[:, None]).all(axis=1) & (np.asarray(m_rows) >= P)
+    sv = np.where(full[:, None], sv, 1.0)
+    y = np.einsum("kmp,km->kp", U, bs) / sv
+    return np.einsum("kqp,kq->kp", Vt, y), full
 
 
 def fit_points(times, xyz, model, t0, floor, t_switch=None, free=False):
@@ -385,22 +409,51 @@ def fit_rolling(obs, t0, floor, size_weight=SIZE_WEIGHT, free=False):
     if len(periods) >= 2 * MIN_PHASE_PERIODS:
         lo = first[periods[MIN_PHASE_PERIODS - 1]]
         hi = first[periods[-MIN_PHASE_PERIODS]]
-        arr = _ObsArrays(obs)
-        for ts in np.arange(lo, hi, SWITCH_STEP_S):
-            try:
-                tr = fit_track(arr, "rolling", t0, floor, size_weight, float(ts),
-                               free)
-            except ValueError:
-                continue
-            rss = float(np.sum(_across_arrays(tr, arr) ** 2))
-            if best is None or rss < best[0]:
-                best = (rss, tr)
+        best = _switch_scan(_ObsArrays(obs), t0, floor, size_weight, free,
+                            np.arange(lo, hi, SWITCH_STEP_S))
     one = fit_track(obs, "rolling", t0, floor, size_weight, free=free)
     if best is None:
         return one
     rss1 = float(np.sum(across_residuals_m(one, obs) ** 2))
     f = _switch_f(rss1, best[0], len(obs), len(one.params), len(best[1].params))
     return best[1] if f is not None and f > SWITCH_F_MIN else one
+
+
+def _switch_scan(a, t0, floor, size_weight, free, switches):
+    """The switch scan in one batched solve (2026-12-02: one lstsq per
+    switch was most of a slow putt's finish): (rss, Track) of the switch
+    with the smallest across residuals, the first one on a tie, or None.
+    Only the switch columns differ between the systems: the term
+    max(0, tau - tau_switch)^2 times the basis."""
+    if len(switches) == 0:
+        return None
+    A, b = _system(a, "rolling", t0, floor, size_weight, float(switches[0]), free)
+    B = np.eye(3) if free else floor.basis()
+    q = B.shape[1]
+    taus = a.t - t0
+    F = np.maximum(0.0, taus[None, :] - (np.asarray(switches, float) - t0)[:, None]) ** 2
+    PB = np.einsum("nij,jk->nik", a.Pm, B)                      # (n, 3, q)
+    As = np.repeat(A[None, :, :], len(switches), axis=0)
+    As[:, :3 * a.n, -q:] = (F[:, :, None, None] * PB[None]).reshape(len(switches), 3 * a.n, q)
+    sized = np.nonzero(~np.isnan(a.ranges))[0] if size_weight > 0 else np.zeros(0, int)
+    if len(sized):
+        dB = a.dirs[sized] @ B                                  # (s, q)
+        As[:, 3 * a.n:, -q:] = size_weight * F[:, sized, None] * dB[None]
+    X, full = _solve_many(As, np.repeat(b[None, :], len(switches), axis=0),
+                          np.full(len(switches), A.shape[0]))
+    if not full.any():
+        return None
+    # positions of every observation under every switch's fit
+    D0 = _designs("rolling", floor, taus, None, free)          # (n, 3, P - q)
+    base = _bases("rolling", floor, taus, free)
+    pos = base[None] + np.einsum("nik,sk->sni", D0, X[:, :-q]) \
+        + F[:, :, None] * np.einsum("ik,sk->si", B, X[:, -q:])[:, None, :]
+    r = pos - a.origins[None]
+    across = r - np.einsum("sni,ni->sn", r, a.dirs)[:, :, None] * a.dirs[None]
+    rss = np.sum(across ** 2, axis=(1, 2))
+    rss = np.where(full, rss, np.inf)
+    j = int(np.argmin(rss))
+    return float(rss[j]), Track("rolling", X[j], t0, floor, float(switches[j]), free)
 
 
 def across_residuals_m(track, obs):
@@ -426,13 +479,46 @@ def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):
     the size term only when those come from one camera (ruling R17)."""
     obs = list(obs)
     arr = _ObsArrays(obs)
-    out = []
-    for i, o in enumerate(obs):
-        rest = arr.without(i)
-        tr = fit_track(rest, model, t0, floor, rest.size_weight(), t_switch,
-                       free)
-        out.append(across_residuals_m(tr, [o])[0])
-    return np.array(out)
+    n = arr.n
+    if n == 0:
+        return np.zeros(0)
+    # R5 per refit: the size term only when the rest is one camera's
+    counts = {c: arr.cams.count(c) for c in set(arr.cams)}
+    weights = np.array([SIZE_WEIGHT if len([c for c, m in counts.items()
+                                            if m - (c == arr.cams[i]) > 0]) == 1 else 0.0
+                        for i in range(n)])
+    out = np.zeros(n)
+    taus = arr.t - t0
+    tau_s = None if t_switch is None else t_switch - t0
+    D = _designs(model, floor, taus, tau_s, free)
+    base = _bases(model, floor, taus, free)
+    for w in sorted(set(weights)):
+        idx = np.nonzero(weights == w)[0]
+        if n - 1 == 0:
+            raise ValueError("rank-deficient system: no observations")
+        A, b = _system(arr, model, t0, floor, w, t_switch, free)
+        sized = list(np.nonzero(~np.isnan(arr.ranges))[0]) if w > 0 else []
+        As = np.repeat(A[None], len(idx), axis=0)
+        bs = np.repeat(b[None], len(idx), axis=0)
+        m_rows = np.full(len(idx), A.shape[0])
+        for j, i in enumerate(idx):
+            # observation i out: its rows zeroed (3 across rows, its size row)
+            As[j, 3 * i:3 * i + 3] = 0.0
+            bs[j, 3 * i:3 * i + 3] = 0.0
+            m_rows[j] -= 3
+            if i in sized:
+                row = 3 * n + sized.index(i)
+                As[j, row] = 0.0
+                bs[j, row] = 0.0
+                m_rows[j] -= 1
+        X, full = _solve_many(As, bs, m_rows)
+        if not full.all():
+            raise ValueError("rank-deficient system: a leave-one-out set")
+        p = base[idx] + np.einsum("nik,nk->ni", D[idx], X)
+        r = p - arr.origins[idx]
+        d = arr.dirs[idx]
+        out[idx] = np.linalg.norm(r - np.einsum("ni,ni->n", r, d)[:, None] * d, axis=1)
+    return out
 
 
 # ---- association: which observations belong to the shot ------------------

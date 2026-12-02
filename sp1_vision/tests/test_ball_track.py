@@ -450,6 +450,59 @@ class TestSlidingThenRolling(AssocBase):
         loo = bt.loo_across_m(obs, "rolling", 0.0, self.floor, t_switch=tr.t_switch)
         self.assertLess(loo.max(), 2e-4)
 
+    # the batched fits (2026-12-02, a putt's finish was ~1400 lstsq calls)
+    # must give what one fit per set gives
+    def _loo_one_by_one(self, obs, model, t_switch=None, free=False):
+        out = []
+        for i, o in enumerate(obs):
+            rest = obs[:i] + obs[i + 1:]
+            tr = bt.fit_track(rest, model, 0.0, self.floor, bt._size_weight(rest),
+                              t_switch, free)
+            out.append(bt.across_residuals_m(tr, [o])[0])
+        return np.array(out)
+
+    def test_batched_loo_equals_one_refit_per_ray(self):
+        path, d = self.putt(0.06, 3.7, 2.0)
+        obs = self.noisy_obs(path, range(0, 25), 0.0003, 1)
+        cam1 = [o for o in obs if o.cam == 1]           # the size term in
+        lone2 = cam1 + [obs[11]]                        # one cam-2 ray: its refit has the term
+        for o_set, model, ts, free in ((obs, "rolling", 0.06, False),
+                                       (obs, "rolling", None, True),
+                                       (obs, "rolling", 0.07, True),
+                                       (obs, "flight", None, False),
+                                       (cam1, "rolling", 0.06, False),
+                                       (lone2, "rolling", None, False)):
+            got = bt.loo_across_m(o_set, model, 0.0, self.floor, ts, free)
+            want = self._loo_one_by_one(o_set, model, ts, free)
+            self.assertLess(np.abs(got - want).max(), 1e-10, (model, ts, free))
+
+    def test_batched_loo_raises_on_a_rank_deficient_refit(self):
+        p = self.rest + np.array([0.0, 0.0, 0.0])
+        obs = [bt.Obs(0.0, 1, np.zeros(3), p), bt.Obs(0.0, 2, self.c2, p - self.c2),
+               bt.Obs(0.01, 1, np.zeros(3), p + 0.01), bt.Obs(0.01, 2, self.c2, p + 0.01 - self.c2)]
+        with self.assertRaises(ValueError):
+            bt.loo_across_m(obs, "flight", 0.0, self.floor)
+
+    def test_batched_switch_scan_equals_one_fit_per_switch(self):
+        path, d = self.putt(0.06, 3.7, 2.0)
+        for seed, free in ((0, False), (1, True), (2, False)):
+            obs = self.noisy_obs(path, range(0, 25), 0.0003, seed)
+            got = bt.fit_rolling(obs, 0.0, self.floor, 0.0, free=free)
+            first = {}
+            for o in sorted(obs, key=lambda o: o.t):
+                first.setdefault(bt._period(o), o.t)
+            per = sorted(first, key=lambda p: first[p])
+            best = None
+            for ts in np.arange(first[per[bt.MIN_PHASE_PERIODS - 1]],
+                                first[per[-bt.MIN_PHASE_PERIODS]], bt.SWITCH_STEP_S):
+                tr = bt.fit_track(obs, "rolling", 0.0, self.floor, 0.0, float(ts), free)
+                rss = float(np.sum(bt.across_residuals_m(tr, obs) ** 2))
+                if best is None or rss < best[0]:
+                    best = (rss, tr)
+            self.assertIsNotNone(got.t_switch, seed)
+            self.assertEqual(got.t_switch, best[1].t_switch)
+            self.assertLess(np.abs(got.params - best[1].params).max(), 1e-10)
+
 
 class TestFreeRolling(AssocBase):
     """Owner ruling 2026-11-24: where both cameras see the ball the rolling

@@ -184,7 +184,8 @@ def _armed_loop(rig, got, on_impact):
 def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
     """The live fast path on one candidate (recording time t_cand): periods
     from shot_times.period_grid over the frames from t_cand -
-    strobe_spin.FLIGHT_FROM_S, each decoded, cropped (tracker.boxes),
+    strobe_spin.FLIGHT_FROM_S, each decoded and cropped (tracker.boxes; the
+    two cameras in two threads, as live_shots does),
     searched (fast_track.crop_candidates) and fed to the tracker, accepted
     circles turned into cone rays at once; then fast_analysis.finish.
     The simulated clock releases each period at its newest frame's arrival
@@ -208,6 +209,8 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
     clock, lag, last_arrival = t_cand, 0.0, t_cand
     grays, rays, refused = {}, [], 0
     cones = fast_analysis.ConeWorkers(cone_executor)
+    from concurrent.futures import ThreadPoolExecutor
+    threads = ThreadPoolExecutor(2)     # the two cameras' frames of a period
     for k, i1, i2 in grid:
         if tr.state == "done":
             break
@@ -215,18 +218,23 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
         arrival = max(win[n][i][0] for n, i in idx.items() if i is not None)
         w0 = time.perf_counter()
         boxes = tr.boxes(k)
-        cands = {}
-        for cam in (1, 2):
+
+        def work(cam):
+            # one camera's frame, in its own thread as the live service does
             if idx[cam] is None:
-                cands[cam] = None
-                continue
+                return cam, None, None, 0.0, 0.0
             a = time.perf_counter()
             img = sc.decode(win[cam][idx[cam]][1])
             b = time.perf_counter()
-            grays[(cam, k)] = img
-            cands[cam] = fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high)
-            timing["decode"] += b - a
-            timing["crop"] += time.perf_counter() - b
+            c = fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high)
+            return cam, img, c, b - a, time.perf_counter() - b
+        cands = {}
+        for cam, img, c, t_dec, t_crop in threads.map(work, (1, 2)):
+            cands[cam] = c
+            if img is not None:
+                grays[(cam, k)] = img
+            timing["decode"] += t_dec
+            timing["crop"] += t_crop
         a = time.perf_counter()
         accepted = tr.update(k, cands)
         timing["track"] += time.perf_counter() - a
@@ -253,6 +261,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
         clock = advance(clock, arrival, time.perf_counter() - w0)
         lag = max(lag, clock - readable)
         last_arrival = arrival
+    threads.shutdown(wait=False)
     tr.stop("frames ended")
     a = time.perf_counter()
     for cam, kk, t, c, o in cones.wait_all():

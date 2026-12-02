@@ -275,6 +275,53 @@ class FastReplayHelpers(unittest.TestCase):
                                   10.0, "putt")
         self.assertIn((1, 1, True), seen)
 
+    def test_both_cameras_are_cropped_at_once(self):
+        # the live service decodes and crops a period's two frames in two
+        # threads; the replay's clock must see the same (2026-12-02: serial
+        # crops doubled the putts' lag in the replay)
+        import threading
+        from unittest import mock
+        from sp1_vision import fast_analysis, fast_track, live_replay, stereo_geometry
+        blank = jpeg(np.full((800, 1280), 15, np.uint8))
+        got = {1: [(10.0 + 0.01 * k, blank) for k in range(12)],
+               2: [(10.001 + 0.01 * k, blank) for k in range(12)]}
+        info = strobe_shot.trigger_info(10, 900, 100, 5, 1000)
+
+        class Stops(object):
+            def __init__(self, *a):
+                self.state, self.points, self.circles, self.verdict, self.ended_by = \
+                    "seeking", [], [], ("no shot", "x"), None
+
+            def boxes(self, k):
+                return {1: None, 2: None}
+
+            def update(self, k, cands):
+                if k >= 3:
+                    self.state, self.ended_by = "done", "lost"
+                return []
+
+            def stop(self, why):
+                self.state = "done"
+
+        barrier = threading.Barrier(2, timeout=2.0)
+        met = []
+
+        def crop(*a):
+            barrier.wait()          # raises BrokenBarrierError when alone
+            met.append(1)
+            return []
+
+        prep = type("P", (), {"rest_xyz": np.zeros(3), "rest_refined": True, "rest_note": "x",
+                              "t_p": 9.5, "cost_s": 0.1, "ref": lambda self, cam: None})()
+        with mock.patch.object(fast_track, "Tracker", Stops), \
+                mock.patch.object(fast_track, "crop_candidates", crop), \
+                mock.patch.object(fast_analysis, "finish",
+                                  lambda *a: {"status": "rejected: x", "track": None, "launch": None,
+                                              "components": None, "timing": {}, "tracker": {}}):
+            live_replay.fast_shot(stereo_geometry.load_rig(), bt.Floor.default(), info, got, prep,
+                                  10.0, "putt")
+        self.assertGreaterEqual(len(met), 2)
+
     def test_simulated_clock(self):
         from sp1_vision import live_replay
         self.assertAlmostEqual(live_replay.advance(0.0, 1.0, 0.005, 0.02), 1.025)
