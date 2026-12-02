@@ -254,10 +254,10 @@ class FastReplayHelpers(unittest.TestCase):
             def __init__(self, executor=None):
                 pass
 
-            def submit(self, rig, cam, gray, c, t, k):
+            def submit(self, rig, cam, gray, c, t, k, period=None):
                 seen.append((cam, k, gray is not None))
 
-            def ready(self):
+            def due(self, period):
                 return []
 
             def wait_all(self):

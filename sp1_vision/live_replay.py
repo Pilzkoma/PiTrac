@@ -244,8 +244,8 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
             if g is None:
                 refused += 1
             else:
-                cones.submit(rig, cam, g, c, t, kk)
-        for cam, kk, t, c, o in cones.ready():
+                cones.submit(rig, cam, g, c, t, kk, period=k)
+        for cam, kk, t, c, o in cones.due(k - fast_analysis.CONE_DELAY_PERIODS):
             if o is None:
                 refused += 1
             else:

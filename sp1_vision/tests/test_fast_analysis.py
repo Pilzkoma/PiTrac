@@ -203,12 +203,50 @@ class ConeCrops(unittest.TestCase):
             w = fast_analysis.ConeWorkers(ex)
             for k in range(3):
                 w.submit(self.rig, 1, img, c, 0.01 * k, k)
-            got = w.ready() + w.wait_all()
+            got = w.due(0) + w.wait_all()
             self.assertEqual(sorted(g[1] for g in got), [0, 1, 2])
             self.assertTrue(all(g[4] is not None for g in got))
             self.assertEqual(w.wait_all(), [])
             if ex is not None:
                 ex.shutdown()
+
+    def test_due_hands_back_by_submission_period_not_by_speed(self):
+        # 2026-12-02 Jetson: the same putt tracked 12 images one run, 5 the
+        # next - rays reached the tracker whenever a worker finished. due(p)
+        # waits for every circle submitted up to period p and holds back
+        # later ones even when they are finished.
+        from sp1_vision import fast_analysis as fa
+
+        class Job(object):
+            def __init__(self, value, done):
+                self.value, self._done, self.waited = value, done, False
+
+            def done(self):
+                return self._done
+
+            def result(self):
+                self.waited = True
+                return self.value
+
+        jobs = []
+
+        class Ex(object):
+            def submit(self, fn, payload):
+                # the earlier circle is slow, the later one already done
+                j = Job((100.0, 100.0, 40.0), done=len(jobs) > 0)
+                jobs.append(j)
+                return j
+
+        img, c = self.frame(np.array([-0.1, 0.05, 0.45]))
+        w = fa.ConeWorkers(Ex())
+        w.submit(self.rig, 1, img, c, 0.01, 1, period=1)
+        w.submit(self.rig, 2, img, c, 0.02, 2, period=2)
+        got = w.due(1)
+        self.assertEqual([(g[0], g[1]) for g in got], [(1, 1)])
+        self.assertTrue(jobs[0].waited)
+        self.assertFalse(jobs[1].waited)
+        self.assertEqual([(g[0], g[1]) for g in w.due(2)], [(2, 2)])
+        self.assertEqual(w.wait_all(), [])
 
 
 class Prepare(unittest.TestCase):

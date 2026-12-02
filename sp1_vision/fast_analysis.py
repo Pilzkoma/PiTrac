@@ -91,43 +91,49 @@ def cone_ray(rig, cam, gray, circle, t, k):
     return None if cone is None else ray_from_cone(rig, cam, cone, circle, t, k)
 
 
+CONE_DELAY_PERIODS = 2      # a circle's cone ray reaches the tracker this many periods later
+
+
 class ConeWorkers(object):
-    """Cone fits off the tracking loop: submit each accepted circle, collect
-    the rays as they finish (ready) or all of them (wait_all). executor:
-    a concurrent.futures executor (live: worker processes), None = at once
-    in the caller. Yields (cam, k, t, circle, Obs or None)."""
+    """Cone fits off the tracking loop: submit each accepted circle with the
+    period it was accepted in, collect the rays of the circles submitted up
+    to a period (due) or all of them (wait_all), in submission order.
+    executor: a concurrent.futures executor (live: worker processes), None =
+    at once in the caller. Yields (cam, k, t, circle, Obs or None).
+
+    Why by period: rays taken whenever a worker finished reached the
+    tracker's prediction at varying periods, and the same putt tracked 12
+    images one run and 5 the next (2026-12-02); waiting for exactly the
+    circles CONE_DELAY_PERIODS back makes the tracker's input fixed."""
 
     def __init__(self, executor=None):
         self.executor = executor
-        self.pending = []           # (cam, k, t, circle, future or result)
+        self.pending = []           # (period, cam, k, t, circle, future or result)
         self.rig = None
 
-    def submit(self, rig, cam, gray, circle, t, k):
+    def submit(self, rig, cam, gray, circle, t, k, period=None):
         self.rig = rig
         payload = cone_payload(rig, cam, gray, circle)
         job = cone_px(payload) if self.executor is None else self.executor.submit(cone_px, payload)
-        self.pending.append((cam, k, t, circle, job))
+        self.pending.append((k if period is None else period, cam, k, t, circle, job))
 
-    def _take(self, block):
+    def due(self, period):
+        """The rays of every circle submitted at or before period, waiting
+        for them; later ones stay, finished or not."""
         out, keep = [], []
-        for cam, k, t, circle, job in self.pending:
-            if hasattr(job, "result"):
-                if not block and not job.done():
-                    keep.append((cam, k, t, circle, job))
-                    continue
-                cone = job.result()
-            else:
-                cone = job
+        for item in self.pending:
+            if item[0] > period:
+                keep.append(item)
+                continue
+            _p, cam, k, t, circle, job = item
+            cone = job.result() if hasattr(job, "result") else job
             o = None if cone is None else ray_from_cone(self.rig, cam, cone, circle, t, k)
             out.append((cam, k, t, circle, o))
         self.pending = keep
         return out
 
-    def ready(self):
-        return self._take(False)
-
     def wait_all(self):
-        return self._take(True)
+        return self.due(float("inf"))
 
 
 def _images(rays):

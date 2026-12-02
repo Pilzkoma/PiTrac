@@ -481,8 +481,8 @@ class LiveService:
             if g is None:
                 ctx["refused"] += 1
             else:
-                ctx["cones"].submit(self.rig, cam, g, c, t, kk)
-        self._take_cones(ctx, ctx["cones"].ready())
+                ctx["cones"].submit(self.rig, cam, g, c, t, kk, period=k)
+        self._take_cones(ctx, ctx["cones"].due(k - fast_analysis.CONE_DELAY_PERIODS))
         if tr.state != "seeking":
             # while seeking every frame is kept: a confirmed seed backfills
             # the periods before it

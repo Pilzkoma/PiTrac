@@ -213,15 +213,15 @@ class FakeCones:
     def __init__(self, executor=None):
         self.done = []
 
-    def submit(self, rig, cam, gray, circle, t, k):
+    def submit(self, rig, cam, gray, circle, t, k, period=None):
         self.done.append((cam, k, t, circle, "ray"))
 
-    def ready(self):
+    def due(self, period):
         out, self.done = self.done, []
         return out
 
     def wait_all(self):
-        return self.ready()
+        return self.due(None)
 
 
 class FakeTracker:
