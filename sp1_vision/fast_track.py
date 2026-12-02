@@ -43,6 +43,10 @@ LEAVE_M = 0.5 * BALL_R_M    # ...and the confirmed seed this far from the rest b
 BACKFILL_FROM_M = 0.25 * BALL_R_M  # earlier periods are searched while the ball is this far out
 
 
+CLEAR_MARGIN = 1.1          # CropReference.clear_ball: the rest disc out to this x r (1.3 was worse)
+CLEAR_RING = (1.25, 1.6)    # ...filled with the median of this ring
+
+
 def clip_box(u, v, half, shape):
     """(x0, y0, x1, y1) of the square of half-size `half` round (u, v), clipped
     to an image of shape (rows, cols); None when nothing is left."""
@@ -79,6 +83,35 @@ class CropReference(object):
     def _box_sum(self, ii, box):
         x0, y0, x1, y1 = box
         return float(ii[y1, x1] - ii[y0, x1] - ii[y1, x0] + ii[y0, x0])
+
+    def clear_ball(self, uv, r):
+        """Take the resting ball out of the reference: inside CLEAR_MARGIN x
+        r round its image (uv, r px) both halves become the median of the
+        ring CLEAR_RING x r round it.
+
+        Why (2026-12-02): with the rest ball in the reference, a ball still
+        overlapping its rest image differs as a crescent; on real frames of
+        three slow 27c putts the best Hough circle lay 5-12 px off in 21 of
+        the overlapping images (1-4 px once clear), the source of seeds at
+        4-5 m/s for a 0.46 m/s putt. Cleared, 7 were left. The ball's own
+        spot is then mat behind it, close to the ring's level."""
+        h, w = self.a.shape
+        x0, x1 = max(0, int(uv[0] - CLEAR_RING[1] * r) - 1), min(w, int(uv[0] + CLEAR_RING[1] * r) + 2)
+        y0, y1 = max(0, int(uv[1] - CLEAR_RING[1] * r) - 1), min(h, int(uv[1] + CLEAR_RING[1] * r) + 2)
+        if x1 <= x0 or y1 <= y0:
+            return
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        d = np.hypot(xx - uv[0], yy - uv[1])
+        inside = d <= CLEAR_MARGIN * r
+        ring = (d >= CLEAR_RING[0] * r) & (d <= CLEAR_RING[1] * r)
+        if not ring.any():
+            return
+        for name in ("a", "b"):
+            x = getattr(self, name).copy()
+            sub = x[y0:y1, x0:x1]
+            sub[inside] = np.median(sub[ring])
+            setattr(self, name, x)
+        self._ii = None
 
     def positive(self, img, box):
         """uint8 positive image of the box: img minus the best fit

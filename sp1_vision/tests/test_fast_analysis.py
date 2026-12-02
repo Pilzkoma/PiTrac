@@ -276,6 +276,16 @@ class Prepare(unittest.TestCase):
         self.assertEqual(p.t_p, self.t_p)
         self.assertGreaterEqual(p.cost_s, 0.0)
 
+    def test_the_prep_references_hold_no_rest_ball(self):
+        # the rest disc is cleared (fast_track.CropReference.clear_ball):
+        # inside it the reference is the surround, not the bright ball
+        for cam, ref in ((1, self.prep.ref1), (2, self.prep.ref2)):
+            from sp1_vision import rest_ball
+            (u, v), _ = rest_ball._project(self.rig, cam, self.prep.rest_xyz)
+            r = rest_ball._expected_radius(self.rig, self.prep.rest_xyz)[cam]
+            ring = float(np.median(ref.b[int(v - 1.5 * r), int(u - r):int(u + r)]))
+            self.assertLess(abs(float(ref.b[int(v), int(u)]) - ring), 15.0, cam)
+
     def test_prep_pickles(self):
         import pickle
         q = pickle.loads(pickle.dumps(self.prep))

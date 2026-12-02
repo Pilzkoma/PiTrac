@@ -67,6 +67,56 @@ class CropCandidates(unittest.TestCase):
         self.assertLess(abs(cv_ - v), 1.0)
         self.assertLess(abs(cr - r), 1.0)
 
+    def overlapping(self, frac):
+        """A ball moved frac of its own image radius to the right of its
+        rest image, the frame, its true (u, v, r) and a box round both."""
+        r0 = rest_ball._expected_radius(self.rig, self.rest)[1]
+        moved = self.rest + np.array([frac * r0 * 0.45 / self.rig.k1[0, 0], 0.0, 0.0])
+        img = cv2.imdecode(jpeg(scene(self.rig, self.mmap, 1, [moved])), cv2.IMREAD_GRAYSCALE)
+        (u, v), _ = rest_ball._project(self.rig, 1, moved)
+        r = rest_ball._expected_radius(self.rig, moved)[1]
+        return img, (u, v, r), fast_track.clip_box(u, v, 3 * r, img.shape)
+
+    def disc_share(self, ref, frac):
+        """Share of the moved ball's disc (0.8 of its radius) that is bright
+        in the box's positive image."""
+        img, (u, v, r), box = self.overlapping(frac)
+        pos = ref.positive(img, box)
+        x0, y0 = box[:2]
+        yy, xx = np.mgrid[:pos.shape[0], :pos.shape[1]]
+        disc = np.hypot(xx + x0 - u, yy + y0 - v) <= 0.8 * r
+        return float(np.mean(pos[disc] > 60))
+
+    def test_a_ball_still_on_its_rest_image_is_a_whole_disc(self):
+        # 2026-12-02: a slow putt overlaps its rest image for 5-9 periods;
+        # with the rest ball in the reference its difference is a crescent
+        # and on real frames the best Hough circle lay 5-12 px off in 21 of
+        # the overlapping images of three 27c putts (1-4 px once clear). With
+        # the rest disc cleared from the reference the difference is the
+        # whole ball (7 of those 21 left)
+        ref = fast_track.CropReference([(0.01 * i, jpeg(self.rest_img)) for i in range(8)])
+        (ru, rv), _ = rest_ball._project(self.rig, 1, self.rest)
+        r0 = rest_ball._expected_radius(self.rig, self.rest)[1]
+        free = self.disc_share(ref, 3.0)        # a ball clear of it (marks are dark)
+        self.assertLess(self.disc_share(ref, 0.5), free - 0.05)        # the crescent
+        ref.clear_ball((ru, rv), r0)
+        for frac in (0.5, 1.0, 1.5):
+            self.assertGreater(self.disc_share(ref, frac), free - 0.02, frac)
+
+    def test_a_cleared_reference_still_hides_nothing_else(self):
+        # away from the rest disc the reference is untouched: the static
+        # scene gives no candidate outside it (inside it the resting ball
+        # now shows; the tracker's leave rule keeps it out)
+        ref = fast_track.CropReference([(0.01 * i, jpeg(self.rest_img)) for i in range(8)])
+        (ru, rv), _ = rest_ball._project(self.rig, 1, self.rest)
+        r0 = rest_ball._expected_radius(self.rig, self.rest)[1]
+        ref.clear_ball((ru, rv), r0)
+        img = cv2.imdecode(jpeg(self.rest_img), cv2.IMREAD_GRAYSCALE)
+        box = fast_track.clip_box(ru, rv, 150, img.shape)
+        for c in fast_track.crop_candidates(ref, img, box, self.low, self.high):
+            self.assertLess(np.hypot(c[0] - ru, c[1] - rv) + c[2],
+                            fast_track.CLEAR_MARGIN * r0 + 2.0, c)
+
     def test_static_scene_gives_no_candidate(self):
         img = cv2.imdecode(jpeg(self.rest_img), cv2.IMREAD_GRAYSCALE)
         (u, v), _ = rest_ball._project(self.rig, 1, self.rest)

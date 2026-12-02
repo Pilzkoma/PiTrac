@@ -38,14 +38,19 @@ class Prep(object):
 def prepare(rig, got, t_p, seed_xyz):
     """Prep from frames before t_p only: per camera a CropReference of the
     reference window's length (strobe_event REF_FROM_S - REF_TO_S) ending at
-    t_p, and rest_ball.rest_position over its window ending at t_p with
-    PREP_FRAMES frames."""
+    t_p with the rest ball's disc cleared out, and rest_ball.rest_position
+    over its window ending at t_p with PREP_FRAMES frames."""
     t0 = time.monotonic()
     span = strobe_event.REF_FROM_S - strobe_event.REF_TO_S
     refs = [fast_track.CropReference([(t, b) for t, b in got[n] if t_p - span <= t < t_p])
             for n in (1, 2)]
     xyz, note = rest_ball.rest_position(rig, got, t_p + rest_ball.WINDOW_S[1], seed_xyz,
                                         max_frames=PREP_FRAMES)
+    radius = rest_ball._expected_radius(rig, np.asarray(xyz, float))
+    for cam, ref in ((1, refs[0]), (2, refs[1])):
+        # a ball still on its rest image is a crescent against a reference
+        # that holds it (fast_track.CropReference.clear_ball)
+        ref.clear_ball(rest_ball._project(rig, cam, np.asarray(xyz, float))[0], radius[cam])
     return Prep(t_p, refs[0], refs[1], xyz, note, note.startswith("refined"),
                 time.monotonic() - t0)
 
