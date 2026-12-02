@@ -472,6 +472,12 @@ class Tracker(object):
             t1, t2, c1s, c2s = self.seen[kk]
             got = False
             for cam, cs, t in ((1, c1s, t1), (2, c2s, t2)):
+                if t <= self.t_launch:
+                    # before the launch the path runs on behind the rest
+                    # ball, and with the rest disc cleared out of the
+                    # references the ball still lying there is a whole disc
+                    # the loose gate takes (2026-12-02 chips: 6 of 14 failed)
+                    continue
                 p = self.predict(t)
                 if float(np.linalg.norm(p - self.rest)) < BACKFILL_FROM_M:
                     continue

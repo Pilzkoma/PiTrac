@@ -388,6 +388,35 @@ class TrackerScenes(unittest.TestCase):
             u, v = truth[key]
             self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
 
+    def test_the_backfill_takes_no_circle_from_before_the_launch(self):
+        # 2026-12-02 chips: with the rest ball cleared out of the references
+        # (as fast_analysis.prepare does) the ball still lying before the
+        # launch is a whole disc; the backfill extrapolated the path behind
+        # the rest ball, took that disc, and 6 of 14 chips failed the centre
+        # check (14 of 15 passed before the clearing)
+        import copy
+        refs = {}
+        for cam in (1, 2):
+            refs[cam] = copy.deepcopy(self.refs[cam])
+            refs[cam].clear_ball(rest_ball._project(self.rig, cam, self.rest)[0],
+                                 rest_ball._expected_radius(self.rig, self.rest)[cam])
+        # launched 6 ms before the candidate frame (2 and 9 ms happen to miss it)
+        t_l = self.t_of(4, 1) - 0.006
+        path = self.chip(t_l=t_l)
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "short", self.t_of(4, 1))
+        got = []
+        for k in range(10):
+            imgs = self.frames_for(path, k)
+            boxes = tr.boxes(k)
+            acc = tr.update(k, {cam: fast_track.crop_candidates(refs[cam], imgs[cam], boxes[cam],
+                                                                self.low, self.high) for cam in (1, 2)})
+            for cam, kk, t, c in acc:
+                self.cone_back(tr, cam, kk, t, c, path)
+            got += acc
+        self.assertTrue(tr.points, tr.verdict)
+        early = [(cam, kk, round(t - t_l, 4)) for cam, kk, t, c in got if t < t_l]
+        self.assertFalse(early, "circles from before the launch: %s" % early)
+
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()
         tr, got, _ = self.run_tracker(path, 5)
