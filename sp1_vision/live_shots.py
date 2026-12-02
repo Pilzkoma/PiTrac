@@ -482,8 +482,11 @@ class LiveService:
                 ctx["rays"].append(o)
                 if hasattr(tr, "set_ray"):
                     tr.set_ray(kk, cam, o.origin, o.direction)
-        for key in [key for key in ctx["grays"] if key[1] < k - 2]:
-            del ctx["grays"][key]
+        if tr.state != "seeking":
+            # while seeking every frame is kept: a confirmed seed backfills
+            # the periods before it
+            for key in [key for key in ctx["grays"] if key[1] < k - 2]:
+                del ctx["grays"][key]
 
     def _finish_shot(self, ctx):
         tr, prep, t_cand = ctx["tr"], ctx["prep"], ctx["t_cand"]

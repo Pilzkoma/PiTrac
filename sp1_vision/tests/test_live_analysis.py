@@ -213,6 +213,55 @@ class FastReplayHelpers(unittest.TestCase):
         d = {"status": "rejected: x", "launch": None, "components": None}
         self.assertEqual(live_replay.judge_fast(d, b)[0], "FAIL")
 
+    def test_backfilled_periods_keep_their_frames(self):
+        # 2026-12-02 Jetson: KeyError (2, 11) - the tracker's backfill
+        # returned circles of periods whose frames fast_shot had dropped
+        from unittest import mock
+        from sp1_vision import fast_analysis, fast_track, live_replay, stereo_geometry
+        blank = jpeg(np.full((800, 1280), 15, np.uint8))
+        got = {1: [(10.0 + 0.01 * k, blank) for k in range(40)],
+               2: [(10.001 + 0.01 * k, blank) for k in range(40)]}
+        info = strobe_shot.trigger_info(10, 900, 100, 5, 1000)
+
+        class Late(object):
+            def __init__(self, *a):
+                self.state, self.points, self.circles, self.verdict, self.ended_by = \
+                    "seeking", [], [], None, None
+
+            def boxes(self, k):
+                return {1: None, 2: None}
+
+            def update(self, k, cands):
+                if k == 9:      # the seed confirmed at period 9 hands back period 1
+                    self.state, self.points = "tracking", [1]
+                    self.circles = [(1, 1, 0.01, (5.0, 5.0, 40.0)), (1, 9, 0.09, (6.0, 6.0, 40.0))]
+                    return list(self.circles)
+                if k == 12:
+                    self.stop("lost")
+                return []
+
+            def stop(self, why):
+                if self.state != "done":
+                    self.state, self.ended_by = "done", why
+                    self.verdict = ("track", self.circles)
+
+            def set_ray(self, *a):
+                return True
+
+        seen = []
+        prep = type("P", (), {"rest_xyz": np.zeros(3), "rest_refined": True, "rest_note": "x",
+                              "t_p": 9.5, "cost_s": 0.1, "ref": lambda self, cam: None})()
+        with mock.patch.object(fast_track, "Tracker", Late), \
+                mock.patch.object(fast_track, "crop_candidates", lambda *a: []), \
+                mock.patch.object(fast_analysis, "cone_ray",
+                                  lambda rig, cam, gray, c, t, k: seen.append((cam, k, gray is not None))), \
+                mock.patch.object(fast_analysis, "finish",
+                                  lambda *a: {"status": "rejected: x", "track": None, "launch": None,
+                                              "components": None, "timing": {}, "tracker": {}}):
+            live_replay.fast_shot(stereo_geometry.load_rig(), bt.Floor.default(), info, got, prep,
+                                  10.0, "putt")
+        self.assertIn((1, 1, True), seen)
+
     def test_simulated_clock(self):
         from sp1_vision import live_replay
         self.assertAlmostEqual(live_replay.advance(0.0, 1.0, 0.005, 0.02), 1.025)

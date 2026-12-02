@@ -231,15 +231,19 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
         timing["track"] += time.perf_counter() - a
         a = time.perf_counter()
         for cam, kk, t, c in accepted:
-            o = fast_analysis.cone_ray(rig, cam, grays[(cam, kk)], c, t, kk)
+            g = grays.get((cam, kk))
+            o = None if g is None else fast_analysis.cone_ray(rig, cam, g, c, t, kk)
             if o is None:
                 refused += 1
             else:
                 rays.append(o)
                 tr.set_ray(kk, cam, o.origin, o.direction)
         timing["cone"] += time.perf_counter() - a
-        for key in [key for key in grays if key[1] < k - 2]:
-            del grays[key]
+        if tr.state != "seeking":
+            # while seeking every frame is kept: a confirmed seed backfills
+            # the periods before it
+            for key in [key for key in grays if key[1] < k - 2]:
+                del grays[key]
         readable = arrival + FRAME_LATENCY_S
         clock = advance(clock, arrival, time.perf_counter() - w0)
         lag = max(lag, clock - readable)
