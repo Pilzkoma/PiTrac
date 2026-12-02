@@ -236,6 +236,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode):
                 refused += 1
             else:
                 rays.append(o)
+                tr.set_ray(kk, cam, o.origin, o.direction)
         timing["cone"] += time.perf_counter() - a
         for key in [key for key in grays if key[1] < k - 2]:
             del grays[key]

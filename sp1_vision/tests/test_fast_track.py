@@ -162,7 +162,17 @@ class TrackerScenes(unittest.TestCase):
                                                         self.low, self.high)
             for cam, kk, t, c in tr.update(k, cands):
                 got[(cam, kk)] = c
+                self.cone_back(tr, cam, kk, t, c, path)
         return tr, got, truth
+
+    def cone_back(self, tr, cam, kk, t, c, path):
+        """As fast_shot / the live service do: the accepted circle's cone ray
+        back to the tracker."""
+        from sp1_vision import fast_analysis
+        gray = cv2.imdecode(jpeg(scene(self.rig, self.mmap, cam, [path(t)])), cv2.IMREAD_GRAYSCALE)
+        o = fast_analysis.cone_ray(self.rig, cam, gray, c, t, kk)
+        if o is not None:
+            tr.set_ray(kk, cam, o.origin, o.direction)
 
     def moved(self, path, k, cam):
         return float(np.linalg.norm(path(self.t_of(k, cam)) - self.rest))
@@ -247,8 +257,11 @@ class TrackerScenes(unittest.TestCase):
     def feed(self, tr, path, k):
         imgs = self.frames_for(path, k)
         boxes = tr.boxes(k)
-        return tr.update(k, {cam: fast_track.crop_candidates(self.refs[cam], imgs[cam], boxes[cam],
-                                                             self.low, self.high) for cam in (1, 2)})
+        acc = tr.update(k, {cam: fast_track.crop_candidates(self.refs[cam], imgs[cam], boxes[cam],
+                                                            self.low, self.high) for cam in (1, 2)})
+        for cam, kk, t, c in acc:
+            self.cone_back(tr, cam, kk, t, c, path)
+        return acc
 
     def test_the_candidate_frame_itself_is_searched(self):
         # arrival jitter puts the candidate a few ms after its frame's grid
@@ -286,7 +299,9 @@ class TrackerScenes(unittest.TestCase):
             h["v"] = h["v"] * 1.9
         acc = self.feed(tr, path, 2)
         self.assertEqual(tr.state, "tracking")
-        self.assertEqual(sorted((cam, k) for cam, k, _, _ in acc), [(1, 1), (1, 2), (2, 1), (2, 2)])
+        keys = sorted((cam, k) for cam, k, _, _ in acc)
+        # the seed's periods, plus period 0 from the backfill (13 mm out)
+        self.assertTrue({(1, 1), (1, 2), (2, 1), (2, 2)} <= set(keys), keys)
 
     def test_a_mark_circle_inside_the_ball_is_not_taken(self):
         # 2026-11-29 chips at 70.4 / 81.5 s: once tracking, circles of
@@ -308,6 +323,20 @@ class TrackerScenes(unittest.TestCase):
         acc = tr.update(k, {1: c1, 2: [mark]})
         self.assertNotIn(2, [cam for cam, _, _, _ in acc], acc)
         self.assertIn(1, [cam for cam, _, _, _ in acc], acc)
+
+    def test_a_putt_seeded_late_gets_its_early_periods_back(self):
+        # 2026-11-29 putts: the seed waits for 0.8 r of image offset (~17 mm
+        # of roll); without the periods before it the path missed the rest
+        # ball by more than CHORD_MAX_MISS_M and the direction switched from
+        # the chord to the velocity - degrees apart
+        path = self.roll(0.30)
+        tr, got, truth = self.run_tracker(path, 30, mode="putt")
+        first = min(k for _, k in got)
+        self.assertLess(self.moved(path, first, 1), 0.012,
+                        "first accepted period %d, moved %.1f mm" % (first, 1000 * self.moved(path, first, 1)))
+        for key, c in got.items():
+            u, v = truth[key]
+            self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
 
     def test_stop_ends_with_a_verdict(self):
         path = self.chip()

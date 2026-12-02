@@ -36,8 +36,10 @@ ACROSS_GATE_M = ball_track.ACROSS_TOL_M   # the gate once the path is establishe
 PAIR_GATE_FACTOR = 2.5      # a pair's 3D miss may be this times the gate (depth is stereo's weak axis)
 SEED_SIZE_TOL = 0.35        # seed circles within this of the rest ball's radius
 HOUGH_TOL_R = 0.15          # Hough centre error allowed on top of the established gate
+EDGE_MARGIN_R = 0.5         # circles reaching nearer the border than this x r stay out of the prediction
 BALL_R_M = ball_pair.GOLF_BALL_RADIUS_M
 LEAVE_M = 0.5 * BALL_R_M    # ...and the confirmed seed this far from the rest ball in space
+BACKFILL_FROM_M = 0.25 * BALL_R_M  # earlier periods are searched while the ball is this far out
 
 
 def clip_box(u, v, half, shape):
@@ -185,9 +187,11 @@ class Tracker(object):
         self.state = "seeking"
         self.points = []            # (t, xyz, both cameras)
         self.rays = []              # (k, t, origin, direction) of the accepted circles
+        self.edge_rays = []         # ...those near the image border (not in the prediction)
         self._line = None
         self.t_launch = None
         self.pending = []           # seed hypotheses awaiting confirmation
+        self.seen = {}              # k -> (t1, t2, c1s, c2s) while seeking: the backfill
         self._rest_uv = {cam: _project(rig, cam, self.rest) for cam in (1, 2)}
         self._rest_r = {cam: _radius_px(rig, cam, self.rest) for cam in (1, 2)}
         self.up = ball_track.Floor.default().up
@@ -250,6 +254,8 @@ class Tracker(object):
 
     def predict(self, t):
         """Predicted centre at t (camera 1's frame), None while seeking."""
+        if not self.rays and self.edge_rays and self.state != "seeking":
+            self.rays, self.edge_rays = self.edge_rays, []      # nothing better
         if not self.rays:
             return None
         if self._line is None:
@@ -275,8 +281,34 @@ class Tracker(object):
 
     def _add_ray(self, k, cam, t, c):
         o, d = _ray(self.rig, cam, c[:2])
-        self.rays.append((k, t, o, d))
+        if _inside(c, margin=EDGE_MARGIN_R * c[2]):
+            self.rays.append((k, t, o, d))
+        else:
+            # near the border a Hough centre sits up to ~12 px off: accepted
+            # (the cone fit corrects it) but kept out of the prediction, where
+            # it dragged the tracker off a chip near the image edge
+            self.edge_rays.append((k, t, o, d))
         self._line = None
+
+    def set_ray(self, k, cam, origin, direction):
+        """The cone-centre ray of an accepted circle (the caller fits it at
+        once, fast_analysis.cone_ray) replaces the Hough ray in the
+        prediction: near the image edge Hough centres sit 8-14 px off the
+        projected centre and dragged the prediction away (2026-12-02); the
+        cone centre does not, so it counts even there."""
+        o = np.asarray(origin, float).reshape(3)
+        d = np.asarray(direction, float).reshape(3)
+        for lst in (self.rays, self.edge_rays):
+            for i, r in enumerate(lst):
+                if r[0] == k and self._ray_cam(r) == cam:
+                    del lst[i]
+                    self.rays.append((k, r[1], o, d))
+                    self._line = None
+                    return True
+        return False
+
+    def _ray_cam(self, r):
+        return 1 if float(np.linalg.norm(r[2])) < 1e-9 else 2
 
     def _anchored_seed(self, c1, c2, t1, t2):
         """(residual_m, X1, v, t_launch) of the path from the rest ball
@@ -386,11 +418,41 @@ class Tracker(object):
                 self._add_ray(kk, cam, t, c)
             self.state = "tracking"
             self.pending = []
-            return out
+            return self._backfill(h["k"]) + out
         self.pending = [h for h in self.pending if k - h["k"] < SEED_KEEP_PERIODS]
         self.pending.extend(self._hypotheses(k, c1s, c2s))
         self.pending = sorted(self.pending, key=lambda h: h["score"])[:SEED_MAX_PENDING]
         return []
+
+    def _backfill(self, k_seed):
+        """The periods before the seed, newest first, on the confirmed path:
+        each camera's best circle on the prediction (the loose gate - the
+        path is not established yet), while the predicted ball lies at
+        least BACKFILL_FROM_M from the rest ball. A seed waits for 0.8 r of
+        image offset (~17 mm of roll for a putt); without these periods the
+        path missed the rest ball by more than CHORD_MAX_MISS_M and the putt
+        direction switched from the chord to the velocity (2026-11-29
+        putts, degrees apart). Returns the circles, also as rays."""
+        out = []
+        for kk in sorted((kk for kk in self.seen if kk < k_seed), reverse=True):
+            t1, t2, c1s, c2s = self.seen[kk]
+            got = False
+            for cam, cs, t in ((1, c1s, t1), (2, c2s, t2)):
+                p = self.predict(t)
+                if float(np.linalg.norm(p - self.rest)) < BACKFILL_FROM_M:
+                    continue
+                scored = [(self._on_prediction(cam, c, t), c) for c in cs]
+                scored = [x for x in scored if x[0] is not None]
+                if not scored:
+                    continue
+                c = min(scored, key=lambda x: x[0])[1]
+                self._add_ray(kk, cam, t, c)
+                out.append((cam, kk, t, c))
+                got = True
+            if not got:
+                break
+        self.seen = {}
+        return sorted(out, key=lambda a: (a[1], a[0]))
 
     def _confirm(self, k, c1s, c2s):
         """(hypothesis, xyz, c1, c2) of the pending seed this period's pair
@@ -546,11 +608,14 @@ class Tracker(object):
         if self.state == "done":
             return []
         self.last_k = k
-        if self.t_of(k, 1) < self.t_cand - 0.5 * self.per:
-            return []           # before the spot went (arrival jitter: half a period)
         # a ball cut by the image border gives a wrong centre
         c1s = [c for c in (cands.get(1) or []) if _inside(c)]
         c2s = [c for c in (cands.get(2) or []) if _inside(c)]
+        if self.state == "seeking":
+            # kept for the backfill once a seed is confirmed
+            self.seen[k] = (self.t_of(k, 1), self.t_of(k, 2), c1s, c2s)
+        if self.t_of(k, 1) < self.t_cand - 0.5 * self.per:
+            return []           # before the spot went (arrival jitter: half a period)
         acc = self._seek(k, c1s, c2s) if self.state == "seeking" else self._track(k, c1s, c2s)
         self.circles.extend(acc)
         if acc:

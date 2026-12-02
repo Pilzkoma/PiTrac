@@ -480,6 +480,8 @@ class LiveService:
                 ctx["refused"] += 1
             else:
                 ctx["rays"].append(o)
+                if hasattr(tr, "set_ray"):
+                    tr.set_ray(kk, cam, o.origin, o.direction)
         for key in [key for key in ctx["grays"] if key[1] < k - 2]:
             del ctx["grays"][key]
 
