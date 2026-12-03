@@ -46,6 +46,16 @@ from sp1_vision import strobe_shot as ss  # noqa: E402
 
 REST_STEP_S = 0.25          # rest-ball search interval
 REST_STILL_SAMPLES = 3      # an ambiguous sample's ball lies still this many samples (0.75 s)
+# ...at one place in space: centres within this of each other, not only one
+# image radius apart. 2026-12-03, 27c: the carpet in front of the unit gives
+# 5-10 stereo "objects" per sample (r 50-80 px, depth 250-500 mm, a new place
+# each time). Within a big phantom's radius some phantom is found nearly every
+# sample, so 59 phantom instances (1 s steps) "lay still" 6 samples and more:
+# a carpet phantom became the rest ball, and later tied with the real ball so
+# the rest stayed unresolved and two putts were missed. Within 10 mm no
+# phantom lay still beyond 2 samples, while the ball moved at most 3.1 mm
+# between samples (12 mm let phantom runs of 4 through).
+REST_STILL_TOL_M = 0.010
 GONE_FRACTION = 0.5         # presence below this share of the rest value = gone
 GONE_HOLD_S = 0.15          # ...for at least this long
 # ...or the spot no longer looks like the rest ball: normalised correlation
@@ -157,12 +167,19 @@ def _same_spot(a, b):
             <= a.radius1_px ** 2)
 
 
+def _same_place(a, b):
+    """The same image spot and the same place in space (REST_STILL_TOL_M)."""
+    d = np.asarray(a.xyz_m, float).reshape(3) - np.asarray(b.xyz_m, float).reshape(3)
+    return _same_spot(a, b) and float(d @ d) <= REST_STILL_TOL_M ** 2
+
+
 def _still_run(samples, i, obj):
-    """How many consecutive samples round i hold an object at obj's spot."""
+    """How many consecutive samples round i hold an object at obj's place
+    (_same_place)."""
     n = 1
     for step in (-1, 1):
         j = i + step
-        while 0 <= j < len(samples) and any(_same_spot(obj, o) for o in samples[j][1]):
+        while 0 <= j < len(samples) and any(_same_place(obj, o) for o in samples[j][1]):
             n += 1
             j += step
     return n
@@ -173,8 +190,9 @@ def resolve_rest(samples):
     moment in time order (objects empty where nothing was found).
 
     Unambiguous detections are kept as they are. In an ambiguous sample the
-    rest ball is the object that lies still: the one at whose image spot
-    consecutive samples keep finding an object, at least REST_STILL_SAMPLES
+    rest ball is the object that lies still: the one at whose place (image
+    spot and REST_STILL_TOL_M in space) consecutive samples keep finding an
+    object, at least REST_STILL_SAMPLES
     in a row and more than any other object of that sample. On 2026-11-18
     every putt was refused as ambiguous (the slipper next to the ball), so
     no rest ball and no impact was found for two of three putts. Two objects

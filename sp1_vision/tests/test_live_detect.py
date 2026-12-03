@@ -9,7 +9,7 @@ import numpy as np
 
 from sp1_vision import live_detect, strobe_event
 
-Ball = collections.namedtuple("Ball", "uv1 radius1_px")
+Ball = collections.namedtuple("Ball", "uv1 radius1_px xyz_m", defaults=((0.0, 0.0, 0.5),))
 BALL = Ball((640.0, 400.0), 44.0)
 
 

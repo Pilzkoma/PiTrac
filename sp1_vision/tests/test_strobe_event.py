@@ -19,8 +19,10 @@ from sp1_vision import strobe_event as se
 FPS = 120.0
 
 
-def ball(u, v, r=10.0):
-    return types.SimpleNamespace(uv1=(u, v), radius1_px=r)
+def ball(u, v, r=10.0, z=0.5):
+    """An object at image spot (u, v); its centre in space follows the spot
+    (same spot, same place) unless z says otherwise."""
+    return types.SimpleNamespace(uv1=(u, v), radius1_px=r, xyz_m=(u / 1000.0, v / 1000.0, z))
 
 
 def frames(duration_s, present):
@@ -210,6 +212,26 @@ class RestBallBesideAFoot(unittest.TestCase):
 
     def test_two_objects_lying_equally_long_stay_unresolved(self):
         s = self.samples([[(100, 100), (300, 300)] for _ in range(5)])
+        self.assertEqual(se.resolve_rest(s), [])
+
+    def test_a_phantom_jumping_in_depth_does_not_lie_still(self):
+        # 2026-12-03, 27c: the carpet in front of the unit gives 5-10 stereo
+        # "objects" per sample, r 50-80 px; one lands inside a big phantom's
+        # radius nearly every sample, but each at another depth. Counted as
+        # lying still it tied with the ball (rest unresolved, a putt missed)
+        # or became the rest ball itself.
+        depth = [0.27, 0.33, 0.30, 0.36, 0.28]
+        s = [(0.25 * i, [ball(100, 100, z=0.476 + 0.001 * (i % 2)),
+                         ball(400 + 10 * i, 300, r=70.0, z=depth[i])], True)
+             for i in range(5)]
+        got = se.resolve_rest(s)
+        self.assertEqual([b.uv1 for _, b in got], [(100, 100)] * 5)
+
+    def test_a_phantom_alone_is_no_rest_ball(self):
+        depth = [0.27, 0.33, 0.30, 0.36, 0.28]
+        s = [(0.25 * i, [ball(400 + 10 * i, 300, r=70.0, z=depth[i]),
+                         ball(900, 100 + 90 * i, r=70.0)], True)
+             for i in range(5)]
         self.assertEqual(se.resolve_rest(s), [])
 
     def test_unambiguous_neighbours_count_towards_the_stillness(self):
