@@ -48,6 +48,15 @@ class Timeline(unittest.TestCase):
         self.assertIsNone(tl.at(12.0))
         self.assertAlmostEqual(tl.ready_at(), 13.2)
 
+    def test_a_hit_before_ready_takes_the_first_prep_and_requests_no_later_one(self):
+        # a prep requested after the hit would be built over the shot (and on
+        # the Jetson's slower preps ran past the end of a short recording)
+        mk, made = self.make(1.6)
+        tl = live_replay.PrepTimeline(10.0, mk)
+        self.assertAlmostEqual(tl.ready_at(), 11.6)
+        self.assertAlmostEqual(tl.first().t_p, 10.0)
+        self.assertEqual(made, [10.0])
+
     def test_only_the_newest_preps_are_kept(self):
         # a prep holds ~16-66 MB; the replay ran on a 6.8 GB board (review M6)
         mk, made = self.make(0.3)

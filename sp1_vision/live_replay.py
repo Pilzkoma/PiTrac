@@ -365,6 +365,14 @@ class PrepTimeline(object):
                 return None
             self._request_until(self.next_req)
 
+    def first(self):
+        """The first refined prep (ready_at found it): what a hit before
+        ready is tracked with once ready - no later request is made."""
+        for t_req, _t_ready, ok in self.chain:
+            if ok:
+                return self.cache.get(t_req)
+        return None
+
 
 def fast_replay(rec_dir, mode=None, compare=False, out=print):
     """The live fast path over a recording (design "Replay"): ready as the
@@ -427,14 +435,14 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
                 i += 1
                 continue
             present = False
-            t_ready = timeline.ready_at(until=ft + live_capture.RING_S)
+            t_ready = timeline.ready_at(until=min(ft + live_capture.RING_S, t_end))
             if t_ready is None or t_ready - ft > live_capture.RING_S:
                 # live never got ready in time: the hit has left the ring
                 i += 1
                 continue
             wait = max(0.0, t_ready - ft)
-            res, timing = fast_shot(rig, floor, info, got, timeline.at(max(ft, t_ready)), ft, mode,
-                                    executor)
+            prep = timeline.at(ft) if wait == 0.0 else timeline.first()
+            res, timing = fast_shot(rig, floor, info, got, prep, ft, mode, executor)
             timing["ready_wait_s"] = wait
             timing["latency_s"] += wait
             ok, why = shot_message.sendable(res)
