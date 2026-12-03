@@ -774,10 +774,27 @@ class TestLaunch(AssocBase):
         f = self.floor
         qr = self.B.T @ (self.rest - f.roll_plane_point())
         for miss in (0.010, 0.045):
-            tr = bt.Track("rolling", np.array([qr[0], qr[1] + miss, 0.5, 0.0, -1.0, 0.0]), 0.0, f)
+            # 1 m/s, so the path does reach LAUNCH_CHORD_M (at 0.5 m/s it
+            # stopped at 62 mm and this test could not fail - 2026-12-03)
+            tr = bt.Track("rolling", np.array([qr[0], qr[1] + miss, 1.0, 0.0, -1.0, 0.0]), 0.0, f)
+            self.assertIsNotNone(bt._rolling_chord(tr, self.rest, 0.0, tr.velocity(0.0)))
             L = bt.launch(tr, self.rest)
             self.assertAlmostEqual(L["direction_deg"], 0.0, delta=0.05)
             self.assertEqual(L["direction_from"], "velocity")
+
+    def test_a_path_a_few_mm_beside_the_rest_ball_takes_the_chord(self):
+        # 2026-12-03 putts_fast 12.200 / 55.112: when the first image at the
+        # rest ball failed the centre check, the fast fit passed the (correct,
+        # refined) rest ball 3.1-4.7 mm away and switched to the velocity,
+        # +5.1..+5.9 deg against the chord's 3.0 / 1.6 the reference read;
+        # with the right rest ball the paths passed 0.0-4.7 mm away
+        self.assertEqual(bt.CHORD_MAX_MISS_M, 0.006)
+        f = self.floor
+        qr = self.B.T @ (self.rest - f.roll_plane_point())
+        tr = bt.Track("rolling", np.array([qr[0], qr[1] + 0.0045, 1.0, 0.0, -1.0, 0.0]), 0.0, f)
+        L = bt.launch(tr, self.rest)
+        self.assertEqual(L["direction_from"], "chord")
+        self.assertAlmostEqual(L["direction_deg"], self._chord_deg(tr, bt.LAUNCH_CHORD_M), delta=0.05)
 
     def test_a_flight_keeps_the_velocity_direction(self):
         f = self.floor

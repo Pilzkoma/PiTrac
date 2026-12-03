@@ -547,7 +547,13 @@ CHORD_SEARCH_S = 1.0
 # The chord is drawn only from a rest ball the path actually starts at: with
 # the cone-fit rest the 2026-11-27c putts started 0.2-1.6 mm from it; a path
 # 10 mm beside it read -14.5 deg for a putt at 0 (review 2026-11-28).
-CHORD_MAX_MISS_M = 0.003
+# 3 -> 6 mm 2026-12-03: with the refined rest the fast fit passed it 0.0-4.7 mm
+# away (putts_fast, 27c); 3.1-4.7 mm when the first image at the rest ball
+# failed the centre check and the fit extrapolated back further. The switch
+# then read the velocity, +5.1..+5.9 deg where the chord (pinned 80 mm on by
+# dozens of images) and the reference said 3.0 / 1.6 - the path's start, not
+# the rest ball, was off. 6 mm still refuses the 10 mm case above.
+CHORD_MAX_MISS_M = 0.006
 
 
 def _positions(model, floor, params, taus, tau_switch=None, free=False):
