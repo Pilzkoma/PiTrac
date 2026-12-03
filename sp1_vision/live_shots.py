@@ -67,7 +67,8 @@ REST_LOST_SAMPLES = 2       # empty rest samples in a row before ready -> armed
 SIM_POLL_S = 0.2
 FRAME_LATENCY_S = 0.02
 PREP_WINDOW_S = 1.0         # frames before t_p a prep needs (rest_ball.WINDOW_S, the reference)
-TRACK_STALL_S = 1.0         # tracking ends this long past the cap when frames stop coming
+TRACK_STALL_S = 1.0         # tracking ends when no new frame has come for this long
+CONE_WORKERS = 3
 RECORD_BEFORE_S = 1.0       # the recording starts this long before the impact
 WORKER_NICE = 10
 
@@ -173,6 +174,17 @@ def led(mode):
     strobe_shot.status_led(mode)
 
 
+def start_cone_pool(ctx, n=CONE_WORKERS):
+    """The cone-fit worker processes, started now: a ProcessPoolExecutor
+    forks at its first submit, which was the first accepted circle of the
+    first shot - the children then held the open V4L2 fds and buffers and
+    the Teensy port for good (final review I1). Call before the cameras open."""
+    from concurrent.futures import ProcessPoolExecutor
+    pool = ProcessPoolExecutor(n, mp_context=ctx)
+    list(pool.map(time.sleep, [0.05] * n))     # busy workers: every submit starts one
+    return pool
+
+
 def _on_sigterm(signum, frame):
     raise SystemExit(0)
 
@@ -229,8 +241,10 @@ class LiveService:
         from concurrent.futures import ThreadPoolExecutor
         from sp1_vision import ball_pair
         self.threads = ThreadPoolExecutor(2)        # the two cameras' crops of a period
-        from concurrent.futures import ProcessPoolExecutor
-        self.cone_pool = ProcessPoolExecutor(3, mp_context=ctx)   # cone fits off the loop
+        self.cone_pool = start_cone_pool(ctx)      # cone fits off the loop, before the cameras open
+        # the link and the LED off the tracking path (final review I6): one
+        # thread keeps the ball_detected messages in order
+        self.io = ThreadPoolExecutor(1)
         self.bounds = ball_pair.radius_bounds_px(self.rig)
         self.prep = None
         self.state = OFFLINE
@@ -255,6 +269,7 @@ class LiveService:
         self.empty_samples = 0
         self.next_sample = 0.0
         self.last_frame_t = 0.0
+        self.absent_since = None
 
     def _make_watch(self, ball, buf):
         return live_detect.ImpactWatch(ball, buf)
@@ -265,7 +280,20 @@ class LiveService:
             "cameras_held": self.cams.caps is not None, "last_shot": self.last_shot})
 
     def _ball_detected(self, value):
-        send_request(self.socket_path, {"type": "ball_detected", "value": bool(value)}, timeout_s=2.0)
+        self._side(send_request, self.socket_path, {"type": "ball_detected", "value": bool(value)},
+                   timeout_s=2.0)
+
+    def _led(self, mode):
+        self._side(led, mode)
+
+    def _side(self, fn, *args, **kw):
+        """A side effect (the link, the LED) on the io thread, in order; at
+        once without one."""
+        io = getattr(self, "io", None)
+        if io is None:
+            fn(*args, **kw)
+        else:
+            io.submit(fn, *args, **kw)
 
     def _enter(self, new, why=""):
         old, self.state = self.state, new
@@ -274,13 +302,13 @@ class LiveService:
         print("[live] %s -> %s %s" % (old, new, why), flush=True)
         if new == OFFLINE:
             self.cams.close()
-            led("on")
+            self._led("on")
         elif new == IDLE:
             if self.cams.caps is None:
                 self.cams.open()
             if self.cams.armed:
                 self.cams.disarm()
-            led("on")
+            self._led("on")
         elif new == ARMED:
             if old == READY:
                 self._ball_detected(False)
@@ -288,13 +316,13 @@ class LiveService:
                 self.mode = self.sim.get("mode") or "full"
                 self.info = self.cams.arm(self.sim)
             self._reset_ball()
-            led("on")
+            self._led("on")
         elif new == READY:
             self._ball_detected(True)
-            led("slow")
+            self._led("slow")
         elif new == ANALYSING:
             self._ball_detected(False)
-            led("fast")
+            self._led("fast")
         if old == READY and new in (IDLE, OFFLINE):
             self._ball_detected(False)
         self._publish()
@@ -368,6 +396,16 @@ class LiveService:
         self.prep_job = self.pool.apply_async(_w_prepare, (got, t_p, ball.xyz_m))
 
     def _on_prep(self, prep):
+        if not prep.rest_refined:
+            # the fast path never sends on the coarse rest (final review I3):
+            # a refresh keeps the refined prep it has; a first prep is asked
+            # again (club at address, a shadow) and the ball is not ready yet
+            print("[live] prep not refined: %s" % prep.rest_note, flush=True)
+            if self.state == ARMED and self.pending_ball is not None:
+                t = self.ring.newest(1)
+                if t is not None:
+                    self._request_prep(t, self.pending_ball)
+            return
         self.prep = prep
         if self.state == ARMED and self.pending_ball is not None:
             self.ball, self.pending_ball = self.pending_ball, None
@@ -382,6 +420,10 @@ class LiveService:
             except Exception as e:      # noqa: BLE001
                 print("[live] prep failed: %s" % e, flush=True)
                 prep = None
+                # a failed first prep: the next stable rest sample starts
+                # again (final review I4 - pending_ball stayed set and every
+                # new rest ball was ignored)
+                self.pending_ball = None
             self.prep_job = None
             if prep is not None:
                 self._on_prep(prep)
@@ -404,8 +446,13 @@ class LiveService:
                     self.present = False
                     self._start_tracking(t)
                     return
+                if self.absent_since is not None and t - self.absent_since >= live_detect.REARM_S:
+                    self.absent_since = None
+                    self._event("rest_lost", "spot empty after a candidate")
+                    return
             else:
                 self.present = True
+                self.absent_since = None
 
     def _start_tracking(self, t_cand):
         self.tracking = {"t_cand": t_cand, "mode": self.mode or "full", "prep": self.prep,
@@ -415,7 +462,13 @@ class LiveService:
                          "cones": fast_analysis.ConeWorkers(getattr(self, "cone_pool", None))}
 
     def _track_step(self):
+        """The periods whose frames have arrived; returns how many were
+        processed (0: caught up, the caller may pause)."""
         ctx = self.tracking
+        done = 0
+        newest = self.ring.newest(1)
+        if newest != ctx.get("newest_seen"):
+            ctx["newest_seen"], ctx["newest_wall"] = newest, time.monotonic()
         t0 = ctx["t_cand"] - strobe_spin.FLIGHT_FROM_S
         w1 = self.ring.window(1, t0, float("inf"))
         w2 = self.ring.window(2, t0, float("inf"))
@@ -435,8 +488,14 @@ class LiveService:
                     break                   # wait for the other camera's frame
                 frames = {1: None if i1 is None else w1[i1], 2: None if i2 is None else w2[i2]}
                 a = time.monotonic()
-                self._period(ctx, k, frames)
+                try:
+                    self._period(ctx, k, frames)
+                except Exception as e:      # noqa: BLE001 - final review I2: a corrupt frame
+                    print("[live] period %d failed: %s: %s" % (k, type(e).__name__, e), flush=True)
+                    tr.stop("error: %s: %s" % (type(e).__name__, e))
+                done += 1
                 ctx["work_s"] += time.monotonic() - a
+                ctx["t_last"] = frames[1][0] if frames[1] is not None else ctx.get("t_last")
                 newest = max(f[0] for f in frames.values() if f is not None)
                 ctx["lag_s"] = max(ctx["lag_s"], time.monotonic() - newest)
                 ctx["k_done"] = k
@@ -446,12 +505,16 @@ class LiveService:
                 if tr.state == "done":
                     break
         tr = ctx["tr"]
-        cap = fast_track.max_cap_s(ctx["mode"])
-        if time.monotonic() - ctx["started"] > cap + TRACK_STALL_S:
-            if tr is None:
-                self.tracking = None
-                return
+        # stalled: no new frame for TRACK_STALL_S, not time since the start -
+        # a putt still working off its backlog lost its last periods to that
+        # (final review M2)
+        if tr is not None and tr.state != "done" and done == 0 \
+                and time.monotonic() - ctx["newest_wall"] > TRACK_STALL_S:
             tr.stop("frames stalled")
+        elif tr is None and time.monotonic() - ctx["started"] > \
+                fast_track.max_cap_s(ctx["mode"]) + TRACK_STALL_S:
+            self.tracking = None
+            return done
         if tr is not None and tr.state == "done":
             self.tracking = None
             if ctx["seeded"]:
@@ -460,8 +523,11 @@ class LiveService:
                 # the ball picked up or put down: search it anew (2026-12-03
                 # 27c, kept on the old spot: two putts missed, a phantom sent)
                 self._event("rest_lost")
-            # else unseeded: nothing left the spot - the ball stays ready, the
-            # next candidate needs the spot present again
+            else:
+                # nothing left the spot: if it stays empty REARM_S, the ball
+                # was nudged - _impact_step searches it anew (final review C1)
+                self.absent_since = ctx.get("t_last", ctx["t_cand"])
+        return done
 
     def _period(self, ctx, k, frames):
         tr, prep = ctx["tr"], ctx["prep"]
@@ -505,11 +571,10 @@ class LiveService:
 
     def _finish_shot(self, ctx):
         tr, prep, t_cand = ctx["tr"], ctx["prep"], ctx["t_cand"]
-        self._take_cones(ctx, ctx["cones"].wait_all())
         try:
-            self.cams.disarm()
-        except Exception as e:      # noqa: BLE001 - a serial timeout: the keepalive stops the strobe
-            print("[live] disarm failed: %s" % e, flush=True)
+            self._take_cones(ctx, ctx["cones"].wait_all())
+        except Exception as e:      # noqa: BLE001 - final review I2
+            print("[live] cone rays lost: %s" % e, flush=True)
         t_a = time.monotonic()
         try:
             res = fast_analysis.finish(ctx["rays"], ctx["refused"], prep.rest_xyz, prep.rest_refined,
@@ -526,6 +591,12 @@ class LiveService:
             reply = send_request(self.socket_path, req)
             sent = reply is not None and reply.get("gspro_code") == 200
         latency = time.monotonic() - t_cand
+        # the strobe off after the send: disarm's serial round trips were on
+        # the latency path (final review I6)
+        try:
+            self.cams.disarm()
+        except Exception as e:      # noqa: BLE001 - a serial timeout: the keepalive stops the strobe
+            print("[live] disarm failed: %s" % e, flush=True)
         timing = dict(res.get("timing", {}), latency_s=latency, compute_s=time.monotonic() - t_a,
                       track_work_s=ctx["work_s"], lag_s=ctx["lag_s"], prep_age_s=t_cand - prep.t_p,
                       prep_cost_s=prep.cost_s, ended_by=tr.ended_by)
@@ -552,6 +623,11 @@ class LiveService:
             self._event("sent")
         else:
             self._event("send_failed")
+        broken = getattr(getattr(self, "cone_pool", None), "_broken", False)
+        if broken:
+            # a dead worker pool stays dead and must not be forked again with
+            # the cameras open (I1): end, systemd restarts the service clean
+            raise SystemExit("cone workers died: %s" % broken)
 
     def run(self):
         self._publish()
@@ -565,7 +641,8 @@ class LiveService:
                 if self.tracking is not None:
                     # no rest samples while tracking: the empty spot would
                     # read as "rest lost" mid-shot
-                    self._track_step()
+                    if not self._track_step():
+                        time.sleep(0.001)   # caught up: no spinning on the ring (review M1)
                     continue
                 if self.state in (ARMED, READY):
                     self._rest_step(now)
@@ -580,6 +657,7 @@ class LiveService:
             self.pool.terminate()
             self.threads.shutdown(wait=False)
             self.cone_pool.shutdown(wait=False)
+            self.io.shutdown(wait=True)
             led("on")
             write_live_state(LIVE_STATE_PATH, {"state": OFFLINE, "mode": None,
                                                "cameras_held": False, "last_shot": self.last_shot})

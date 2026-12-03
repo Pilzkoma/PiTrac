@@ -18,6 +18,14 @@ find_impacts on ImpactWatch.
 from sp1_vision import strobe_event as se
 
 
+# After a candidate where nothing left the spot, the spot still "gone" this
+# long: the ball was nudged or moved, search the rest anew (live_shots and
+# live_replay alike; final review C1 2026-12-03 - live had no such rule and a
+# ball nudged 1 cm at address left the service ready and blind, while
+# RestWatch still saw an object there and never reported the rest lost).
+REARM_S = 1.0
+
+
 class RestWatch:
     def __init__(self, still_samples=se.REST_STILL_SAMPLES):
         self.still_samples = still_samples

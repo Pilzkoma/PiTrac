@@ -224,7 +224,7 @@ class ConeCrops(unittest.TestCase):
             def done(self):
                 return self._done
 
-            def result(self):
+            def result(self, timeout=None):
                 self.waited = True
                 return self.value
 
@@ -247,6 +247,36 @@ class ConeCrops(unittest.TestCase):
         self.assertFalse(jobs[1].waited)
         self.assertEqual([(g[0], g[1]) for g in w.due(2)], [(2, 2)])
         self.assertEqual(w.wait_all(), [])
+
+
+    def test_a_failed_or_hung_cone_job_is_a_refused_ray(self):
+        # final review I2: a worker killed (BrokenProcessPool) or hung must
+        # not end or freeze the live service - its circle is refused
+        from sp1_vision import fast_analysis as fa
+        waits = []
+
+        class Job(object):
+            def __init__(self, exc):
+                self.exc = exc
+
+            def result(self, timeout=None):
+                waits.append(timeout)
+                raise self.exc
+
+        class Ex(object):
+            def __init__(self):
+                self.excs = [RuntimeError("worker died"), TimeoutError()]
+
+            def submit(self, fn, payload):
+                return Job(self.excs.pop(0))
+
+        img, c = self.frame(np.array([-0.1, 0.05, 0.45]))
+        w = fa.ConeWorkers(Ex())
+        w.submit(self.rig, 1, img, c, 0.01, 1)
+        w.submit(self.rig, 2, img, c, 0.02, 1)
+        got = w.wait_all()
+        self.assertEqual([g[4] for g in got], [None, None])
+        self.assertEqual(waits, [fa.CONE_TIMEOUT_S] * 2)
 
 
 class Prepare(unittest.TestCase):

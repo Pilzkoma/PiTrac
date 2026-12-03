@@ -20,7 +20,6 @@ within 1 % (under 1 m/s within 0.02 m/s), launch angle and direction within 0.5 
 """
 
 import argparse
-import math
 import os
 import sys
 import time
@@ -37,8 +36,7 @@ SLOW_SPEED_ABS_MPS = 0.02  # (owner 2026-12-02: 1 % of a 0.43 m/s putt is too ti
 ANGLE_TOL_DEG = 0.5
 SPIN_TOL = 0.03
 MATCH_TOL_S = 0.02        # a fast candidate and a reference impact are one event
-REARM_S = 1.0             # the spot empty this long after an unseeded candidate: rest search anew
-                          # (live: REST_LOST_SAMPLES x REST_SAMPLE_S)
+REARM_S = live_detect.REARM_S   # the spot empty this long after an unseeded candidate: rest search anew
 
 
 def mode_of(info, mode):
@@ -318,11 +316,62 @@ def cone_executor():
     return ProcessPoolExecutor(CONE_WORKERS, mp_context=multiprocessing.get_context("fork"))
 
 
+class PrepTimeline(object):
+    """The preps the live service has at each instant (live_shots._prep_step
+    and _on_prep): the first requested at the stable rest, each next one when
+    the previous is back and PREP_REFRESH_S after its request; a prep counts
+    from its request + its cost, an unrefined one is never used. make(t_p) ->
+    Prep. Asked forward in time; only the newest two preps are kept.
+
+    Why (final review I5, 2026-12-03): the replay had every prep at once and
+    renewed it every second; live gets each one 1.5-2.2 s later, so its
+    references are that much older at the hit and "ready" comes that late."""
+
+    def __init__(self, t_stable, make):
+        from sp1_vision import fast_analysis
+        self.make, self.next_req = make, float(t_stable)
+        self.refresh_s = fast_analysis.PREP_REFRESH_S
+        self.chain = []         # (t_req, t_ready, refined)
+        self.cache = {}         # t_req -> Prep, refined only, the newest two
+
+    def _request_until(self, t):
+        while self.next_req <= t + 1e-9:
+            prep = self.make(self.next_req)
+            ok = bool(prep.rest_refined)
+            self.chain.append((self.next_req, self.next_req + prep.cost_s, ok))
+            if ok:
+                self.cache[self.next_req] = prep
+                for k in sorted(self.cache)[:-2]:
+                    del self.cache[k]
+            self.next_req += max(self.refresh_s, prep.cost_s)
+
+    def at(self, t):
+        """The newest refined prep back by t, or None."""
+        self._request_until(t)
+        best = None
+        for t_req, t_ready, ok in self.chain:
+            if ok and t_ready <= t + 1e-9:
+                best = t_req
+        return None if best is None else self.cache.get(best)
+
+    def ready_at(self, until=float("inf")):
+        """When the first refined prep is back ("ready"), requesting up to
+        until; None if none is by then."""
+        while True:
+            done = [t_ready for _, t_ready, ok in self.chain if ok]
+            if done:
+                return min(done)
+            if self.next_req > until:
+                return None
+            self._request_until(self.next_req)
+
+
 def fast_replay(rec_dir, mode=None, compare=False, out=print):
     """The live fast path over a recording (design "Replay"): ready as the
-    live service gets it (RestWatch; the first prep assumed done within
-    fast_analysis.PREP_BUDGET_S, its real cost reported), preps renewed every
-    PREP_REFRESH_S from then, candidates on the first ImpactWatch.gone frame
+    live service gets it (RestWatch, then the preps as PrepTimeline has them:
+    each its measured cost after its request, unrefined ones not used; a hit
+    before ready is taken once ready if it is still in the live ring, its
+    latency counting the wait), candidates on the first ImpactWatch.gone frame
     after a present one; an unseeded "no shot" keeps watching (and searches
     the rest anew when the spot stays empty REARM_S), anything else -
     seeded, or a scene change (rest_search_anew) - resumes the rest search
@@ -342,8 +391,8 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
     rw = live_detect.RestWatch()
     t = strobe_shot.REFERENCE_SKIP_S
     t_end = got[1][-1][0]
-    preps = {}
     executor = cone_executor()
+    from sp1_vision import live_capture
     while t < t_end:
         t1, b1 = strobe_event.nearest(got[1], t)
         t2, b2 = strobe_event.nearest(got[2], t1)
@@ -362,6 +411,7 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
         except ValueError:
             continue
         t_stable, present, resume, absent_since = t1, True, None, None
+        timeline = PrepTimeline(t_stable, lambda t_p, b=ball: fast_analysis.prepare(rig, got, t_p, b.xyz_m))
         i = i0
         while i < len(got[1]):
             ft, fb = got[1][i]
@@ -377,11 +427,16 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
                 i += 1
                 continue
             present = False
-            t_p = t_stable + math.floor((ft - t_stable) / fast_analysis.PREP_REFRESH_S) \
-                * fast_analysis.PREP_REFRESH_S
-            if t_p not in preps:
-                preps[t_p] = fast_analysis.prepare(rig, got, t_p, ball.xyz_m)
-            res, timing = fast_shot(rig, floor, info, got, preps[t_p], ft, mode, executor)
+            t_ready = timeline.ready_at(until=ft + live_capture.RING_S)
+            if t_ready is None or t_ready - ft > live_capture.RING_S:
+                # live never got ready in time: the hit has left the ring
+                i += 1
+                continue
+            wait = max(0.0, t_ready - ft)
+            res, timing = fast_shot(rig, floor, info, got, timeline.at(max(ft, t_ready)), ft, mode,
+                                    executor)
+            timing["ready_wait_s"] = wait
+            timing["latency_s"] += wait
             ok, why = shot_message.sendable(res)
             s = {"n": len(shots) + 1, "t_cand": ft, "mode": mode, "status": res["status"],
                  "sendable": ok, "seeded": res["tracker"].get("seeded", False),

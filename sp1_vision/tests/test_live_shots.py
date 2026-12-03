@@ -166,6 +166,8 @@ class FakeCams:
     def disarm(self):
         self.calls.append("disarm")
         self.armed = False
+        if hasattr(self, "log"):
+            self.log.append("disarm")
 
     def arm(self, sim):
         self.calls.append("arm")
@@ -229,9 +231,10 @@ class FakeTracker:
     done_at - the period whose update ends tracking."""
     made = []
 
-    def __init__(self, rig, rest, info, mode, t_cand, seed_at=None, done_at=3, ended="lost"):
+    def __init__(self, rig, rest, info, mode, t_cand, seed_at=None, done_at=3, ended="lost",
+                 raise_at=None):
         self.rest, self.t_cand, self.seed_at, self.done_at = rest, t_cand, seed_at, done_at
-        self.ended = ended
+        self.ended, self.raise_at = ended, raise_at
         self.state, self.points, self.circles, self.verdict, self.ended_by = "seeking", [], [], None, None
         self.k0 = None
         FakeTracker.made.append(self)
@@ -242,6 +245,8 @@ class FakeTracker:
     def update(self, k, cands):
         self.k0 = k if self.k0 is None else self.k0
         n = k - self.k0
+        if self.raise_at is not None and n >= self.raise_at:
+            raise RuntimeError("bad frame")
         acc = []
         if self.seed_at is not None and n >= self.seed_at:
             self.state = "tracking"
@@ -278,6 +283,7 @@ def service(tmp, state, got=None):
     s.cams = FakeCams()
     s.pool = FakePool()
     s.threads = None
+    s.io = None
     s.state = state
     s.sim = {"connected": True, "ready": True, "mode": "putt", "club": "PT"}
     s.mode = "putt"
@@ -455,6 +461,167 @@ class ServiceLogic(unittest.TestCase):
             self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=lambda *a, **k: dict(res))
         self.assertEqual(s.state, ls.IDLE)
         self.assertIs(s.last_shot["sent"], False)
+
+
+class ReviewFixes(ServiceLogic):
+    """Final whole-branch review 2026-12-03."""
+
+    def test_a_nudged_ball_is_searched_anew(self):
+        # C1: the ball nudged 1 cm at address - the spot stays "gone", no seed,
+        # and RestWatch still sees an object there: without a rule the service
+        # stayed READY and blind. Live now does what the replay does: the spot
+        # empty REARM_S after an unseeded candidate -> rest search anew.
+        s = service(self.tmp, ls.READY, labelled("ppp" + "g" * 150))
+        fin = self.run_frames(s, [{"seed_at": None, "done_at": 2}])
+        self.assertEqual(fin.call_count, 0)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertIsNone(s.last_shot)
+
+    def test_the_rearm_rule_is_the_replays(self):
+        from sp1_vision import live_detect, live_replay
+        self.assertEqual(live_replay.REARM_S, live_detect.REARM_S)
+
+    def test_an_error_in_a_period_ends_the_candidate_not_the_service(self):
+        # I2: a corrupt frame (imdecode None) raised out of run()
+        s = service(self.tmp, ls.READY, labelled("pppgpppp" + "p" * 20))
+        fin = self.run_frames(s, [{"seed_at": None, "done_at": 50, "raise_at": 1}])
+        self.assertEqual(fin.call_count, 0)
+        self.assertIsNone(s.tracking)
+        self.assertEqual(s.state, ls.READY)
+
+    def test_an_error_after_seeding_finishes_what_was_tracked(self):
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        fin = self.run_frames(s, [{"seed_at": 0, "done_at": 50, "raise_at": 3}])
+        self.assertEqual(fin.call_count, 1)
+        self.assertTrue(s.last_shot["status"].startswith("rejected"))
+        self.assertTrue(FakeTracker.made[0].ended_by.startswith("error"))
+
+    def test_a_broken_cone_pool_restarts_the_service_after_the_shot(self):
+        # I2: a dead worker pool stays dead; it is not re-forked with the
+        # cameras open (I1) - the service exits after recording, systemd
+        # restarts it clean
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        s.cone_pool = type("P", (), {"_broken": "a worker died"})()
+        with self.assertRaises(SystemExit):
+            self.run_frames(s, [{"seed_at": 0, "done_at": 3}])
+        self.assertTrue(os.path.isdir(s.last_shot["recording"]))
+
+    def test_an_unrefined_first_prep_does_not_make_the_ball_ready(self):
+        # I3: the fast path never sends on the coarse rest
+        s = service(self.tmp, ls.ARMED)
+        s._on_rest_ball(s.ball, 10.5)
+        p = FakePrep(10.5)
+        p.rest_refined = False
+        s._on_prep(p)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertIsNone(s.prep)
+        self.assertEqual(len(s.pool.jobs), 2)          # asked again
+        s._on_prep(FakePrep(11.0))
+        self.assertEqual(s.state, ls.READY)
+
+    def test_an_unrefined_refresh_keeps_the_refined_prep(self):
+        s = service(self.tmp, ls.READY)
+        good = s.prep
+        p = FakePrep(10.5)
+        p.rest_refined = False
+        s._on_prep(p)
+        self.assertIs(s.prep, good)
+        self.assertEqual(s.state, ls.READY)
+
+    def test_a_failed_first_prep_searches_the_ball_again(self):
+        # I4: pending_ball stayed set and every new rest ball was ignored
+        s = service(self.tmp, ls.ARMED)
+        s._on_rest_ball(s.ball, 10.5)
+
+        def fail():
+            raise RuntimeError("prep failed")
+        s.prep_job = type("J", (), {"ready": lambda self: True, "get": lambda self: fail()})()
+        s._prep_step(0.0)
+        self.assertIsNone(s.pending_ball)
+        self.assertEqual(s.state, ls.ARMED)
+
+    def test_seeding_does_not_wait_for_the_link(self):
+        # I6: ball_detected (socket, up to 2 s) and the LED (sudo subprocess)
+        # ran inline at the start of the flight
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest import mock
+        s = service(self.tmp, ls.READY)
+        s.io = ThreadPoolExecutor(1)
+
+        def slow(path, msg, timeout_s=8.0):
+            time.sleep(0.5)
+            self.sent.append(msg)
+            return {"status": "ok"}
+        with mock.patch.object(ls, "send_request", slow):
+            t0 = time.monotonic()
+            s._event("impact")
+            took = time.monotonic() - t0
+            s.io.shutdown(wait=True)
+        self.assertEqual(s.state, ls.ANALYSING)
+        self.assertLess(took, 0.2)
+        self.assertIn({"type": "ball_detected", "value": False}, self.sent)
+
+    def test_the_strobe_is_disarmed_after_the_send(self):
+        # I6: disarm's serial round trips ran before the fit and the send
+        from unittest import mock
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        log = s.cams.log = []
+        good = {"status": "no spin: estimated (fast path)", "launch": {"speed_mps": 4.5, "launch_deg": 30.0,
+                "direction_deg": 1.0}, "components": None, "track": None, "timing": {}}
+        with mock.patch.object(ls, "send_request",
+                               lambda path, msg, timeout_s=8.0: log.append(msg["type"]) or
+                               {"status": "ok", "gspro_code": 200}):
+            self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=lambda *a, **k: dict(good))
+        self.assertLess(log.index("shot"), log.index("disarm"))
+
+    def test_track_step_reports_no_work_when_caught_up(self):
+        # M1: run() spun without a pause while the tracker had caught up
+        from unittest import mock
+        s = service(self.tmp, ls.READY, labelled("pppggggg"))
+        make = lambda *a: FakeTracker(*a, seed_at=None, done_at=999)  # noqa: E731
+        with mock.patch.object(ls.fast_track, "Tracker", make):
+            s._impact_step()
+            self.assertGreater(s._track_step(), 0)
+            self.assertEqual(s._track_step(), 0)
+
+    def test_a_lagging_tracker_is_not_stopped_while_frames_arrive(self):
+        # M2: the watchdog counted from the start (cap + 1 s): a putt still
+        # working off its backlog lost its last periods as "frames stalled"
+        import time
+        from unittest import mock
+        s = service(self.tmp, ls.READY, labelled("pppggggg"))
+        make = lambda *a: FakeTracker(*a, seed_at=0, done_at=999)  # noqa: E731
+        now = [time.monotonic()]
+        with mock.patch.object(ls.fast_track, "Tracker", make), \
+                mock.patch.object(ls.time, "monotonic", lambda: now[0]):
+            s._impact_step()
+            s._track_step()
+            tr = FakeTracker.made[0]
+            for j in range(5):                       # 5 s on, frames still coming
+                now[0] += 1.0
+                t = s.ring.got[1][-1][0] + 0.01
+                s.ring.got[1].append((t, np.frombuffer(b"g", np.uint8)))
+                s.ring.got[2].append((t + 0.001, np.frombuffer(b"g", np.uint8)))
+                s._track_step()
+                self.assertNotEqual(tr.state, "done")
+            now[0] += ls.TRACK_STALL_S + 0.1         # then nothing new
+            s._track_step()
+        self.assertEqual(tr.ended_by, "frames stalled")
+
+
+class ConePool(unittest.TestCase):
+    def test_the_cone_workers_are_started_at_once(self):
+        # I1: ProcessPoolExecutor forks at its first submit - the first
+        # accepted circle of the first shot, with the cameras streaming; the
+        # workers then held the V4L2 fds and buffers for good
+        import multiprocessing
+        ctx = multiprocessing.get_context("spawn" if os.name == "nt" else "fork")
+        pool = ls.start_cone_pool(ctx, 2)
+        try:
+            self.assertEqual(len(pool._processes), 2)
+        finally:
+            pool.shutdown()
 
 
 class SigTerm(unittest.TestCase):

@@ -16,7 +16,6 @@ from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_eve
 
 PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
                                     # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
-PREP_BUDGET_S = 1.0                 # the first prep must be done this soon after the rest is stable
 PREP_REFRESH_S = 1.0                # while ready, the prep is renewed this often
 SCATTER_REJECT_MM = 3.0             # direct fit's median across residual: clutter above this
 SLOW_REJECT_SHARE = 0.7             # direct fit's launch speed under this share of MIN_SPEED_MPS
@@ -97,6 +96,7 @@ def cone_ray(rig, cam, gray, circle, t, k):
 
 
 CONE_DELAY_PERIODS = 2      # a circle's cone ray reaches the tracker this many periods later
+CONE_TIMEOUT_S = 2.0        # a cone job not back by then is refused (a fit takes ~5-20 ms)
 
 
 class ConeWorkers(object):
@@ -131,7 +131,13 @@ class ConeWorkers(object):
                 keep.append(item)
                 continue
             _p, cam, k, t, circle, job = item
-            cone = job.result() if hasattr(job, "result") else job
+            if hasattr(job, "result"):
+                try:
+                    cone = job.result(timeout=CONE_TIMEOUT_S)
+                except Exception:   # noqa: BLE001 - a dead or hung worker: the circle is refused
+                    cone = None     # (final review I2; a broken pool is the service's to handle)
+            else:
+                cone = job
             o = None if cone is None else ray_from_cone(self.rig, cam, cone, circle, t, k)
             out.append((cam, k, t, circle, o))
         self.pending = keep
