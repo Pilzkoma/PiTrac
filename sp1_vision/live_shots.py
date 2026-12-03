@@ -456,8 +456,12 @@ class LiveService:
             self.tracking = None
             if ctx["seeded"]:
                 self._finish_shot(ctx)
-            # unseeded: nothing left the spot - the ball stays ready, the next
-            # candidate needs the spot present again
+            elif fast_track.scene_changed(tr.ended_by):
+                # the ball picked up or put down: search it anew (2026-12-03
+                # 27c, kept on the old spot: two putts missed, a phantom sent)
+                self._event("rest_lost")
+            # else unseeded: nothing left the spot - the ball stays ready, the
+            # next candidate needs the spot present again
 
     def _period(self, ctx, k, frames):
         tr, prep = ctx["tr"], ctx["prep"]

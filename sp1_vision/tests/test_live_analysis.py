@@ -195,6 +195,15 @@ class RenderedRecording(unittest.TestCase):
 
 
 class FastReplayHelpers(unittest.TestCase):
+    def test_a_seeded_or_scene_changed_candidate_searches_the_rest_anew(self):
+        # 2026-12-03, 27c: a scene change kept on the old spot missed two
+        # putts and sent a phantom
+        from sp1_vision import live_replay
+        self.assertTrue(live_replay.rest_search_anew({"seeded": True, "ended_by": "lost"}))
+        self.assertTrue(live_replay.rest_search_anew(
+            {"seeded": False, "ended_by": "scene changed (49 circles in a crop)"}))
+        self.assertFalse(live_replay.rest_search_anew({"seeded": False, "ended_by": "start window"}))
+
     def test_match_candidates_within_20_ms(self):
         from sp1_vision import live_replay
         m = live_replay.match_impacts([1.000, 5.000, 9.000], [0.990, 5.015, 7.0, 9.030])

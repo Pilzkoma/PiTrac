@@ -229,8 +229,9 @@ class FakeTracker:
     done_at - the period whose update ends tracking."""
     made = []
 
-    def __init__(self, rig, rest, info, mode, t_cand, seed_at=None, done_at=3):
+    def __init__(self, rig, rest, info, mode, t_cand, seed_at=None, done_at=3, ended="lost"):
         self.rest, self.t_cand, self.seed_at, self.done_at = rest, t_cand, seed_at, done_at
+        self.ended = ended
         self.state, self.points, self.circles, self.verdict, self.ended_by = "seeking", [], [], None, None
         self.k0 = None
         FakeTracker.made.append(self)
@@ -248,7 +249,7 @@ class FakeTracker:
             acc = [(1, k, 0.0, (1.0, 2.0, 40.0)), (2, k, 0.001, (3.0, 4.0, 40.0))]
             self.circles += acc
         if n >= self.done_at:
-            self.stop("lost")
+            self.stop(self.ended)
         return acc
 
     def stop(self, why):
@@ -400,6 +401,17 @@ class ServiceLogic(unittest.TestCase):
         self.assertEqual(fin.call_count, 0)
         self.assertEqual(s.state, ls.READY)
         self.assertEqual(s.cams.calls, [])
+        self.assertIsNone(s.last_shot)
+
+    def test_a_scene_change_searches_the_ball_anew(self):
+        # 2026-12-03, 27c: a crop full of circles (the ball picked up or put
+        # down) ended the tracker unseeded; kept ready on the old spot, two
+        # real putts were missed and one phantom sent
+        s = service(self.tmp, ls.READY, labelled("pppgpppp" + "p" * 20))
+        fin = self.run_frames(s, [{"seed_at": None, "done_at": 1,
+                                   "ended": "scene changed (50 circles in a crop)"}])
+        self.assertEqual(fin.call_count, 0)
+        self.assertEqual(s.state, ls.ARMED)
         self.assertIsNone(s.last_shot)
 
     def test_the_shot_uses_the_newest_prep_before_the_candidate(self):

@@ -300,6 +300,14 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
 CONE_WORKERS = 3          # the live service's cone-fit worker processes
 
 
+def rest_search_anew(s):
+    """After a candidate s ({"seeded", "ended_by"}): True when the rest ball
+    is searched anew (live: refused -> armed, or rest_lost on a scene
+    change), False when the same spot is watched on."""
+    from sp1_vision import fast_track
+    return bool(s["seeded"]) or fast_track.scene_changed(s.get("ended_by"))
+
+
 def cone_executor():
     """The worker processes the live service fits cones in (fork, POSIX);
     None elsewhere (the fits then run in the caller)."""
@@ -316,8 +324,9 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
     fast_analysis.PREP_BUDGET_S, its real cost reported), preps renewed every
     PREP_REFRESH_S from then, candidates on the first ImpactWatch.gone frame
     after a present one; an unseeded "no shot" keeps watching (and searches
-    the rest anew when the spot stays empty REARM_S), anything else resumes
-    the rest search after the tracking. With compare: the
+    the rest anew when the spot stays empty REARM_S), anything else -
+    seeded, or a scene change (rest_search_anew) - resumes the rest search
+    after the tracking. With compare: the
     reference impacts of replay's loop, each analysed by strobe_spin on its
     full window with its own refined rest, matched within MATCH_TOL_S and
     judged by judge_fast; a sendable fast candidate without a reference
@@ -376,11 +385,12 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
             ok, why = shot_message.sendable(res)
             s = {"n": len(shots) + 1, "t_cand": ft, "mode": mode, "status": res["status"],
                  "sendable": ok, "seeded": res["tracker"].get("seeded", False),
+                 "ended_by": res["tracker"].get("ended_by"),
                  "timing": timing, "result": res}
             if ok:
                 s["ball"], s["spin_source"] = shot_message.ball_data(res)
             shots.append(s)
-            if s["seeded"]:
+            if rest_search_anew(s):
                 resume = ft + timing["end_s"]
                 break
             # unseeded: keep watching from the frame after the tracker stopped

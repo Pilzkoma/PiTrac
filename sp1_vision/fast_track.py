@@ -53,6 +53,15 @@ CLEAR_MARGIN = 1.1          # CropReference.clear_ball: the rest disc out to thi
 CLEAR_RING = (1.25, 1.6)    # ...filled with the median of this ring
 
 
+SCENE_CHANGED = "scene changed"
+
+
+def scene_changed(ended_by):
+    """True when a tracker ended on NOISE_CIRCLES: the ball was picked up or
+    put down, the rest ball must be searched anew."""
+    return (ended_by or "").startswith(SCENE_CHANGED)
+
+
 def max_cap_s(mode):
     """The longest a tracker in this mode may run after its candidate (the
     frame window and the stall watchdog)."""
@@ -672,7 +681,7 @@ class Tracker(object):
             return []           # before the spot went (arrival jitter: half a period)
         n_most = max(len(cands.get(1) or []), len(cands.get(2) or []))
         if n_most > NOISE_CIRCLES:
-            self._finish("scene changed (%d circles in a crop)" % n_most)
+            self._finish("%s (%d circles in a crop)" % (SCENE_CHANGED, n_most))
             return []
         acc = self._seek(k, c1s, c2s) if self.state == "seeking" else self._track(k, c1s, c2s)
         self.circles.extend(acc)
@@ -721,7 +730,7 @@ class Tracker(object):
         self.state = "done"
         self.ended_by = why
         if not self.points:
-            self.verdict = ("no shot", why if why.startswith("scene changed")
+            self.verdict = ("no shot", why if scene_changed(why)
                             else "no ball left the rest spot")
         elif len(self.circles) < strobe_spin.MIN_TRACK_OBS:
             self.verdict = ("no shot", "lost before %d images" % strobe_spin.MIN_TRACK_OBS)
