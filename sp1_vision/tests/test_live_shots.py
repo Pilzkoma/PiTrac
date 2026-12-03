@@ -506,8 +506,10 @@ class ReviewFixes(ServiceLogic):
             self.run_frames(s, [{"seed_at": 0, "done_at": 3}])
         self.assertTrue(os.path.isdir(s.last_shot["recording"]))
 
-    def test_an_unrefined_first_prep_does_not_make_the_ball_ready(self):
-        # I3: the fast path never sends on the coarse rest
+    def test_an_unrefined_first_prep_searches_the_ball_again(self):
+        # I3: the fast path never sends on the coarse rest; and asking again
+        # with the same pending ball (acc9 chips) blocked for good on a spot
+        # that never refines - every new rest ball was ignored meanwhile
         s = service(self.tmp, ls.ARMED)
         s._on_rest_ball(s.ball, 10.5)
         p = FakePrep(10.5)
@@ -515,7 +517,9 @@ class ReviewFixes(ServiceLogic):
         s._on_prep(p)
         self.assertEqual(s.state, ls.ARMED)
         self.assertIsNone(s.prep)
-        self.assertEqual(len(s.pool.jobs), 2)          # asked again
+        self.assertIsNone(s.pending_ball)
+        self.assertEqual(len(s.pool.jobs), 1)          # not asked again
+        s._on_rest_ball(s.ball, 11.0)                  # the next stable sample
         s._on_prep(FakePrep(11.0))
         self.assertEqual(s.state, ls.READY)
 

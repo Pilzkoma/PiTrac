@@ -398,13 +398,13 @@ class LiveService:
     def _on_prep(self, prep):
         if not prep.rest_refined:
             # the fast path never sends on the coarse rest (final review I3):
-            # a refresh keeps the refined prep it has; a first prep is asked
-            # again (club at address, a shadow) and the ball is not ready yet
+            # a refresh keeps the refined prep it has; a first prep drops the
+            # pending ball like a failed one and the next stable rest sample
+            # starts again - asking again for the same ball blocked for good
+            # on a spot that never refines (acc9 chips, 2026-12-03)
             print("[live] prep not refined: %s" % prep.rest_note, flush=True)
-            if self.state == ARMED and self.pending_ball is not None:
-                t = self.ring.newest(1)
-                if t is not None:
-                    self._request_prep(t, self.pending_ball)
+            if self.state == ARMED:
+                self.pending_ball, self.impact_watch = None, None
             return
         self.prep = prep
         if self.state == ARMED and self.pending_ball is not None:

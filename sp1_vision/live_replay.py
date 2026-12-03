@@ -320,8 +320,10 @@ class PrepTimeline(object):
     """The preps the live service has at each instant (live_shots._prep_step
     and _on_prep): the first requested at the stable rest, each next one when
     the previous is back and PREP_REFRESH_S after its request; a prep counts
-    from its request + its cost, an unrefined one is never used. make(t_p) ->
-    Prep. Asked forward in time; only the newest two preps are kept.
+    from its request + its cost, an unrefined one is never used, and an
+    unrefined first one means never ready (live drops the ball and searches
+    the rest anew). make(t_p) -> Prep. Asked forward in time; only the newest
+    two preps are kept.
 
     Why (final review I5, 2026-12-03): the replay had every prep at once and
     renewed it every second; live gets each one 1.5-2.2 s later, so its
@@ -333,11 +335,14 @@ class PrepTimeline(object):
         self.refresh_s = fast_analysis.PREP_REFRESH_S
         self.chain = []         # (t_req, t_ready, refined)
         self.cache = {}         # t_req -> Prep, refined only, the newest two
+        self.first_prep = None
 
     def _request_until(self, t):
         while self.next_req <= t + 1e-9:
             prep = self.make(self.next_req)
             ok = bool(prep.rest_refined)
+            if not self.chain:
+                self.first_prep = prep
             self.chain.append((self.next_req, self.next_req + prep.cost_s, ok))
             if ok:
                 self.cache[self.next_req] = prep
@@ -354,24 +359,25 @@ class PrepTimeline(object):
                 best = t_req
         return None if best is None else self.cache.get(best)
 
-    def ready_at(self, until=float("inf")):
-        """When the first refined prep is back ("ready"), requesting up to
-        until; None if none is by then."""
-        while True:
-            done = [t_ready for _, t_ready, ok in self.chain if ok]
-            if done:
-                return min(done)
-            if self.next_req > until:
-                return None
+    def _first(self):
+        if not self.chain:
             self._request_until(self.next_req)
+        return self.chain[0]
+
+    def ready_at(self):
+        """When the first prep is back ("ready"), None if it is unrefined."""
+        _t_req, t_ready, ok = self._first()
+        return t_ready if ok else None
+
+    def first_back_s(self):
+        """When the first prep is back, refined or not."""
+        return self._first()[1]
 
     def first(self):
-        """The first refined prep (ready_at found it): what a hit before
-        ready is tracked with once ready - no later request is made."""
-        for t_req, _t_ready, ok in self.chain:
-            if ok:
-                return self.cache.get(t_req)
-        return None
+        """The first prep: what a hit before ready is tracked with once
+        ready - no later request is made."""
+        self._first()
+        return self.first_prep
 
 
 def fast_replay(rec_dir, mode=None, compare=False, out=print):
@@ -420,6 +426,12 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
             continue
         t_stable, present, resume, absent_since = t1, True, None, None
         timeline = PrepTimeline(t_stable, lambda t_p, b=ball: fast_analysis.prepare(rig, got, t_p, b.xyz_m))
+        t_ready = timeline.ready_at()
+        if t_ready is None:
+            # live: an unrefined first prep drops the ball; the rest samples
+            # go on and the next stable one starts again
+            t = max(t, timeline.first_back_s())
+            continue
         i = i0
         while i < len(got[1]):
             ft, fb = got[1][i]
@@ -435,12 +447,12 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
                 i += 1
                 continue
             present = False
-            t_ready = timeline.ready_at(until=min(ft + live_capture.RING_S, t_end))
-            if t_ready is None or t_ready - ft > live_capture.RING_S:
-                # live never got ready in time: the hit has left the ring
+            wait = max(0.0, t_ready - ft)
+            if wait > live_capture.RING_S:
+                # live got ready too late: the hit has left the ring
+                absent_since = ft
                 i += 1
                 continue
-            wait = max(0.0, t_ready - ft)
             prep = timeline.at(ft) if wait == 0.0 else timeline.first()
             res, timing = fast_shot(rig, floor, info, got, prep, ft, mode, executor)
             timing["ready_wait_s"] = wait

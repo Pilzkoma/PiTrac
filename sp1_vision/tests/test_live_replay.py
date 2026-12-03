@@ -42,11 +42,14 @@ class Timeline(unittest.TestCase):
         tl = live_replay.PrepTimeline(10.0, mk)
         self.assertAlmostEqual(tl.at(13.3).t_p, 10.0)    # 11.6's came back coarse
 
-    def test_no_ready_before_a_refined_first_prep(self):
+    def test_an_unrefined_first_prep_is_never_ready(self):
+        # live drops the pending ball and searches the rest anew (acc9 chips:
+        # waiting for a later refined prep blocked on a spot that had none)
         mk, made = self.make(1.6, unrefined=(10.0,))
         tl = live_replay.PrepTimeline(10.0, mk)
-        self.assertIsNone(tl.at(12.0))
-        self.assertAlmostEqual(tl.ready_at(), 13.2)
+        self.assertIsNone(tl.ready_at())
+        self.assertEqual(made, [10.0])
+        self.assertAlmostEqual(tl.first_back_s(), 11.6)
 
     def test_a_hit_before_ready_takes_the_first_prep_and_requests_no_later_one(self):
         # a prep requested after the hit would be built over the shot (and on

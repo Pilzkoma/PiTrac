@@ -140,15 +140,9 @@ class RenderedRecording(unittest.TestCase):
         self.assertIn("lag_s", s["timing"])
         self.assertTrue(any(line.startswith("acceptance fast:") for line in lines), lines)
 
-    def test_fast_replay_rearms_when_the_ball_is_moved(self):
-        """The ball picked up and put down elsewhere, then hit from there:
-        the old spot never shows the ball again, so after REARM_S the fast
-        replay searches the rest anew (live: rest_lost -> armed), and the
-        chip is still found."""
-        import json
-        import os
-        import tempfile
-        from sp1_vision import live_replay
+    def _moved_ball_recording(self):
+        """(got, shift, b_xyz): a ball put down at B, picked up, put down at
+        A and hit from there; shift moves the chip's times."""
         rig = self.rig
         b_xyz = self.rest + np.array([0.12, 0.0, 0.02])
         f1, f2 = shot_times.flash_times_s(self.info)
@@ -169,17 +163,57 @@ class RenderedRecording(unittest.TestCase):
         shift = t - t0
         for cam in (1, 2):
             got[cam] += [(ft + shift, b) for ft, b in self.got[cam]]
+        return got, shift, b_xyz
+
+    def _fast_replay(self, got):
+        import json
+        import os
+        import tempfile
+        from sp1_vision import live_replay
         with tempfile.TemporaryDirectory() as d:
             strobe_shot.save_raw(d, got, -1.5)
             with open(os.path.join(d, "trigger.json"), "w") as fh:
                 json.dump(self.info, fh)
             lines = []
             shots = live_replay.fast_replay(d, mode="short", compare=True, out=lines.append)
+        return shots, lines
+
+    def test_fast_replay_rearms_when_the_ball_is_moved(self):
+        """The ball picked up and put down elsewhere, then hit from there:
+        the old spot never shows the ball again, so after REARM_S the fast
+        replay searches the rest anew (live: rest_lost -> armed), and the
+        chip is still found."""
+        got, shift, _ = self._moved_ball_recording()
+        shots, lines = self._fast_replay(got)
         sent = [s for s in shots if s["sendable"]]
         self.assertEqual(len(sent), 1, "\n".join(lines))
         self.assertAlmostEqual(sent[0]["t_cand"] - 1.5, self.t_imp + shift, delta=0.012)
         self.assertEqual(sent[0]["verdict"], "PASS", sent[0].get("why"))
         self.assertFalse([s for s in shots if s.get("verdict") == "FAIL"], "\n".join(lines))
+
+    def test_a_rest_that_never_refines_does_not_block_the_next_ball(self):
+        """2026-12-03, acc9 chips: a rest whose first prep came back unrefined
+        (a ball still settling, a hand) was never ready; the replay skipped
+        its "hit" without re-arming and found nothing for the rest of the
+        recording - and live, ARMED with that pending ball, ignored every
+        new rest ball. An unrefined first prep now drops the ball and the
+        rest is searched anew, like a failed one."""
+        from unittest import mock
+        from sp1_vision import fast_analysis
+        got, shift, b_xyz = self._moved_ball_recording()
+        real = fast_analysis.prepare
+
+        def prepare(rig, g, t_p, seed_xyz):
+            p = real(rig, g, t_p, seed_xyz)
+            if np.linalg.norm(np.asarray(seed_xyz, float) - b_xyz) < 0.03:
+                p.rest_refined = False      # spot B never refines
+            return p
+        with mock.patch.object(fast_analysis, "prepare", prepare):
+            shots, lines = self._fast_replay(got)
+        sent = [s for s in shots if s["sendable"]]
+        self.assertEqual(len(sent), 1, "\n".join(lines))
+        self.assertAlmostEqual(sent[0]["t_cand"] - 1.5, self.t_imp + shift, delta=0.012)
+        self.assertEqual(sent[0]["verdict"], "PASS", sent[0].get("why"))
 
     def test_putt_window_is_longer(self):
         f = live_analysis.flight_s("putt")
