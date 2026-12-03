@@ -1,0 +1,124 @@
+Fast live analysis - replay acceptance (2026-12-01..03, Jetson, branch fast-live)
+==================================================================================
+
+Plan docs/superpowers/plans/2026-12-01-fast-live-analysis.md, spec
+docs/superpowers/specs/2026-12-01-fast-live-analysis-design.md.
+
+    python3 -m sp1_vision.live_replay RECDIR --fast --mode putt|short
+
+Each candidate is tracked in crops while the frames arrive (fast_track),
+the shot fitted from the tracked cone rays (fast_analysis.finish) and
+judged against the full reference (live_replay.offline = strobe_spin
+analyse_shot): same verdict; speed within 1 % (reference under 1 m/s:
+within 0.02 m/s, owner 2026-12-02); angles within 0.5 deg. The latency is
+simulated from the measured work per period against the frames' arrival
+(send - candidate frame).
+
+Summary at 422344c (acc8, 2026-12-03)
+- 2026-11-29_chips       (short): 14 / 14 PASS; sendable latency median
+  0.53 s, max 0.89 s; rejections <= 0.42 s
+- 2026-11-29_putts_fast  (putt):  11 / 12 PASS; sendable max 2.08 s
+- 2026-11-27c_putts      (putt):   6 /  7 PASS; sendable max 2.43 s;
+  rejections (scene changed) <= 0.68 s
+- prep (rest refinement + crop references, renewed every 1.0 s in a
+  worker): 1.5-2.2 s
+
+The two failures, understood:
+- putts_fast 55.112, speed 1.719 vs 1.685 (+2.0 %): the reference sits on
+  the F threshold of launch_track's plane refit (slide -> roll switch kept
+  only when F > SWITCH_F_MIN = 10). Reference F 9.3 -> one phase, 1.6829;
+  fast path F 18.2 -> switch at 100 ms, 1.7169. One phase both ways:
+  1.6829 / 1.6769 (0.4 %). Same images, same free track (speed at the
+  start 1.687 in both); the first rays near the rest ball decide F.
+  12.200 has the same knife edge (F 7.6 / 12.4, 1.8776 / 1.8962) and
+  passes inside 1 %. Not changed: the reference's switch rule is the
+  owner's measurement definition (proposal in the ledger / report).
+- 27c 79.100, speed 0.368 vs 0.401: a slow putt's launch speed depends
+  on how long its rolling phase is observed. The reference's own rays
+  cut at the fast path's end give the fast path's value:
+        rays to   0.3 s   0.4 s   0.5 s   0.6 s   0.7 s (all)
+        79.100    0.383   0.382   0.390   0.402   0.401
+        3.680     0.426   0.425   0.430   0.432   0.430
+        40.472    0.457   0.452   0.455   0.463   0.464
+        107.033   0.605   0.606   0.611   0.614   0.610
+  Every 2nd or 3rd image after 0.3 s gives part of it back. This is the
+  CAP_S putt 0.6 -> 0.3 s trade the owner approved 2026-12-02 (latency);
+  the fast path reads 0.38-0.39 at prep ages 0.18-0.5 s, 0.368 in acc8.
+
+Changes in this last stretch (2026-12-03)
+- 614f9a1 live/replay: a tracker ended by NOISE_CIRCLES (scene changed)
+  resumes the rest search (27c: two putts missed, a phantom sent, while
+  the old spot was watched on).
+- 01482fb strobe_event: a rest object must lie still at one place in
+  space (REST_STILL_TOL_M 10 mm), not only one image spot - the carpet
+  in front of the unit gives 5-10 stereo phantoms per sample at new
+  depths each time; one was taken as the rest ball.
+- 422344c ball_track: CHORD_MAX_MISS_M 3 -> 6 mm - the fast fit passes
+  the rest ball 0.0-4.7 mm away when the first image fails the centre
+  check; the velocity direction then read +5.1..+5.9 deg against the
+  chord's 1.6/3.0 (12.200, 55.112).
+
+Latency: where it goes (27c 40.472, Jetson, crop profile)
+- latency 2.16 s = backlog 1.64 + cap 0.30 + finish 0.17; one period
+  costs ~32 ms of work against a 10 ms period, so the backlog grows for
+  the whole track.
+- per putt: crops 1.58 s (positive image 0.60, Hough 0.72, median blur
+  0.06; seek crops ~490x450 px at 44 ms, tracking crops 230x230 at 16 ms),
+  decode 0.48, tracker 0.34, cone submission 0.10 (main thread profile).
+- tried and not taken: a Hough radius window of 0.75-1.3 r while
+  tracking (7.1 -> 2.5 ms, but the accepted circle missing in 17 of 52
+  crops); decoding the next period ahead (identical results, 0.02-0.1 s
+  per putt, inside the run-to-run scatter of ~0.5 s); BACKFILL_FROM_M
+  0.25 r -> 0.1 r / 0 (no consistent effect).
+- the same putts with warm workers in a bench: 1.3-1.5 s (acc8 1.4-2.4 s).
+
+Not yet done: the live acceptance with the owner (plan Task 8: deploy,
+kill while armed, 5 min of ball handling, Golfinator 10 putts + 10 chips,
+Muni). Task 7's smoke on the Jetson passed (fake Muni: offline -> idle ->
+armed -> prep 1.71 s -> ready -> offline; --kill-test: strobe off 2.08 s
+after the last feed; cameras manual, gain 50).
+
+Per-shot output (acc8)
+----------------------
+== acc8_27c.txt
+/home/brain/recordings/2026-11-27c_putts: 12011 / 12011 frames, mode putt, fast path
+cand @3.680 s  rolling: no spin for a rolling ball                           0.93 mph VLA +0.0 HLA +2.2 | ref 0.96 mph VLA -0.0 HLA +2.4  | latency 1.96 s lag 1.43 end 0.30 (decode 0.46 crop 1.16 track 0.26 cone 0.31 +0.03 finish 0.18; prep 1.75 s, age 0.88)  | PASS 
+cand @33.500 s  rejected: scene changed (47 circles in a crop)                | latency 0.68 s lag 0.61 end 0.05 (decode 0.07 crop 0.72 track 0.07 cone 0.00 +0.00 finish 0.00; prep 1.76 s, age 0.27)  | PASS not sent by either
+cand @40.472 s  rolling: no spin for a rolling ball                           1.02 mph VLA -0.0 HLA +3.6 | ref 1.03 mph VLA +0.0 HLA +3.6  | latency 2.43 s lag 1.91 end 0.30 (decode 0.48 crop 1.72 track 0.31 cone 0.23 +0.03 finish 0.17; prep 2.18 s, age 0.42)  | PASS 
+cand @74.713 s  rejected: scene changed (78 circles in a crop)                | latency 0.54 s lag 0.52 end 0.00 (decode 0.02 crop 0.64 track 0.00 cone 0.00 +0.00 finish 0.00; prep 2.19 s, age 0.94)  | PASS no reference impact, not sendable
+cand @79.100 s  rolling: no spin for a rolling ball                           0.82 mph VLA -0.0 HLA +4.8 | ref 0.90 mph VLA +0.0 HLA +4.8  | latency 1.84 s lag 1.23 end 0.30 (decode 0.31 crop 1.24 track 0.33 cone 0.16 +0.03 finish 0.26; prep 2.04 s, age 0.89)  | FAIL speed 0.368 vs 0.401
+cand @102.392 s  rejected: scene changed (56 circles in a crop)                | latency 0.37 s lag 0.34 end 0.00 (decode 0.02 crop 0.42 track 0.00 cone 0.00 +0.00 finish 0.00; prep 2.24 s, age 0.24)  | PASS no reference impact, not sendable
+cand @107.033 s  rolling: no spin for a rolling ball                           1.36 mph VLA +0.0 HLA +2.6 | ref 1.37 mph VLA -0.0 HLA +2.6  | latency 1.70 s lag 1.12 end 0.31 (decode 0.34 crop 1.10 track 0.26 cone 0.14 +0.03 finish 0.23; prep 2.04 s, age 0.14)  | PASS 
+acceptance fast: 6 of 7 PASS; chip latency max - median - s; all sendable max 2.43 s; early rejections max 0.68 s; prep max 2.24 s
+== acc8_putts_fast.txt
+/home/brain/recordings/2026-11-29_putts_fast: 9018 / 9018 frames, mode putt, fast path
+cand @4.920 s  rolling: no spin for a rolling ball                           2.92 mph VLA -0.0 HLA +1.4 | ref 2.91 mph VLA +0.0 HLA +1.3  | latency 1.87 s lag 1.09 end 0.35 (decode 0.45 crop 0.98 track 0.23 cone 0.19 +0.00 finish 0.41; prep 1.66 s, age 0.62)  | PASS 
+cand @12.200 s  rolling: no spin for a rolling ball                           4.24 mph VLA -0.0 HLA +2.6 | ref 4.20 mph VLA +0.0 HLA +3.0  | latency 1.24 s lag 0.76 end 0.25 (decode 0.23 crop 0.79 track 0.16 cone 0.08 +0.00 finish 0.21; prep 1.55 s, age 0.18)  | PASS 
+cand @20.453 s  rolling: no spin for a rolling ball                           4.42 mph VLA -0.0 HLA +1.5 | ref 4.43 mph VLA -0.0 HLA +1.4  | latency 1.22 s lag 0.73 end 0.24 (decode 0.21 crop 0.76 track 0.20 cone 0.07 +0.00 finish 0.23; prep 1.54 s, age 0.00)  | PASS 
+cand @33.401 s  rejected: no ball left the rest spot                          | latency 0.50 s lag 0.33 end 0.15 (decode 0.13 crop 0.66 track 0.01 cone 0.00 +0.00 finish 0.00; prep 1.65 s, age 0.46)  | PASS not sent by either
+cand @37.200 s  rejected: no ball left the rest spot                          | latency 0.53 s lag 0.36 end 0.15 (decode 0.13 crop 0.79 track 0.02 cone 0.00 +0.00 finish 0.00; prep 1.62 s, age 0.15)  | PASS no reference impact, not sendable
+cand @41.053 s  rejected: no ball left the rest spot                          | latency 0.47 s lag 0.29 end 0.16 (decode 0.13 crop 0.68 track 0.02 cone 0.00 +0.00 finish 0.00; prep 1.64 s, age 0.94)  | PASS not sent by either
+cand @48.181 s  rejected: no ball left the rest spot                          | latency 0.49 s lag 0.32 end 0.15 (decode 0.13 crop 0.64 track 0.02 cone 0.00 +0.00 finish 0.00; prep 1.67 s, age 0.22)  | PASS not sent by either
+cand @55.112 s  rolling: no spin for a rolling ball                           3.85 mph VLA +0.0 HLA +1.4 | ref 3.77 mph VLA +0.0 HLA +1.6  | latency 1.40 s lag 0.81 end 0.31 (decode 0.28 crop 0.74 track 0.19 cone 0.08 +0.00 finish 0.26; prep 1.64 s, age 0.28)  | FAIL speed 1.719 vs 1.685
+cand @65.141 s  rolling: no spin for a rolling ball                           4.86 mph VLA -0.0 HLA +2.3 | ref 4.88 mph VLA -0.0 HLA +2.5  | latency 0.97 s lag 0.61 end 0.21 (decode 0.19 crop 0.61 track 0.13 cone 0.06 +0.00 finish 0.12; prep 1.62 s, age 0.72)  | PASS 
+cand @71.753 s  rolling: no spin for a rolling ball                           2.77 mph VLA +0.0 HLA +1.5 | ref 2.77 mph VLA +0.0 HLA +1.9  | latency 2.03 s lag 1.05 end 0.44 (decode 0.38 crop 1.07 track 0.30 cone 0.14 +0.00 finish 0.53; prep 1.59 s, age 0.90)  | PASS 
+cand @82.221 s  rolling: no spin for a rolling ball                           2.83 mph VLA -0.0 HLA +1.1 | ref 2.83 mph VLA -0.0 HLA +0.9  | latency 2.08 s lag 1.08 end 0.44 (decode 0.40 crop 1.12 track 0.30 cone 0.12 +0.00 finish 0.54; prep 1.66 s, age 0.53)  | PASS 
+cand @89.393 s  rolling: no spin for a rolling ball                           2.42 mph VLA +0.0 HLA +2.4 | ref 2.42 mph VLA +0.0 HLA +2.4  | latency 1.43 s lag 0.93 end 0.30 (decode 0.31 crop 0.85 track 0.22 cone 0.09 +0.02 finish 0.15; prep 1.67 s, age 0.48)  | PASS 
+acceptance fast: 11 of 12 PASS; chip latency max - median - s; all sendable max 2.08 s; early rejections max 0.53 s; prep max 1.67 s
+== acc8_chips.txt
+/home/brain/recordings/2026-11-29_chips: 9016 / 9016 frames, mode full, fast path
+cand @3.722 s  rejected: no ball left the rest spot                          | latency 0.42 s lag 0.33 end 0.07 (decode 0.10 crop 0.50 track 0.01 cone 0.00 +0.00 finish 0.00; prep 1.55 s, age 0.92)  | PASS not sent by either
+cand @6.242 s  rejected: scene changed (48 circles in a crop)                | latency 0.31 s lag 0.29 end 0.00 (decode 0.02 crop 0.46 track 0.00 cone 0.00 +0.00 finish 0.00; prep 1.63 s, age 0.19)  | PASS not sent by either
+cand @7.429 s  rejected: no ball left the rest spot                          | latency 0.33 s lag 0.25 end 0.06 (decode 0.07 crop 0.46 track 0.04 cone 0.00 +0.00 finish 0.00; prep 1.54 s, age 0.38)  | PASS no reference impact, not sendable
+cand @10.350 s  no spin: estimated (fast path)                                9.10 mph VLA +25.1 HLA +0.6 | ref 9.10 mph VLA +25.0 HLA +0.5  | latency 0.89 s lag 0.71 end 0.11 (decode 0.30 crop 0.56 track 0.07 cone 0.12 +0.00 finish 0.05; prep 1.81 s, age 0.35)  | PASS 
+cand @19.422 s  no spin: estimated (fast path)                                8.84 mph VLA +35.3 HLA +2.5 | ref 8.85 mph VLA +35.2 HLA +2.3  | latency 0.70 s lag 0.50 end 0.12 (decode 0.13 crop 0.69 track 0.08 cone 0.05 +0.03 finish 0.04; prep 1.52 s, age 0.71)  | PASS 
+cand @26.982 s  no spin: estimated (fast path)                                9.64 mph VLA +37.1 HLA -2.6 | ref 9.66 mph VLA +37.0 HLA -2.6  | latency 0.55 s lag 0.38 end 0.11 (decode 0.10 crop 0.38 track 0.07 cone 0.04 +0.00 finish 0.04; prep 1.50 s, age 0.44)  | PASS 
+cand @34.849 s  no spin: estimated (fast path)                                10.36 mph VLA +32.3 HLA +3.9 | ref 10.35 mph VLA +32.3 HLA +3.9  | latency 0.52 s lag 0.37 end 0.09 (decode 0.10 crop 0.41 track 0.06 cone 0.03 +0.00 finish 0.04; prep 1.76 s, age 0.51)  | PASS 
+cand @41.261 s  rejected: 4 of 13 images fail the centre check (at most 25 %  | latency 0.46 s lag 0.31 end 0.08 (decode 0.08 crop 0.42 track 0.05 cone 0.02 +0.01 finish 0.04; prep 1.58 s, age 0.82)  | PASS not sent by either
+cand @48.690 s  no spin: estimated (fast path)                                9.95 mph VLA +33.4 HLA +1.6 | ref 9.94 mph VLA +33.4 HLA +1.8  | latency 0.51 s lag 0.35 end 0.10 (decode 0.11 crop 0.38 track 0.06 cone 0.02 +0.00 finish 0.03; prep 1.56 s, age 0.35)  | PASS 
+cand @55.221 s  no spin: estimated (fast path)                                11.26 mph VLA +24.2 HLA -0.4 | ref 11.28 mph VLA +24.2 HLA -0.4  | latency 0.52 s lag 0.36 end 0.08 (decode 0.11 crop 0.42 track 0.05 cone 0.05 +0.02 finish 0.04; prep 1.94 s, age 0.68)  | PASS 
+cand @61.789 s  no spin: estimated (fast path)                                10.59 mph VLA +34.5 HLA +2.6 | ref 10.60 mph VLA +34.4 HLA +2.3  | latency 0.48 s lag 0.32 end 0.10 (decode 0.11 crop 0.40 track 0.06 cone 0.02 +0.00 finish 0.04; prep 1.61 s, age 0.74)  | PASS 
+cand @70.421 s  no spin: estimated (fast path)                                11.68 mph VLA +34.3 HLA +1.4 | ref 11.67 mph VLA +34.3 HLA +1.5  | latency 0.50 s lag 0.36 end 0.09 (decode 0.11 crop 0.49 track 0.06 cone 0.03 +0.00 finish 0.03; prep 1.96 s, age 0.53)  | PASS 
+cand @81.489 s  no spin: estimated (fast path)                                11.09 mph VLA +33.0 HLA +3.6 | ref 11.10 mph VLA +33.0 HLA +3.6  | latency 0.57 s lag 0.42 end 0.09 (decode 0.11 crop 0.56 track 0.06 cone 0.03 +0.00 finish 0.04; prep 2.08 s, age 0.98)  | PASS 
+cand @88.521 s  no spin: estimated (fast path)                                10.54 mph VLA +37.2 HLA +0.4 | ref 10.55 mph VLA +37.2 HLA +0.4  | latency 0.53 s lag 0.36 end 0.10 (decode 0.10 crop 0.48 track 0.06 cone 0.03 +0.01 finish 0.04; prep 1.96 s, age 0.19)  | PASS 
+acceptance fast: 14 of 14 PASS; chip latency max 0.89 median 0.53 s; all sendable max 0.89 s; early rejections max 0.42 s; prep max 2.08 s
