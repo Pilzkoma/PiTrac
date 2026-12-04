@@ -127,3 +127,6 @@ __pycache__/
 # Subagent-driven-development scratch: ledgers, task briefs, review packages.
 # Session bookkeeping, not source - the git history is the durable record.
 .superpowers/
+
+# compiled on the Jetson by sp1_vision/native/build.sh
+sp1_vision/native/*.so
