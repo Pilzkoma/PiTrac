@@ -370,14 +370,16 @@ def _switch_solve(A0, Aqs, b):
     Q0, R0 = np.linalg.qr(A0)
     c0 = Q0.T @ b
     b_perp = b - Q0 @ c0
-    T = np.einsum("mp,kmq->kpq", Q0, Aqs)                       # Q0^T Aq
-    Ap = Aqs - np.einsum("mp,kpq->kmq", Q0, T)
+    # matmul, not einsum: numpy 1.17's einsum runs these without BLAS
+    T = np.matmul(Q0.T[None], Aqs)                              # Q0^T Aq (k, P0, q)
+    Ap = Aqs - np.matmul(Q0[None], T)
     U, s, Vt = np.linalg.svd(Ap, full_matrices=False)          # (k, M, q) - small
     s_max = np.maximum(sv0[0], s[:, 0])
     full = s[:, -1] > np.finfo(float).eps * max(M, P) * s_max
     s_safe = np.where(full[:, None], s, 1.0)
-    xq = np.einsum("kqp,kq->kp", Vt, np.einsum("kmq,m->kq", U, b_perp) / s_safe)
-    x0 = np.linalg.solve(R0, (c0[None, :] - np.einsum("kpq,kq->kp", T, xq)).T).T
+    y = np.matmul(b_perp[None, None, :], U)[:, 0, :] / s_safe  # U^T b' / s (k, q)
+    xq = np.matmul(Vt.transpose(0, 2, 1), y[:, :, None])[:, :, 0]
+    x0 = np.linalg.solve(R0, (c0[None, :] - np.matmul(T, xq[:, :, None])[:, :, 0]).T).T
     X[:, :P0], X[:, P0:] = x0, xq
     return X, full
 
@@ -501,10 +503,11 @@ def _switch_scan(a, t0, floor, size_weight, free, switches):
     # positions of every observation under every switch's fit
     D0 = _designs("rolling", floor, taus, None, free)          # (n, 3, P - q)
     base = _bases("rolling", floor, taus, free)
-    pos = base[None] + np.einsum("nik,sk->sni", D0, X[:, :-q]) \
-        + F[:, :, None] * np.einsum("ik,sk->si", B, X[:, -q:])[:, None, :]
+    n_s = len(switches)
+    pos = base[None] + (D0.reshape(-1, D0.shape[2]) @ X[:, :-q].T).T.reshape(n_s, a.n, 3) \
+        + F[:, :, None] * (X[:, -q:] @ B.T)[:, None, :]
     r = pos - a.origins[None]
-    across = r - np.einsum("sni,ni->sn", r, a.dirs)[:, :, None] * a.dirs[None]
+    across = r - np.sum(r * a.dirs[None], axis=2)[:, :, None] * a.dirs[None]
     rss = np.sum(across ** 2, axis=(1, 2))
     rss = np.where(full, rss, np.inf)
     j = int(np.argmin(rss))
