@@ -421,5 +421,20 @@ class BallCandidatesTest(unittest.TestCase):
                 self.assertIsInstance(value, float)
 
 
+class FastMedianTest(unittest.TestCase):
+    """2026-12-04: np.median costs ~170 us on the Jetson for a few dozen
+    values (26 calls per cone fit); _median must be np.median, bit for bit."""
+
+    def test_median_is_numpys_bit_for_bit(self):
+        rng = np.random.RandomState(0)
+        for n in range(1, 80):
+            for x in (rng.normal(size=n), np.round(rng.normal(size=n), 1)):
+                got, want = frame_analysis._median(x), np.median(x)
+                self.assertEqual(np.float64(got).tobytes(), np.float64(want).tobytes(), n)
+
+    def test_median_with_a_nan_is_nan(self):
+        self.assertTrue(np.isnan(frame_analysis._median(np.array([1.0, np.nan, 2.0]))))
+
+
 if __name__ == "__main__":
     unittest.main()

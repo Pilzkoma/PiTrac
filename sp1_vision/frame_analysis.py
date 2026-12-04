@@ -185,6 +185,27 @@ def _fit_circle(xs, ys):
     return float(u), float(v), float(np.sqrt(radius_sq))
 
 
+def _median(x):
+    """np.median of a 1-D float64 array, bit for bit, without its overhead
+    (2026-12-04: ~170 us per call on the Jetson for a few dozen values, 26
+    calls per cone fit). The same partition and the same mean of the two
+    middle values; NaN when a NaN is present, as np.median."""
+    x = np.asarray(x)
+    if x.dtype != np.float64 or x.ndim != 1 or x.size == 0:
+        return np.median(x)
+    n = x.size
+    k = n // 2
+    # np.median takes the mean of the middle value(s): a sum from +0.0 (so
+    # -0.0 comes out +0.0), then a division by the count
+    if n % 2:
+        part = np.partition(x, k)
+        mid = 0.0 + part[k]
+    else:
+        part = np.partition(x, (k - 1, k))
+        mid = (0.0 + part[k - 1] + part[k]) / 2.0
+    return np.float64(np.nan) if np.isnan(part[-1]) else mid
+
+
 def _outermost_per_direction(xs, ys, u, v):
     """The outermost edge point in each angular direction from (u, v).
 
@@ -240,8 +261,8 @@ def _trimmed_circle_fit(xs, ys):
             return None
         u, v, r = fit
         residual = np.hypot(xs - u, ys - v) - r
-        med = float(np.median(residual))
-        mad = float(np.median(np.abs(residual - med)))
+        med = float(_median(residual))
+        mad = float(_median(np.abs(residual - med)))
         if mad < 1e-9:
             break
         keep = np.abs(residual - med) < REFINE_TRIM_K * mad

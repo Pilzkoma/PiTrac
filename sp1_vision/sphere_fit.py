@@ -65,9 +65,9 @@ def fit_cone(rays):
         if fit is None:
             return None
         axis, alpha = fit
-        residual = np.arccos(np.clip(rays @ axis, -1.0, 1.0)) - alpha
-        med = float(np.median(residual))
-        mad = float(np.median(np.abs(residual - med)))
+        residual = np.arccos(np.minimum(np.maximum(rays @ axis, -1.0), 1.0)) - alpha
+        med = float(fa._median(residual))
+        mad = float(fa._median(np.abs(residual - med)))
         if mad < 1e-12:
             break
         keep = np.abs(residual - med) < fa.REFINE_TRIM_K * mad
@@ -90,8 +90,9 @@ def bilinear(img, map_x, map_y):
     which moved the cone axis by up to 0.13 px on the Jetson.
     """
     h, w = img.shape[:2]
-    x = np.clip(np.asarray(map_x, np.float64), 0.0, w - 1.0)
-    y = np.clip(np.asarray(map_y, np.float64), 0.0, h - 1.0)
+    # np.minimum / np.maximum: np.clip's values, without its overhead on numpy 1.17
+    x = np.minimum(np.maximum(np.asarray(map_x, np.float64), 0.0), w - 1.0)
+    y = np.minimum(np.maximum(np.asarray(map_y, np.float64), 0.0), h - 1.0)
     x0 = np.minimum(np.floor(x).astype(np.int64), w - 2)
     y0 = np.minimum(np.floor(y).astype(np.int64), h - 2)
     fx, fy = x - x0, y - y0
@@ -109,6 +110,14 @@ LIMB_STRENGTH = 0.25       # of the typical (median over rays) limb strength
 MAX_OUTLINE_GAP_RAD = np.pi   # outline points must cover more than half the circle
 CONVERGED_PX = 1.5         # last-pass axis movement above this: diverging (real balls <= ~0.9)
 
+# fixed grids, built once (2026-12-04: rebuilt per pass they were ~1 ms of a
+# ~23 ms cone fit on the Jetson)
+_ANGLES = np.linspace(-np.pi, np.pi, ANGULAR_RAYS, endpoint=False)
+_COS, _SIN = np.cos(_ANGLES), np.sin(_ANGLES)
+_PHI = np.linspace(0.0, 2.0 * np.pi, 4 * ANGULAR_RAYS, endpoint=False)
+_COS_PHI, _SIN_PHI = np.cos(_PHI)[:, None], np.sin(_PHI)[:, None]
+_ZERO3 = np.zeros(3)
+
 
 def _limb_points(blurred, u, v, r, band):
     """Per ray from (u, v): the outermost bright-to-dark edge within r +- band
@@ -125,11 +134,11 @@ def _limb_points(blurred, u, v, r, band):
     is relative to the limb across all rays, not to the mark on the same ray.
     """
     offsets = np.arange(-band, band + RAY_STEP_PX, RAY_STEP_PX)
-    angles = np.linspace(-np.pi, np.pi, ANGULAR_RAYS, endpoint=False)
+    angles = _ANGLES
     radii = np.maximum(1.0, np.broadcast_to(np.asarray(r, np.float64), angles.shape)[:, None]
                        + offsets[None, :])
-    map_x = u + np.cos(angles)[:, None] * radii
-    map_y = v + np.sin(angles)[:, None] * radii
+    map_x = u + _COS[:, None] * radii
+    map_y = v + _SIN[:, None] * radii
     h, w = blurred.shape[:2]
     inside = ((map_x >= 0) & (map_y >= 0) & (map_x <= w - 1) & (map_y <= h - 1)).all(axis=1)
     profiles = bilinear(blurred, map_x, map_y).astype(np.float64)
@@ -138,7 +147,7 @@ def _limb_points(blurred, u, v, r, band):
     peak = np.zeros_like(fall, dtype=bool)
     peak[:, 1:-1] = (fall[:, 1:-1] >= fall[:, :-2]) & (fall[:, 1:-1] > fall[:, 2:])
     ray_max = np.where(peak, fall, 0.0).max(axis=1)
-    typical = float(np.median(ray_max[inside])) if inside.any() else 0.0
+    typical = float(fa._median(ray_max[inside])) if inside.any() else 0.0
     if typical <= 0.0:
         return None
     peak &= fall >= LIMB_STRENGTH * typical
@@ -151,7 +160,7 @@ def _limb_points(blurred, u, v, r, band):
     offset = np.where(curvature < 0.0, 0.5 * (left - right) / np.where(curvature < 0.0,
                                                                         curvature, -1.0), 0.0)
     at = radii[rows, 0] + (cols + offset) * RAY_STEP_PX
-    return u + at * np.cos(angles[rows]), v + at * np.sin(angles[rows])
+    return u + at * _COS[rows], v + at * _SIN[rows]
 
 
 def limb_rays(gray, K, dist, u, v, r, band):
@@ -189,21 +198,21 @@ def predicted_outline(K, dist, axis, alpha):
     each of the ANGULAR_RAYS rays from it. Off axis the outline is an ellipse
     (and bent by the lens), not a circle round the projected axis."""
     axis = np.asarray(axis, np.float64)
-    a = np.cross(axis, [0.0, 1.0, 0.0])
+    x, y, z = axis
+    # np.cross(axis, (0, 1, 0)) and np.cross(axis, a), written out (same products)
+    a = np.array([y * 0.0 - z * 1.0, z * 0.0 - x * 0.0, x * 1.0 - y * 0.0])
     a /= np.linalg.norm(a)
-    b = np.cross(axis, a)
-    phi = np.linspace(0.0, 2.0 * np.pi, 4 * ANGULAR_RAYS, endpoint=False)
+    b = np.array([y * a[2] - z * a[1], z * a[0] - x * a[2], x * a[1] - y * a[0]])
     rays = (np.cos(alpha) * axis[None, :]
-            + np.sin(alpha) * (np.cos(phi)[:, None] * a + np.sin(phi)[:, None] * b))
-    pts, _ = cv2.projectPoints(rays.reshape(-1, 1, 3), np.zeros(3), np.zeros(3),
+            + np.sin(alpha) * (_COS_PHI * a + _SIN_PHI * b))
+    pts, _ = cv2.projectPoints(rays.reshape(-1, 1, 3), _ZERO3, _ZERO3,
                                np.asarray(K, np.float64), np.asarray(dist, np.float64))
     pts = pts.reshape(-1, 2)
     u, v = pts.mean(axis=0)
     ang = np.arctan2(pts[:, 1] - v, pts[:, 0] - u)
     rad = np.hypot(pts[:, 0] - u, pts[:, 1] - v)
     order = np.argsort(ang)
-    grid = np.linspace(-np.pi, np.pi, ANGULAR_RAYS, endpoint=False)
-    return float(u), float(v), np.interp(grid, ang[order], rad[order], period=2.0 * np.pi)
+    return float(u), float(v), np.interp(_ANGLES, ang[order], rad[order], period=2.0 * np.pi)
 
 
 def _largest_gap(pix, u, v):
