@@ -73,7 +73,9 @@ viable and roughly an order of magnitude more accurate at these distances.
 - PITRAC_ROOT = `Software/LMSourceCode`
 
 ## Key dependencies (all must work on JetPack 5.1.6 ARM64)
-- OpenCV 4.5.4 with CUDA — already installed on Jetson
+- OpenCV 4.5.4 — already installed on Jetson, **without CUDA** (checked 2026-12-04: Python cv2
+  reports 0 CUDA devices, the C++ build under /usr/lib/aarch64-linux-gnu has no cuda modules).
+  Hot Python paths go to C++ instead: `sp1_vision/native/` (cone fit, built by `build.sh`).
 - Boost (log, thread, filesystem, system) — apt installable
 - msgpack-c — apt installable  
 - ActiveMQ-CPP 3.9.5 — must build from source
