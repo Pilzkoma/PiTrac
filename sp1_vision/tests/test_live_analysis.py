@@ -203,8 +203,8 @@ class RenderedRecording(unittest.TestCase):
         got, shift, b_xyz = self._moved_ball_recording()
         real = fast_analysis.prepare
 
-        def prepare(rig, g, t_p, seed_xyz, rest=None):
-            p = real(rig, g, t_p, seed_xyz, rest=rest)
+        def prepare(rig, g, t_p, seed_xyz):
+            p = real(rig, g, t_p, seed_xyz)
             if np.linalg.norm(np.asarray(seed_xyz, float) - b_xyz) < 0.03:
                 p.rest_refined = False      # spot B never refines
             return p

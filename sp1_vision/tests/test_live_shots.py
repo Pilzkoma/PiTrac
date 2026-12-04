@@ -523,21 +523,18 @@ class ReviewFixes(ServiceLogic):
         s._on_prep(FakePrep(11.0))
         self.assertEqual(s.state, ls.READY)
 
-    def test_a_refresh_reuses_the_refined_rest(self):
+    def test_a_refresh_refines_the_rest_anew(self):
+        # acc11 (2026-12-04): a refresh that kept the first prep's rest put
+        # putts 0.5-1.2 deg off the reference - its depth noise (0.3-1.1 mm
+        # between refinements) is independent of the reference's, which
+        # refines from the frames just before the hit; a fresh rest shares
+        # them. So every prep refines its own rest from its own frames.
         s = service(self.tmp, ls.READY)
         s.next_prep = 0.0
         s._prep_step(1.0)
         (fn, args), = s.pool.jobs
         self.assertIs(fn, ls._w_prepare)
-        xyz, note = args[3]
-        self.assertTrue(np.array_equal(xyz, s.prep.rest_xyz))
-        self.assertEqual(note, s.prep.rest_note)
-
-    def test_a_first_prep_refines_the_rest(self):
-        s = service(self.tmp, ls.ARMED)
-        s._on_rest_ball(s.ball, 10.5)
-        (fn, args), = s.pool.jobs
-        self.assertIsNone(args[3])
+        self.assertEqual(len(args), 3)
 
     def test_an_unrefined_refresh_keeps_the_refined_prep(self):
         s = service(self.tmp, ls.READY)

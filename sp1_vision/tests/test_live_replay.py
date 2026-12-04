@@ -14,13 +14,11 @@ class P(object):
 
 
 class Timeline(unittest.TestCase):
-    def make(self, cost, unrefined=(), rests=None):
+    def make(self, cost, unrefined=()):
         made = []
 
-        def mk(t_p, rest):
+        def mk(t_p):
             made.append(t_p)
-            if rests is not None:
-                rests.append(rest)
             return P(t_p, cost, refined=round(t_p, 6) not in unrefined)
         return mk, made
 
@@ -63,16 +61,14 @@ class Timeline(unittest.TestCase):
         self.assertAlmostEqual(tl.first().t_p, 10.0)
         self.assertEqual(made, [10.0])
 
-    def test_later_preps_reuse_the_first_refined_rest(self):
-        # live_shots: a refresh is asked with the ready prep's rest (2026-12-04)
-        rests = []
-        mk, made = self.make(0.3, rests=rests)
+    def test_the_prep_at_a_hit_carries_its_own_rest(self):
+        # acc11 (2026-12-04): the first prep's rest, kept through the
+        # refreshes, put putts up to 1.2 deg off the reference
+        mk, made = self.make(0.3)
         tl = live_replay.PrepTimeline(10.0, mk)
-        tl.at(13.0)
-        self.assertIsNone(rests[0])
-        self.assertGreater(len(rests), 2)
-        for r in rests[1:]:
-            self.assertEqual(r, ((10.0, 0.1, 0.45), "rest of 10.0"))
+        p = tl.at(13.0)
+        self.assertGreater(p.t_p, 12.0)
+        self.assertEqual(p.rest_note, "rest of %.1f" % p.t_p)
 
     def test_only_the_newest_preps_are_kept(self):
         # a prep holds ~16-66 MB; the replay ran on a 6.8 GB board (review M6)

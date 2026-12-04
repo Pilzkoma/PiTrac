@@ -215,8 +215,8 @@ def _w_rest_sample(b1, b2):
     return strobe_event.rest_sample(_W["rig"], b1, b2)
 
 
-def _w_prepare(got, t_p, seed_xyz, rest=None):
-    return fast_analysis.prepare(_W["rig"], got, t_p, seed_xyz, rest=rest)
+def _w_prepare(got, t_p, seed_xyz):
+    return fast_analysis.prepare(_W["rig"], got, t_p, seed_xyz)
 
 
 def _decode(buf):
@@ -391,9 +391,9 @@ class LiveService:
         self.last_frame_t = frames[0][0]
         self._request_prep(t_sample, ball)
 
-    def _request_prep(self, t_p, ball, rest=None):
+    def _request_prep(self, t_p, ball):
         got = self.ring.as_got(t_p - PREP_WINDOW_S, t_p + 1e-6)
-        self.prep_job = self.pool.apply_async(_w_prepare, (got, t_p, ball.xyz_m, rest))
+        self.prep_job = self.pool.apply_async(_w_prepare, (got, t_p, ball.xyz_m))
 
     def _on_prep(self, prep):
         if not prep.rest_refined:
@@ -431,9 +431,8 @@ class LiveService:
                 and now >= self.next_prep):
             t = self.ring.newest(1)
             if t is not None:
-                # the ball lies still: its refined rest is kept, only the
-                # references are renewed (0.5 s instead of 0.8 on the Jetson)
-                self._request_prep(t, self.ball, rest=(self.prep.rest_xyz, self.prep.rest_note))
+                # rest included: see fast_analysis.prepare (acc11)
+                self._request_prep(t, self.ball)
                 self.next_prep = now + fast_analysis.PREP_REFRESH_S
 
     # -- the shot: tracked frame pair by frame pair -----------------------------
