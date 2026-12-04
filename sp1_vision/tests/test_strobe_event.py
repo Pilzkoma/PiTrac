@@ -173,7 +173,7 @@ class RestSearchOnDarkFrames(unittest.TestCase):
         got = {1: [(0.5, frame)], 2: [(0.5, frame)]}
         seen = []
 
-        def fake_find(rig, f1, f2):
+        def fake_find(rig, f1, f2, **kw):
             seen.append(int(f1.max()))
             return None, "stub"
 
@@ -259,7 +259,7 @@ class RestBallBesideAFoot(unittest.TestCase):
             return [ball(100, 100), ball(300, 100 + 50 * len(listed))]
 
         with mock.patch.object(se.ball_pair, "find_ball_pair",
-                               lambda rig, f1, f2: (None, "ambiguous: two ...")), \
+                               lambda rig, f1, f2, **kw: (None, "ambiguous: two ...")), \
              mock.patch.object(se.ball_pair, "find_ball_objects", fake_objects), \
              mock.patch.object(se.ss, "REFERENCE_SKIP_S", 0.0):
             rest = se.find_rest_balls(None, got)
@@ -267,6 +267,20 @@ class RestBallBesideAFoot(unittest.TestCase):
         self.assertEqual(len(listed), 3)
         self.assertEqual([b.uv1 for _, b in rest], [(100, 100)] * 3)
 
+
+
+class RestSampleNoise(unittest.TestCase):
+    def test_a_noise_pair_is_skipped_without_pairing(self):
+        # 2026-12-04: 27c has frames with 200-540 circles per camera on the
+        # brightened frames; pairing every one with every other hung a
+        # replay for 1.5 h in the rest search (the live one shares it)
+        many = [(10.0 + 3 * i, 400.0, 20.0) for i in range(se.MAX_CANDIDATES + 1)]
+        img = np.zeros((800, 1280), np.uint8)
+        with mock.patch.object(se.sc, "decode", return_value=img),                 mock.patch("sp1_vision.frame_analysis.ball_candidates", return_value=many),                 mock.patch("sp1_vision.ball_pair._consistent_pairs",
+                           side_effect=AssertionError("paired a noise image")):
+            from sp1_vision import stereo_geometry
+            rig = stereo_geometry.load_rig()
+            self.assertEqual(se.rest_sample(rig, b"1", b"2"), ([], False))
 
 
 class PixelMedian(unittest.TestCase):

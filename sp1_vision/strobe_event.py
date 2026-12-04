@@ -154,7 +154,7 @@ def rest_sample(rig, buf1, buf2):
     finds on the brightened frames, or the objects of an ambiguous pair
     (ball_pair.find_ball_objects). Shared with live_detect.RestWatch."""
     f1, f2 = bgr(brightened(sc.decode(buf1))), bgr(brightened(sc.decode(buf2)))
-    ball, why = ball_pair.find_ball_pair(rig, f1, f2)
+    ball, why = ball_pair.find_ball_pair(rig, f1, f2, max_candidates=MAX_CANDIDATES)
     if ball is not None:
         return [ball], False
     if why.startswith("ambiguous"):
