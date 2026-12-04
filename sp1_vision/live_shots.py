@@ -18,9 +18,13 @@ States (transition()):
                 to its end, the strobe stops, fast_analysis.finish, the shot
                 is sent and recorded (LED fast blink)
 A candidate where nothing left the spot keeps the ball ready (the next one
-needs the spot present again); a sent shot (or a failed send) -> idle, until
-the simulator is ready again; a refused one (rejected, an error) -> armed,
-the simulator never saw it.
+needs the spot present again; it is recorded under shots/candidates/); a
+sent shot (or a failed send) -> idle, until the simulator is ready again or
+SEARCH_AFTER_SHOT_S have passed: then the next ball is searched while the
+simulator still shows its ball animation (an "early" search) - ready waits
+for the simulator before it tells the player (ball_detected, LED) and
+watches for an impact; a refused one (rejected, an error) -> armed, the
+simulator never saw it.
 
 The capture threads and the tracking run in this process (the two cameras'
 crops of a period in two threads); the rest samples and the preps run in
@@ -48,6 +52,7 @@ OFFLINE, IDLE, ARMED, READY, ANALYSING = "offline", "idle", "armed", "ready", "a
 _TABLE = {
     (OFFLINE, "connected"): IDLE,
     (IDLE, "sim_ready"): ARMED,
+    (IDLE, "search_early"): ARMED,
     (ARMED, "sim_not_ready"): IDLE,
     (READY, "sim_not_ready"): IDLE,
     (ARMED, "rest_stable"): READY,
@@ -70,6 +75,11 @@ PREP_WINDOW_S = 1.0         # frames before t_p a prep needs (rest_ball.WINDOW_S
 TRACK_STALL_S = 1.0         # tracking ends when no new frame has come for this long
 CONE_WORKERS = 3
 RECORD_BEFORE_S = 1.0       # the recording starts this long before the impact
+SEARCH_AFTER_SHOT_S = 3.0   # after a sent shot the next ball is searched from then on, simulator
+                            # ready or not (owner 2026-12-04: its ready came after the ball
+                            # animation and 2 s of search after that; a golfer needs ~3 s for a ball)
+CANDIDATES_DIR = "candidates"   # unseeded candidates, for diagnosis (2026-12-04: two hard putts
+MAX_CANDIDATE_RECORDINGS = 50   # never seeded and left nothing to look at)
 WORKER_NICE = 10
 
 
@@ -252,6 +262,8 @@ class LiveService:
         self.mode = None
         self.info = None
         self.last_shot = None
+        self.early = False          # armed after a shot while the simulator is still busy
+        self.search_at = None       # monotonic time of the early search after a shot
         self._reset_ball()
 
     # -- helpers ---------------------------------------------------------
@@ -301,6 +313,7 @@ class LiveService:
             return
         print("[live] %s -> %s %s" % (old, new, why), flush=True)
         if new == OFFLINE:
+            self.early, self.search_at = False, None
             self.cams.close()
             self._led("on")
         elif new == IDLE:
@@ -318,8 +331,9 @@ class LiveService:
             self._reset_ball()
             self._led("on")
         elif new == READY:
-            self._ball_detected(True)
-            self._led("slow")
+            if not self.early:
+                self._ball_detected(True)
+                self._led("slow")
         elif new == ANALYSING:
             self._ball_detected(False)
             self._led("fast")
@@ -331,7 +345,8 @@ class LiveService:
         self._enter(transition(self.state, ev), why or ev)
 
     # -- per loop ------------------------------------------------------------
-    def _poll_sim(self):
+    def _poll_sim(self, now=None):
+        now = time.monotonic() if now is None else now
         self.sim = shot_mode.read_shot_mode()
         connected = bool(self.sim.get("connected"))
         if not connected:
@@ -341,11 +356,19 @@ class LiveService:
         if self.state == OFFLINE:
             self._event("connected")
         if self.state == IDLE and self.sim.get("ready"):
+            self.search_at = None
             self._event("sim_ready")
+        elif self.state == IDLE and self.search_at is not None and now >= self.search_at:
+            self.search_at, self.early = None, True
+            self._event("search_early", "search early, the simulator still busy")
         elif self.state in (ARMED, READY):
             if not self.sim.get("ready"):
-                self._event("sim_not_ready")
-            elif (self.sim.get("mode") or "full") != self.mode:
+                if not self.early:
+                    self._event("sim_not_ready")
+                return
+            if self.early:
+                self._sim_caught_up()
+            if (self.sim.get("mode") or "full") != self.mode:
                 # one pattern for every mode (spec): no re-arm, the ready ball
                 # stays ready; the shot is recorded with the new mode (final review I4)
                 print("[live] mode %s -> %s" % (self.mode, self.sim.get("mode")), flush=True)
@@ -353,6 +376,19 @@ class LiveService:
                 if self.info is not None:
                     self.info["shot_mode"] = self.sim
                 self._publish()
+
+    def _sim_caught_up(self):
+        """The simulator ready after an early search: a ready ball is told to
+        the player now, and the impact watch starts at the newest frame -
+        what happened while the simulator was busy is not replayed."""
+        self.early = False
+        print("[live] simulator ready", flush=True)
+        if self.state == READY:
+            t = self.ring.newest(1)
+            if t is not None:
+                self.last_frame_t = max(self.last_frame_t, t)
+            self._ball_detected(True)
+            self._led("slow")
 
     def _rest_step(self, now):
         if self.rest_job is not None and self.rest_job.ready():
@@ -438,7 +474,10 @@ class LiveService:
     # -- the shot: tracked frame pair by frame pair -----------------------------
     def _impact_step(self):
         """New cam1 frames through the impact watch; the first gone frame
-        after a present one starts tracking (no hold)."""
+        after a present one starts tracking (no hold); none while an early
+        search waits for the simulator."""
+        if self.early:
+            return
         frames = self.ring.window(1, self.last_frame_t + 1e-6, float("inf"))
         for t, buf in frames:
             self.last_frame_t = t
@@ -528,7 +567,29 @@ class LiveService:
                 # nothing left the spot: if it stays empty REARM_S, the ball
                 # was nudged - _impact_step searches it anew (final review C1)
                 self.absent_since = ctx.get("t_last", ctx["t_cand"])
+            if not ctx["seeded"]:
+                self._record_candidate(ctx, tr)
         return done
+
+    def _record_candidate(self, ctx, tr):
+        """An unseeded candidate under shots/candidates/ (the newest
+        MAX_CANDIDATE_RECORDINGS), written on the io thread."""
+        res = {"status": "candidate: %s (ended by %s)" % (
+            (tr.verdict or ("", "?"))[1], tr.ended_by), "track": None, "launch": None,
+            "components": None, "timing": {}}
+        timing = {"ended_by": tr.ended_by, "prep_age_s": ctx["t_cand"] - ctx["prep"].t_p}
+        got = self.ring.as_got(ctx["t_cand"] - RECORD_BEFORE_S, float("inf"))
+        root = os.path.join(self.shots_root, CANDIDATES_DIR)
+        mode, info = ctx["mode"] + "_candidate", self.info
+
+        def write():
+            try:
+                write_recording(root, time.time(), mode, got, info, res, timing,
+                                to_json=lambda r: {"status": r["status"]})
+                prune_recordings(root, MAX_CANDIDATE_RECORDINGS)
+            except OSError as e:
+                print("[live] candidate not recorded: %s" % e, flush=True)
+        self._side(write)
 
     def _period(self, ctx, k, frames):
         tr, prep = ctx["tr"], ctx["prep"]
@@ -620,10 +681,9 @@ class LiveService:
                           "recording": path}
         if not ok:
             self._event("refused", why)
-        elif sent:
-            self._event("sent")
         else:
-            self._event("send_failed")
+            self.search_at = time.monotonic() + SEARCH_AFTER_SHOT_S
+            self._event("sent" if sent else "send_failed")
         broken = getattr(getattr(self, "cone_pool", None), "_broken", False)
         if broken:
             # a dead worker pool stays dead and must not be forked again with

@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import tempfile
+import time
 import threading
 import unittest
 
@@ -289,6 +290,7 @@ def service(tmp, state, got=None):
     s.mode = "putt"
     s.info = strobe_shot.trigger_info(10.0, 900, 100, 5, 1000, s.sim)
     s.last_shot = None
+    s.early, s.search_at = False, None
     s._reset_ball()
     s.ball = type("B", (), {"xyz_m": np.array([0.0, 0.1, 0.45]), "uv1": (640.0, 400.0),
                             "radius1_px": 44.0})()
@@ -401,13 +403,87 @@ class ServiceLogic(unittest.TestCase):
 
     def test_an_unseeded_candidate_is_not_analysed(self):
         # a nudged ball, a passing foot: nothing left the spot - no finish,
-        # nothing recorded, the ball stays ready
+        # no shot, the ball stays ready
         s = service(self.tmp, ls.READY, labelled("pppgpppp" + "p" * 20))
         fin = self.run_frames(s, [{"seed_at": None, "done_at": 2}])
         self.assertEqual(fin.call_count, 0)
         self.assertEqual(s.state, ls.READY)
         self.assertEqual(s.cams.calls, [])
         self.assertIsNone(s.last_shot)
+
+    def test_an_unseeded_candidate_is_recorded_apart(self):
+        # 2026-12-04 live: two hard putts never seeded and left nothing to
+        # look at; the candidates go to shots/candidates/, kept few
+        s = service(self.tmp, ls.READY, labelled("pppgpppp" + "p" * 20))
+        self.run_frames(s, [{"seed_at": None, "done_at": 2}])
+        root = os.path.join(s.shots_root, ls.CANDIDATES_DIR)
+        recs = [os.path.join(dp, d) for dp, dn, _ in os.walk(root) for d in dn if d.endswith("_candidate")]
+        self.assertEqual(len(recs), 1)
+        with open(os.path.join(recs[0], "result.json")) as fh:
+            self.assertIn("no ball left the rest spot", json.load(fh)["status"])
+        self.assertTrue(os.path.isdir(os.path.join(recs[0], "raw")))
+        shot_days = [d for d in os.listdir(s.shots_root) if d != ls.CANDIDATES_DIR]
+        self.assertEqual(shot_days, [])
+
+    def test_a_sent_shot_searches_the_next_ball_3_s_later(self):
+        # owner 2026-12-04: Golfinator's ready comes after its ball animation,
+        # then 2 s of search - search during the animation instead, from 3 s
+        # after the shot (the golfer fetches and places a ball first)
+        s = service(self.tmp, ls.READY, labelled("pppggggggggggggggggg" + "p" * 20))
+        good = {"status": "no spin: estimated (fast path)", "launch": {"speed_mps": 4.5, "launch_deg": 30.0,
+                "direction_deg": 1.0}, "components": None, "track": None, "timing": {}}
+        t0 = time.monotonic()
+        self.run_frames(s, [{"seed_at": 0, "done_at": 3}], finish=lambda *a, **k: dict(good))
+        self.assertEqual(s.state, ls.IDLE)
+        self.assertEqual(ls.SEARCH_AFTER_SHOT_S, 3.0)
+        self.assertGreaterEqual(s.search_at, t0 + 3.0)
+        self.assertLess(s.search_at, time.monotonic() + 3.0 + 1e-6)
+
+    def test_the_early_search_arms_without_the_simulator(self):
+        from unittest import mock
+        s = service(self.tmp, ls.IDLE)
+        s.search_at = 100.0
+        busy = dict(s.sim, ready=False)
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=busy):
+            s._poll_sim(now=99.9)
+            self.assertEqual(s.state, ls.IDLE)
+            s._poll_sim(now=100.0)
+            self.assertEqual(s.state, ls.ARMED)
+            self.assertTrue(s.early)
+            s._poll_sim(now=100.2)          # the simulator still busy: the search goes on
+            self.assertEqual(s.state, ls.ARMED)
+
+    def test_a_not_ready_simulator_still_idles_a_normal_search(self):
+        from unittest import mock
+        s = service(self.tmp, ls.ARMED)
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=dict(s.sim, ready=False)):
+            s._poll_sim(now=1.0)
+        self.assertEqual(s.state, ls.IDLE)
+
+    def test_an_early_ball_is_ready_for_the_player_only_with_the_simulator(self):
+        from unittest import mock
+        s = service(self.tmp, ls.ARMED)
+        s.early = True
+        s._on_rest_ball(s.ball, 10.5)
+        s._on_prep(FakePrep(10.5))
+        self.assertEqual(s.state, ls.READY)
+        self.assertNotIn({"type": "ball_detected", "value": True}, self.sent)
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=dict(s.sim, ready=True)):
+            s._poll_sim(now=1.0)
+        self.assertFalse(s.early)
+        self.assertIn({"type": "ball_detected", "value": True}, self.sent)
+
+    def test_no_impact_is_watched_before_the_simulator_is_ready(self):
+        from unittest import mock
+        s = service(self.tmp, ls.READY, labelled("pppgggggg" + "p" * 20))
+        s.early = True
+        s._impact_step()
+        self.assertIsNone(s.tracking)
+        # ready now: the frames from the busy time are skipped, not replayed
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=dict(s.sim, ready=True)):
+            s._poll_sim(now=1.0)
+        s._impact_step()
+        self.assertIsNone(s.tracking)
 
     def test_a_scene_change_searches_the_ball_anew(self):
         # 2026-12-03, 27c: a crop full of circles (the ball picked up or put
