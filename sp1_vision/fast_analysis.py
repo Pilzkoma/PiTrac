@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_event, strobe_spin
+from sp1_vision import ball_track, cone_native, fast_track, rest_ball, strobe_event, strobe_spin
 
 PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
                                     # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
@@ -88,10 +88,12 @@ def cone_payload(rig, cam, gray, circle):
 
 
 def cone_px(payload):
-    """sphere_fit.refine_ball_cone on a payload: (u, v, r) in full-frame
-    pixels, or None (a top-level function: it runs in worker processes)."""
+    """The cone fit on a payload: (u, v, r) in full-frame pixels, or None (a
+    top-level function: it runs in worker processes). cone_native: the
+    compiled sphere_fit.refine_ball_cone (3.4 instead of 18.8 ms on the
+    Jetson, 2026-12-05), sphere_fit's own where the library is not built."""
     crop, u, v, r, K, dist, x0, y0 = payload
-    cone = sphere_fit.refine_ball_cone(crop, u, v, r, K, dist)
+    cone = cone_native.refine_ball_cone(crop, u, v, r, K, dist)
     return None if cone is None else (cone[0] + x0, cone[1] + y0, cone[2])
 
 
@@ -101,7 +103,7 @@ def ray_from_cone(rig, cam, cone, circle, t, k):
 
 
 def cone_ray(rig, cam, gray, circle, t, k):
-    """The circle's cone-centre ray (sphere_fit.refine_ball_cone) as an Obs
+    """The circle's cone-centre ray (cone_px) as an Obs
     at its image instant, ref = (cam, k, circle); None when the cone fit
     refuses."""
     cone = cone_px(cone_payload(rig, cam, gray, circle))

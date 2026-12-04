@@ -79,6 +79,15 @@ def available():
     return _lib() is not None
 
 
+def describe():
+    """Which cone fit runs, for the service log."""
+    if _lib() is not None:
+        return "native (%s)" % LIB_PATH
+    if not os.path.exists(LIB_PATH):
+        return "python (%s not built: sp1_vision/native/build.sh)" % LIB_PATH
+    return "python (%s did not load or its constants differ from the modules')" % LIB_PATH
+
+
 def constants_match():
     lib = _lib()
     return lib is not None and _constants_of(lib) == _module_constants()

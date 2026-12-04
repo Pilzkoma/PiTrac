@@ -196,6 +196,17 @@ class ConeCrops(unittest.TestCase):
             self.assertIsNotNone(crop)
             self.assertLess(max(abs(a - b) for a, b in zip(full, crop)), 0.1, (full, crop))
 
+    def test_cone_px_runs_the_compiled_fit(self):
+        # cone_native.refine_ball_cone: the C++ fit where built, else sphere_fit's
+        from unittest import mock
+        from sp1_vision import cone_native
+        img, c = self.frame(np.array([-0.1, 0.05, 0.45]))
+        payload = fast_analysis.cone_payload(self.rig, 1, img, c)
+        with mock.patch.object(cone_native, "refine_ball_cone", return_value=(10.0, 20.0, 30.0)) as fit:
+            got = fast_analysis.cone_px(payload)
+        fit.assert_called_once()
+        self.assertEqual(got, (10.0 + payload[6], 20.0 + payload[7], 30.0))
+
     def test_cone_workers_hand_back_every_ray(self):
         from concurrent.futures import ThreadPoolExecutor
         img, c = self.frame(np.array([-0.1, 0.05, 0.45]))

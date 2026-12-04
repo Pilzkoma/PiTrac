@@ -190,6 +190,8 @@ def start_cone_pool(ctx, n=CONE_WORKERS):
     first shot - the children then held the open V4L2 fds and buffers and
     the Teensy port for good (final review I1). Call before the cameras open."""
     from concurrent.futures import ProcessPoolExecutor
+    from sp1_vision import cone_native
+    print("[live] cone fit: %s" % cone_native.describe(), flush=True)
     pool = ProcessPoolExecutor(n, mp_context=ctx)
     list(pool.map(time.sleep, [0.05] * n))     # busy workers: every submit starts one
     return pool

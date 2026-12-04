@@ -93,6 +93,12 @@ class Fallback(Cases, unittest.TestCase):
             got = cone_native.refine_ball_cone(img, u, v, r, self.k, self.d)
         self.assertEqual(got, sphere_fit.refine_ball_cone(img, u, v, r, self.k, self.d))
 
+    def test_describe_says_which_fit_runs(self):
+        with mock.patch.object(cone_native, "_lib", lambda: None):
+            self.assertTrue(cone_native.describe().startswith("python"), cone_native.describe())
+        with mock.patch.object(cone_native, "_lib", lambda: object()):
+            self.assertTrue(cone_native.describe().startswith("native"), cone_native.describe())
+
 
 @unittest.skipUnless(cone_native.available(), "native cone fit not built (sp1_vision/native/build.sh)")
 class NativeEqualsPython(Cases, unittest.TestCase):
