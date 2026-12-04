@@ -54,7 +54,7 @@ DEVICE_ID = "Jetson LM 1.0"
 API_VERSION = "1"
 TCP_TIMEOUT = 5.0
 RECONNECT_S = 2.0
-HEARTBEAT_S = 5.0
+HEARTBEAT_S = 2.0          # well inside a simulator's status timeout (Golfinator: 5.0 s)
 CONNECT_TIMEOUT_S = 2.0
 
 

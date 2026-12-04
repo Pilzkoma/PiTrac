@@ -296,5 +296,14 @@ class FailedSend(unittest.TestCase):
         db.close()
 
 
+
+class Heartbeat(unittest.TestCase):
+    def test_the_heartbeat_comes_well_inside_a_simulators_status_timeout(self):
+        # 2026-12-04 live: Golfinator calls a launch monitor silent after
+        # 5.0 s (OpenConnect.h StatusTimeoutS); a heartbeat every 5.0 s
+        # landed just past it and the "ready" sign blinked off at every one
+        self.assertLessEqual(sim_link.HEARTBEAT_S, 2.0)
+
+
 if __name__ == "__main__":
     unittest.main()
