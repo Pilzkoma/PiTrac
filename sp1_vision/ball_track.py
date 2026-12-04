@@ -310,20 +310,76 @@ def _system(a, model, t0, floor, size_weight, t_switch, free):
     return np.vstack(rows), np.concatenate(rhs)
 
 
-def _solve_many(As, bs, m_rows):
-    """lstsq on a stack of systems As (k, M, P), bs (k, M) at once, through
-    one batched SVD; m_rows: each system's real row count (rows of zeros
-    stand in for left-out observations - they change neither the solution
-    nor the singular values). The rank is lstsq's with rcond=None, the
-    singular values above eps * max(M, P) * s_max. Returns (x (k, P),
-    full_rank (k,) bool); x of a rank-deficient system is meaningless."""
-    k, M, P = As.shape
-    U, sv, Vt = np.linalg.svd(As, full_matrices=False)
-    tol = np.finfo(float).eps * np.maximum(np.asarray(m_rows, float), P) * sv[:, 0]
-    full = (sv > tol[:, None]).all(axis=1) & (np.asarray(m_rows) >= P)
-    sv = np.where(full[:, None], sv, 1.0)
-    y = np.einsum("kmp,km->kp", U, bs) / sv
-    return np.einsum("kqp,kq->kp", Vt, y), full
+LOO_LAMBDA_FLOOR = 1e3        # _loo_solve: lambda_min(I - Q_S Q_S^T) counts as 0 below this x M eps
+
+
+def _rank_tol(m, p, s_max):
+    """lstsq's rank threshold with rcond=None: eps * max(M, P) * s_max."""
+    return np.finfo(float).eps * max(m, p) * s_max
+
+
+def _loo_solve(A, b, row_sets):
+    """lstsq of A x = b without each row set in row_sets, all from one QR of
+    A (2026-12-04: one batched SVD of every full system was most of a slow
+    putt's finish). With A = QR, x the full solution and r = b - A x,
+    leaving rows S out gives x - R^-1 Q_S^T (I - Q_S Q_S^T)^-1 r_S. Returns
+    (X (k, P), full (k,) bool); full is False where the rows left leave the
+    system rank-deficient by lstsq's threshold (its smallest singular value
+    bounded from below by s_min(A) * sqrt(lambda_min(I - Q_S Q_S^T))); X
+    of such a set is meaningless."""
+    M, P = A.shape
+    X = np.zeros((len(row_sets), P))
+    full = np.zeros(len(row_sets), bool)
+    sv = np.linalg.svd(A, compute_uv=False)
+    if sv[-1] <= _rank_tol(M, P, sv[0]):
+        return X, full
+    Q, R = np.linalg.qr(A)
+    x = np.linalg.solve(R, Q.T @ b)
+    r = b - A @ x
+    R_inv = np.linalg.inv(R)
+    for j, rows in enumerate(row_sets):
+        rows = np.asarray(rows, int)
+        if M - len(rows) < P:
+            continue
+        QS = Q[rows]
+        G = np.eye(len(rows)) - QS @ QS.T
+        lam = float(np.linalg.eigvalsh(G)[0])
+        # lam carries rounding of ~M eps: below a margin over that it is 0
+        if lam <= LOO_LAMBDA_FLOOR * M * np.finfo(float).eps                 or sv[-1] * np.sqrt(lam) <= _rank_tol(M - len(rows), P, sv[0]):
+            continue
+        X[j] = x - R_inv @ (QS.T @ np.linalg.solve(G, r[rows]))
+        full[j] = True
+    return X, full
+
+
+def _switch_solve(A0, Aqs, b):
+    """lstsq of [A0 | Aq] x = b for each Aq in Aqs (k, M, q), x ordered as
+    the columns: A0 is shared, so its QR is taken once and each system
+    reduces to its q columns projected off A0's span (A0 = Q0 R0; Aq' = Aq -
+    Q0 Q0^T Aq, b' = b - Q0 Q0^T b; x_q = lstsq(Aq', b'), x_0 = R0^-1 Q0^T
+    (b - Aq x_q)). Returns (X (k, P0 + q), full (k,) bool), full by
+    lstsq's threshold against the larger of A0's and Aq''s largest singular
+    values; X of a rank-deficient system is meaningless."""
+    M, P0 = A0.shape
+    k, _, q = Aqs.shape
+    P = P0 + q
+    X = np.zeros((k, P))
+    sv0 = np.linalg.svd(A0, compute_uv=False)
+    if sv0[-1] <= _rank_tol(M, P, sv0[0]):
+        return X, np.zeros(k, bool)
+    Q0, R0 = np.linalg.qr(A0)
+    c0 = Q0.T @ b
+    b_perp = b - Q0 @ c0
+    T = np.einsum("mp,kmq->kpq", Q0, Aqs)                       # Q0^T Aq
+    Ap = Aqs - np.einsum("mp,kpq->kmq", Q0, T)
+    U, s, Vt = np.linalg.svd(Ap, full_matrices=False)          # (k, M, q) - small
+    s_max = np.maximum(sv0[0], s[:, 0])
+    full = s[:, -1] > np.finfo(float).eps * max(M, P) * s_max
+    s_safe = np.where(full[:, None], s, 1.0)
+    xq = np.einsum("kqp,kq->kp", Vt, np.einsum("kmq,m->kq", U, b_perp) / s_safe)
+    x0 = np.linalg.solve(R0, (c0[None, :] - np.einsum("kpq,kq->kp", T, xq)).T).T
+    X[:, :P0], X[:, P0:] = x0, xq
+    return X, full
 
 
 def fit_points(times, xyz, model, t0, floor, t_switch=None, free=False):
@@ -433,14 +489,13 @@ def _switch_scan(a, t0, floor, size_weight, free, switches):
     taus = a.t - t0
     F = np.maximum(0.0, taus[None, :] - (np.asarray(switches, float) - t0)[:, None]) ** 2
     PB = np.einsum("nij,jk->nik", a.Pm, B)                      # (n, 3, q)
-    As = np.repeat(A[None, :, :], len(switches), axis=0)
-    As[:, :3 * a.n, -q:] = (F[:, :, None, None] * PB[None]).reshape(len(switches), 3 * a.n, q)
+    Aqs = np.zeros((len(switches), A.shape[0], q))
+    Aqs[:, :3 * a.n] = (F[:, :, None, None] * PB[None]).reshape(len(switches), 3 * a.n, q)
     sized = np.nonzero(~np.isnan(a.ranges))[0] if size_weight > 0 else np.zeros(0, int)
     if len(sized):
         dB = a.dirs[sized] @ B                                  # (s, q)
-        As[:, 3 * a.n:, -q:] = size_weight * F[:, sized, None] * dB[None]
-    X, full = _solve_many(As, np.repeat(b[None, :], len(switches), axis=0),
-                          np.full(len(switches), A.shape[0]))
+        Aqs[:, 3 * a.n:] = size_weight * F[:, sized, None] * dB[None]
+    X, full = _switch_solve(A[:, :-q], Aqs, b)
     if not full.any():
         return None
     # positions of every observation under every switch's fit
@@ -498,20 +553,10 @@ def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):
             raise ValueError("rank-deficient system: no observations")
         A, b = _system(arr, model, t0, floor, w, t_switch, free)
         sized = list(np.nonzero(~np.isnan(arr.ranges))[0]) if w > 0 else []
-        As = np.repeat(A[None], len(idx), axis=0)
-        bs = np.repeat(b[None], len(idx), axis=0)
-        m_rows = np.full(len(idx), A.shape[0])
-        for j, i in enumerate(idx):
-            # observation i out: its rows zeroed (3 across rows, its size row)
-            As[j, 3 * i:3 * i + 3] = 0.0
-            bs[j, 3 * i:3 * i + 3] = 0.0
-            m_rows[j] -= 3
-            if i in sized:
-                row = 3 * n + sized.index(i)
-                As[j, row] = 0.0
-                bs[j, row] = 0.0
-                m_rows[j] -= 1
-        X, full = _solve_many(As, bs, m_rows)
+        # observation i out: its 3 across rows and its size row
+        sets = [list(range(3 * i, 3 * i + 3)) + ([3 * n + sized.index(i)] if i in sized else [])
+                for i in idx]
+        X, full = _loo_solve(A, b, sets)
         if not full.all():
             raise ValueError("rank-deficient system: a leave-one-out set")
         p = base[idx] + np.einsum("nik,nk->ni", D[idx], X)

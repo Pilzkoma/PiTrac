@@ -504,6 +504,52 @@ class TestSlidingThenRolling(AssocBase):
             self.assertLess(np.abs(got.params - best[1].params).max(), 1e-10)
 
 
+class TestSharedSolves(unittest.TestCase):
+    """2026-12-04: the switch scan and the leave-one-out refits were one
+    batched SVD of every full system - 0.6 of a slow putt's 0.8 s finish on
+    the Jetson. They share most of their system, so one QR serves them all;
+    each must give lstsq's answer."""
+
+    def system(self, m=60, p=8, seed=0):
+        rng = np.random.RandomState(seed)
+        return rng.normal(size=(m, p)), rng.normal(size=m)
+
+    def test_leave_out_solutions_are_lstsq_without_those_rows(self):
+        A, b = self.system()
+        sets = [np.arange(3 * i, 3 * i + 3) for i in range(20)] + [np.array([0, 1, 2, 59])]
+        X, full = bt._loo_solve(A, b, sets)
+        self.assertTrue(full.all())
+        for x, rows in zip(X, sets):
+            keep = np.setdiff1d(np.arange(len(b)), rows)
+            want = np.linalg.lstsq(A[keep], b[keep], rcond=None)[0]
+            self.assertLess(np.abs(x - want).max(), 1e-10)
+
+    def test_a_leave_out_set_that_loses_the_rank_is_flagged(self):
+        A, b = self.system()
+        A[:, 7] = 0.0
+        A[5, 7] = 1.0          # only row 5 sees the last unknown
+        X, full = bt._loo_solve(A, b, [np.array([3, 4, 5]), np.array([6, 7, 8])])
+        self.assertEqual(list(full), [False, True])
+
+    def test_switch_solutions_are_lstsq_of_each_system(self):
+        A0, b = self.system(p=6)
+        rng = np.random.RandomState(1)
+        Aqs = rng.normal(size=(5, len(b), 2))
+        Aqs[2, 40:] = 0.0      # a switch late in the path: rows without the term
+        X, full = bt._switch_solve(A0, Aqs, b)
+        self.assertTrue(full.all())
+        for x, Aq in zip(X, Aqs):
+            want = np.linalg.lstsq(np.hstack([A0, Aq]), b, rcond=None)[0]
+            self.assertLess(np.abs(x - want).max(), 1e-10)
+
+    def test_a_switch_without_its_term_is_flagged(self):
+        A0, b = self.system(p=6)
+        Aqs = np.zeros((2, len(b), 2))
+        Aqs[1] = np.random.RandomState(2).normal(size=(len(b), 2))
+        X, full = bt._switch_solve(A0, Aqs, b)
+        self.assertEqual(list(full), [False, True])
+
+
 class TestFreeRolling(AssocBase):
     """Owner ruling 2026-11-24: where both cameras see the ball the rolling
     path is not pinned to the floor plane; a floor 1-2 mm off the plane
