@@ -1,0 +1,98 @@
+Fast live analysis - live acceptance with the owner (2026-12-04, Jetson ~/JetsonLM)
+==================================================================================
+
+Plan docs/superpowers/plans/2026-12-01-fast-live-analysis.md, Task 8.
+Branch fast-live deployed to ~/JetsonLM (f1fcdab, then 2f55fc9, 5d1cf2d,
+91782b5 during the session); services installed with setup_services.sh;
+Golfinator branch live-ready on the Windows PC (192.168.178.20:921), then
+Muni Golf (:9210). Shot recordings: ~/shots/2026-12-04/ on the Jetson.
+
+Step 2 - kill while armed: PASS
+  kill -9 at 16:08:13.2 (ready, strobe running); the owner saw the arrays
+  go dark; systemd restart +3.4 s, armed again +7.5 s, ready +10.7 s
+  (prep 1.33 s); both cameras manual exposure, gain 50, flash +73/+72.
+
+Step 3 - ball handling (~2 min: place, pick up, nudge, feet, club at
+address, one deliberate push with the club): PASS, nothing sent.
+  6 x rest lost -> found again 2.7-8.7 s later (incl. handling); the club
+  push was a candidate that never seeded (not sent), searched anew after
+  REARM_S.
+
+Step 4 - Golfinator putts and chips:
+  shot            status                                           speed     latency  lag   prep age
+  161536_putt    rolling: no spin for a rolling ball              v  1.43 m/s  lat 2.15  lag 1.57  prep_age 2.38
+  161606_putt    rolling: no spin for a rolling ball              v  3.13 m/s  lat 1.25  lag 0.99  prep_age 1.71
+  161630_putt    rolling: no spin for a rolling ball              v  0.79 m/s  lat 2.62  lag 2.06  prep_age 1.88
+  161734_putt    rolling: no spin for a rolling ball              v  2.20 m/s  lat 1.47  lag 1.10  prep_age 1.92
+  161759_putt    rolling: no spin for a rolling ball              v  2.46 m/s  lat 1.54  lag 1.17  prep_age 2.10
+  161823_putt    rolling: no spin for a rolling ball              v  1.05 m/s  lat 2.74  lag 2.20  prep_age 1.44
+  161903_short   no spin: estimated (fast path)                   v  4.39 m/s  lat 1.45  lag 1.26  prep_age 1.21
+  161919_short   no spin: estimated (fast path)                   v  5.04 m/s  lat 1.22  lag 1.06  prep_age 1.52
+  161948_short   no spin: estimated (fast path)                   v  6.35 m/s  lat 1.02  lag 0.89  prep_age 1.79
+  162005_short   rejected: lost before 6 images                   v     - m/s  lat 1.38  lag 1.27  prep_age 1.54
+  162021_short   no spin: estimated (fast path)                   v  5.74 m/s  lat 1.01  lag 0.87  prep_age 1.85
+  -- 2f55fc9 (putt seek 8 m/s), 5d1cf2d (heartbeat 2 s) --
+  163055_putt    rejected: 6 of 14 images fail the centre check   v  4.40 m/s  lat 1.19  lag 0.99  prep_age 2.08
+  163131_putt    rolling: no spin for a rolling ball              v  6.90 m/s  lat 0.88  lag 0.75  prep_age 1.28
+  163221_putt    rolling: no spin for a rolling ball              v  2.68 m/s  lat 1.66  lag 1.30  prep_age 1.22
+  163244_putt    rolling: no spin for a rolling ball              v  2.55 m/s  lat 1.73  lag 1.39  prep_age 1.37
+  163304_putt    rejected: 6 of 20 images fail the centre check   v  3.52 m/s  lat 1.11  lag 0.84  prep_age 1.86
+  -- 91782b5 (early ball search 3 s after a shot, candidates recorded) --
+  164332_putt    rolling: no spin for a rolling ball              v  4.50 m/s  lat 1.23  lag 0.95  prep_age 2.01
+  164359_putt    rejected: 7 of 19 images fail the centre check   v  2.58 m/s  lat 1.13  lag 0.86  prep_age 2.34
+  164425_putt    rolling: no spin for a rolling ball              v  2.45 m/s  lat 1.72  lag 1.38  prep_age 1.70
+  164445_putt    rejected: 11 of 28 images fail the centre check  v  2.19 m/s  lat 1.54  lag 1.16  prep_age 2.32
+  164513_putt    rolling: no spin for a rolling ball              v  2.22 m/s  lat 2.29  lag 1.62  prep_age 1.66
+  164535_putt    rolling: no spin for a rolling ball              v  1.10 m/s  lat 2.38  lag 1.76  prep_age 2.30
+  164603_short   no spin: estimated (fast path)                   v  4.90 m/s  lat 0.99  lag 0.85  prep_age 1.92
+  164616_short   no spin: estimated (fast path)                   v  5.44 m/s  lat 1.17  lag 1.01  prep_age 1.94
+  164635_short   no spin: estimated (fast path)                   v  5.22 m/s  lat 1.07  lag 0.89  prep_age 1.52
+  -- Muni Golf --
+  170507_full    no spin: estimated (fast path)                   v  5.62 m/s  lat 1.02  lag 0.84  prep_age 1.56
+  170644_full    no spin: estimated (fast path)                   v  4.78 m/s  lat 1.30  lag 1.12  prep_age 1.37
+
+  Chips: 9 of 10 sent, latency 0.99-1.45 s (target 0.5 s missed, all
+  within 2.0 s). Putts: 13 of 17 recorded sent, 4 rejected by the centre
+  check (2.2-4.4 m/s); before 2f55fc9 two more hard putts never seeded
+  (putt seek reached 3.0 m/s) and were not recorded.
+  Owner: chips "like a charm"; the ball looks slow in Golfinator.
+
+Found and fixed during the session
+- 2f55fc9 fast_track TOP_SPEED_MPS putt 3.0 -> 8.0: two hard putts never
+  seeded. After it no unseeded candidate in the putt rounds.
+- 5d1cf2d sim_link HEARTBEAT_S 5 -> 2: Golfinator calls a launch monitor
+  silent after 5.0 s (StatusTimeoutS); its "ready" sign blinked at every
+  heartbeat. Owner: steady afterwards.
+- 91782b5 live: the next ball is searched 3 s after a sent shot, the
+  simulator busy or not; ready is told to the player and the impact
+  watched only once the simulator is ready. Works (search early -> sim
+  ready in the log at every shot); in 2 of 6 putts the ball was ready
+  before Golfinator, in 4 it came 2-7 s after (ball search >= ~2.5 s
+  after the ball is put down: 3 rest samples 0.5 s apart + prep).
+  Unseeded candidates now recorded under ~/shots/candidates/.
+
+Checked, not a fault of ours
+- "Ball too slow" in Golfinator: our speeds hold up against the pixel
+  motion (161606: 2.7-3.4 m/s from frame to frame, sent 3.13; 161759:
+  2.1-2.5, sent 2.46). Golfinator rolled 3.13 m/s 4.86 m at stimp 10.5,
+  plausible for a ball launched without spin (skid). The slow look and a
+  flickering putting surface are Golfinator rendering - its own session.
+- Power: LRS-100-12 (102 W) feeds Jetson, cameras, arrays, Teensy (~35 W
+  worst case). MODE_10W_DESKTOP already runs 4 cores at the top clock
+  1.9 GHz; the 20 W modes go to 1.42 GHz - no gain for our single-thread
+  latency path. Kept.
+
+Open
+- Centre-check rejections of putts at 2.2-4.4 m/s (the ball's image row
+  wanders +-5 px: hard putts hop) - offline against the reference.
+- Live latency above the replay's (chips lag 0.85-1.27 s live against
+  0.3-0.8 s in acc12; prep ages 1.2-2.4 s live): CPU shared with the
+  capture and the preps.
+- The ball search after the ball is put down (time first seen -> ready
+  not logged yet; owner: slower since the yellow tape under the ball is
+  gone).
+- SIGTERM hangs the live service (cone pool's queue thread, Bad file
+  descriptor); systemctl stop/restart then waits 90 s for SIGKILL.
+- Replay regression of the putt seek reach (2f55fc9) on 27c / putts_fast.
+- Muni Golf club codes: SW, DR (switches to DR for the next tee shot);
+  Muni sends no BallReady.
