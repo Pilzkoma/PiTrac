@@ -10,14 +10,17 @@ from sp1_vision import fast_analysis, live_replay
 class P(object):
     def __init__(self, t_p, cost, refined=True):
         self.t_p, self.cost_s, self.rest_refined = t_p, cost, refined
+        self.rest_xyz, self.rest_note = (t_p, 0.1, 0.45), "rest of %.1f" % t_p
 
 
 class Timeline(unittest.TestCase):
-    def make(self, cost, unrefined=()):
+    def make(self, cost, unrefined=(), rests=None):
         made = []
 
-        def mk(t_p):
+        def mk(t_p, rest):
             made.append(t_p)
+            if rests is not None:
+                rests.append(rest)
             return P(t_p, cost, refined=round(t_p, 6) not in unrefined)
         return mk, made
 
@@ -59,6 +62,17 @@ class Timeline(unittest.TestCase):
         self.assertAlmostEqual(tl.ready_at(), 11.6)
         self.assertAlmostEqual(tl.first().t_p, 10.0)
         self.assertEqual(made, [10.0])
+
+    def test_later_preps_reuse_the_first_refined_rest(self):
+        # live_shots: a refresh is asked with the ready prep's rest (2026-12-04)
+        rests = []
+        mk, made = self.make(0.3, rests=rests)
+        tl = live_replay.PrepTimeline(10.0, mk)
+        tl.at(13.0)
+        self.assertIsNone(rests[0])
+        self.assertGreater(len(rests), 2)
+        for r in rests[1:]:
+            self.assertEqual(r, ((10.0, 0.1, 0.45), "rest of 10.0"))
 
     def test_only_the_newest_preps_are_kept(self):
         # a prep holds ~16-66 MB; the replay ran on a 6.8 GB board (review M6)

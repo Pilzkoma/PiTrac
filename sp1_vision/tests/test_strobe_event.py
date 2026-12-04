@@ -268,5 +268,22 @@ class RestBallBesideAFoot(unittest.TestCase):
         self.assertEqual([b.uv1 for _, b in rest], [(100, 100)] * 3)
 
 
+
+class PixelMedian(unittest.TestCase):
+    def test_the_pixel_median_is_numpys_median(self):
+        # 2026-12-04: np.median(axis=0) over the stacked frames was 0.37 s
+        # of a reference half on the Jetson; the offline reference uses the
+        # same class, so the faster median must be exact
+        rng = np.random.default_rng(3)
+        for n in range(1, 11):
+            imgs = [rng.integers(0, 256, (40, 60), dtype=np.uint8) for _ in range(n)]
+            imgs[0][:5] = 255
+            if n > 1:
+                imgs[1][:5] = 0
+            want = np.median(np.stack(imgs), axis=0).astype(np.float32)
+            got = se.pixel_median(imgs)
+            self.assertEqual(got.dtype, np.float32)
+            self.assertTrue(np.array_equal(got, want), n)
+
 if __name__ == "__main__":
     unittest.main()

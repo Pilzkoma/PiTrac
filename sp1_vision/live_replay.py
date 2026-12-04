@@ -322,8 +322,9 @@ class PrepTimeline(object):
     the previous is back and PREP_REFRESH_S after its request; a prep counts
     from its request + its cost, an unrefined one is never used, and an
     unrefined first one means never ready (live drops the ball and searches
-    the rest anew). make(t_p) -> Prep. Asked forward in time; only the newest
-    two preps are kept.
+    the rest anew). make(t_p, rest) -> Prep, rest None for the first prep and
+    the first prep's (rest_xyz, rest_note) for the refreshes, as live asks
+    them. Asked forward in time; only the newest two preps are kept.
 
     Why (final review I5, 2026-12-03): the replay had every prep at once and
     renewed it every second; live gets each one 1.5-2.2 s later, so its
@@ -339,7 +340,9 @@ class PrepTimeline(object):
 
     def _request_until(self, t):
         while self.next_req <= t + 1e-9:
-            prep = self.make(self.next_req)
+            first = self.first_prep
+            rest = None if first is None or not first.rest_refined else (first.rest_xyz, first.rest_note)
+            prep = self.make(self.next_req, rest)
             ok = bool(prep.rest_refined)
             if not self.chain:
                 self.first_prep = prep
@@ -425,7 +428,8 @@ def fast_replay(rec_dir, mode=None, compare=False, out=print):
         except ValueError:
             continue
         t_stable, present, resume, absent_since = t1, True, None, None
-        timeline = PrepTimeline(t_stable, lambda t_p, b=ball: fast_analysis.prepare(rig, got, t_p, b.xyz_m))
+        timeline = PrepTimeline(t_stable, lambda t_p, rest, b=ball: fast_analysis.prepare(
+            rig, got, t_p, b.xyz_m, rest=rest))
         t_ready = timeline.ready_at()
         if t_ready is None:
             # live: an unrefined first prep drops the ball; the rest samples

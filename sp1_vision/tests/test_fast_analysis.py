@@ -316,6 +316,20 @@ class Prepare(unittest.TestCase):
             ring = float(np.median(ref.b[int(v - 1.5 * r), int(u - r):int(u + r)]))
             self.assertLess(abs(float(ref.b[int(v), int(u)]) - ring), 15.0, cam)
 
+    def test_a_known_rest_is_reused_not_refined_again(self):
+        # refreshes while ready keep the first prep's refined rest (the ball
+        # lies still): 0.6 s of the Jetson's prep, 2026-12-04
+        from unittest import mock
+        from sp1_vision import rest_ball
+        with mock.patch.object(rest_ball, "rest_position", side_effect=AssertionError("refined again")):
+            p = fast_analysis.prepare(self.rig, self.got, self.t_p, self.truth,
+                                      rest=(self.prep.rest_xyz, self.prep.rest_note))
+        self.assertTrue(np.array_equal(p.rest_xyz, self.prep.rest_xyz))
+        self.assertTrue(p.rest_refined)
+        for c in (1, 2):
+            self.assertTrue(np.array_equal(p.ref(c).a, self.prep.ref(c).a), c)
+            self.assertTrue(np.array_equal(p.ref(c).b, self.prep.ref(c).b), c)
+
     def test_prep_pickles(self):
         import pickle
         q = pickle.loads(pickle.dumps(self.prep))

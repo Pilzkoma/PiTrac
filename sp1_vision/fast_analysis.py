@@ -16,7 +16,7 @@ from sp1_vision import ball_track, fast_track, rest_ball, sphere_fit, strobe_eve
 
 PREP_FRAMES = 10                    # frames per camera for the live rest refinement: 40 cost
                                     # 2.7 s on the Jetson, 10 cost 0.7 s and moved it < 1 mm (2026-12-01)
-PREP_REFRESH_S = 1.0                # while ready, the prep is renewed this often
+PREP_REFRESH_S = 0.5                # while ready, the prep is renewed this often (or when back)
 SCATTER_REJECT_MM = 3.0             # direct fit's median across residual: clutter above this
 SLOW_REJECT_SHARE = 0.7             # direct fit's launch speed under this share of MIN_SPEED_MPS
 
@@ -34,17 +34,28 @@ class Prep(object):
         return self.ref1 if cam == 1 else self.ref2
 
 
-def prepare(rig, got, t_p, seed_xyz):
+def prepare(rig, got, t_p, seed_xyz, rest=None):
     """Prep from frames before t_p only: per camera a CropReference of the
     reference window's length (strobe_event REF_FROM_S - REF_TO_S) ending at
     t_p with the rest ball's disc cleared out, and rest_ball.rest_position
-    over its window ending at t_p with PREP_FRAMES frames."""
+    over its window ending at t_p with PREP_FRAMES frames - or rest = (xyz,
+    note), a refined rest already known (a refresh: the ball lies still).
+    The two references are built in threads beside the rest (cv2's decode
+    and numpy's min / max release the GIL): 1.7-2.0 s -> 0.8 s on the
+    Jetson, 0.5 s with the rest known (2026-12-04, acc10: references 1.6-3.4 s
+    old at the hit failed three putts on scene changes)."""
+    from concurrent.futures import ThreadPoolExecutor
     t0 = time.monotonic()
     span = strobe_event.REF_FROM_S - strobe_event.REF_TO_S
-    refs = [fast_track.CropReference([(t, b) for t, b in got[n] if t_p - span <= t < t_p])
-            for n in (1, 2)]
-    xyz, note = rest_ball.rest_position(rig, got, t_p + rest_ball.WINDOW_S[1], seed_xyz,
-                                        max_frames=PREP_FRAMES)
+    with ThreadPoolExecutor(2) as threads:
+        jobs = [threads.submit(fast_track.CropReference,
+                               [(t, b) for t, b in got[n] if t_p - span <= t < t_p]) for n in (1, 2)]
+        if rest is None:
+            xyz, note = rest_ball.rest_position(rig, got, t_p + rest_ball.WINDOW_S[1], seed_xyz,
+                                                max_frames=PREP_FRAMES)
+        else:
+            xyz, note = rest
+        refs = [j.result() for j in jobs]
     radius = rest_ball._expected_radius(rig, np.asarray(xyz, float))
     for cam, ref in ((1, refs[0]), (2, refs[1])):
         # a ball still on its rest image is a crescent against a reference

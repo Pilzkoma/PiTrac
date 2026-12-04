@@ -252,6 +252,28 @@ def find_impacts(got, rest):
     return impacts
 
 
+def pixel_median(imgs):
+    """np.median(np.stack(imgs), axis=0) as float32, exactly: an odd-even
+    transposition sort of the whole images (element-wise min / max), then
+    the middle one or the mean of the middle two.
+
+    Why (2026-12-04): np.median along the stacked axis took 0.37 s per
+    reference half on the Jetson, this 0.1 s - a quarter of the live prep,
+    whose references grew old enough to fail putts (acc10)."""
+    v = [np.ascontiguousarray(im) for im in imgs]
+    n = len(v)
+    for r in range(n):
+        for i in range(r % 2, n - 1, 2):
+            lo = np.minimum(v[i], v[i + 1])
+            v[i + 1] = np.maximum(v[i], v[i + 1])
+            v[i] = lo
+    k = n // 2
+    if n % 2:
+        return v[k].astype(np.float32)
+    # the mean of two integers is a half-integer: exact in float32
+    return (v[k - 1].astype(np.float32) + v[k]) / np.float32(2.0)
+
+
 class PositiveReference(ss.Reference):
     def __init__(self, frames):
         imgs = [sc.decode(b) for _, b in frames]
@@ -259,8 +281,8 @@ class PositiveReference(ss.Reference):
         cut = np.median(means)
         low = [im for im, m in zip(imgs, means) if m <= cut]
         high = [im for im, m in zip(imgs, means) if m > cut] or low
-        self.a = np.median(np.stack(low), axis=0).astype(np.float32)
-        self.b = np.median(np.stack(high), axis=0).astype(np.float32)
+        self.a = pixel_median(low)
+        self.b = pixel_median(high)
         aa, ab, bb = (self.a * self.a).sum(), (self.a * self.b).sum(), (self.b * self.b).sum()
         self.inv = np.linalg.pinv(np.array([[aa, ab], [ab, bb]], dtype=np.float64))
 
