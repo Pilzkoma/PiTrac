@@ -18,7 +18,8 @@ CAP_FAST_PUTT_S = 0.50      # ...but a putt still faster than FAST_PUTT_MPS at i
 FAST_PUTT_MPS = 0.75        # (owner 2026-12-02: 0.2 s longer at most; a 1 m/s putt is ~0.8 at 0.3 s,
                             # and 1.26 m/s read over 0.31 s was 2.8 % off the reference's 0.41 s)
 START_S = {"putt": 0.15, "short": 0.06, "full": 0.06}     # a ball must have left the rest spot by then
-TOP_SPEED_MPS = {"putt": 3.0, "short": 30.0, "full": 30.0}  # how far the seek crops reach
+TOP_SPEED_MPS = {"putt": 8.0, "short": 30.0, "full": 30.0}  # how far the seek crops reach
+# (putt 3.0 -> 8.0 2026-12-04: two hard putts live never seeded; 8 m/s ~ a 30 m putt on stimp 10.5)
 LOST_AFTER = 3              # periods without the ball after MIN_TRACKED accepted periods
 MIN_TRACKED = 3
 SEEK_MAX_HALF_PX = 300      # seek crops are capped at this half-size

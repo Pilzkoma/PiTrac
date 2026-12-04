@@ -484,6 +484,15 @@ class TrackerScenes(unittest.TestCase):
         self.assertGreater(t_end, 0.30 + PERIOD, tr.ended_by)
         self.assertLess(t_end, 0.50 + PERIOD + 1e-9)
 
+    def test_a_hard_putt_is_seeded_in_putt_mode(self):
+        # 2026-12-04 live with Golfinator: two hard putts never seeded - the
+        # putt seek crops reached 3.0 m/s, the fastest putt that arrived was
+        # 3.13 m/s (4.9 m on Golfinator's 10.5 stimp green); ~15 m needs 5.5
+        path = self.roll(6.0)
+        tr, got, _ = self.run_tracker(path, 30, mode="putt")
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        self.assertGreaterEqual(len(got), 6)
+
 
 if __name__ == "__main__":
     unittest.main()
