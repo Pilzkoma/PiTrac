@@ -48,6 +48,10 @@ EDGE_MARGIN_R = 0.5         # circles reaching nearer the border than this x r s
 BALL_R_M = ball_pair.GOLF_BALL_RADIUS_M
 LEAVE_M = 0.5 * BALL_R_M    # ...and the confirmed seed this far from the rest ball in space
 BACKFILL_FROM_M = 0.25 * BALL_R_M  # earlier periods are searched while the ball is this far out
+PUTT_SEED_MAX_SLOPE_DEG = 15.0  # a putt's seed path rises or falls at most this against the floor:
+                            # 19 live putt seeds of 2026-12-04/05 -2.9..+2.7 deg; the putter head
+                            # leaving the spot a period before the ball rose at 70 deg and lost
+                            # putt 015311 (2026-12-05)
 
 
 CLEAR_MARGIN = 1.1          # CropReference.clear_ball: the rest disc out to this x r (1.3 was worse)
@@ -554,6 +558,8 @@ class Tracker(object):
                     res, v, tl = self._anchored(old + [new1[i1], new2[i2]])
                     if res > SEED_RESIDUAL_M or float(np.linalg.norm(v)) > TOP_SPEED_MPS[self.mode]:
                         continue
+                    if self._too_steep(v):
+                        continue
                     xyz = self.rest + v * (t1 - tl)
                     if xyz[2] <= 0 or not ball_pair._in_measurement_volume(xyz, in_flight=True):
                         continue
@@ -567,6 +573,14 @@ class Tracker(object):
                     if best is None or res < best[0]:
                         best = (res, dict(h, tl=tl, x1=self.rest + v * (h["t1"] - tl)), xyz, c1, c2)
         return None if best is None else best[1:]
+
+    def _too_steep(self, d):
+        """True in putt mode when direction d leaves the floor by more than
+        PUTT_SEED_MAX_SLOPE_DEG: a putt rolls, a rising putter head does not."""
+        if self.mode != "putt":
+            return False
+        n = float(np.linalg.norm(d))
+        return n > 0.0 and abs(float(d @ self.up)) > n * np.sin(np.radians(PUTT_SEED_MAX_SLOPE_DEG))
 
     def _left_spot(self, cam, c):
         """True when circle c lies at least LEAVE_FRACTION of the rest ball's
@@ -600,6 +614,8 @@ class Tracker(object):
                 if float(np.linalg.norm(x1 - self.rest)) > self._reach_m(t1):
                     continue
                 if float(np.linalg.norm(v)) > TOP_SPEED_MPS[self.mode]:
+                    continue
+                if self._too_steep(x1 - self.rest):
                     continue
                 size = ball_pair._radius_error(self.rig, x1, c1[2], c2[2])
                 if size > ball_pair.MAX_RADIUS_ERROR:

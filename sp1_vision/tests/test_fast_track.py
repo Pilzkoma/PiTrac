@@ -272,6 +272,32 @@ class TrackerScenes(unittest.TestCase):
             u, v = truth[key]
             self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
 
+    def test_a_putter_rising_off_the_spot_before_the_ball_is_not_seeded(self):
+        # 2026-12-05 live putt 015311: the putter head, a round circle ~38 px
+        # above the ball in both cameras, left the spot a period before the
+        # ball, seeded a path rising at 70 deg and lost the putt. Real putt
+        # seeds rise -2.9..+2.7 deg (19 live putts, 12-04/05).
+        path = self.roll(1.2, t_l=0.008)
+        e1, up = self.floor.basis()[:, 0], self.floor.up
+        t0 = self.t_of(0, 1)
+
+        def putter(t):
+            return self.rest + (0.5 * e1 + 1.5 * up) * max(0.0, t - t0)
+
+        def extra(cam, k, img):
+            if k > 6:
+                return
+            pos = putter(self.t_of(k, cam))
+            (u, v), _ = rest_ball._project(self.rig, cam, pos)
+            r = rest_ball._expected_radius(self.rig, pos)[cam]
+            cv2.circle(img, (int(round(u)), int(round(v))), int(round(r)), 200, -1)
+
+        tr, got, truth = self.run_tracker(path, 40, mode="putt", extra=extra)
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        for key, c in got.items():
+            u, v = truth[key]
+            self.assertLess(np.hypot(c[0] - u, c[1] - v), TOL_R * c[2], (key, c, (u, v)))
+
     def test_a_missing_cam2_frame_is_skipped(self):
         path = self.chip()
         tr, got, truth = self.run_tracker(path, 10, drop={(2, 5)})
