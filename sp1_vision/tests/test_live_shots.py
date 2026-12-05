@@ -732,3 +732,25 @@ class SigTerm(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RestSampleCadence(unittest.TestCase):
+    """2026-12-05: "ready" took up to 5 s after the ball was placed (three
+    still rest samples at most every 0.5 s, each 0.3-1.2 s, then the prep).
+    While searching the samples come every REST_SEARCH_SAMPLE_S; once ready
+    every REST_SAMPLE_S (no extra load when the hit comes)."""
+
+    def step(self, state):
+        s = service(tempfile.mkdtemp(), state)
+        s.rest_job, s.next_sample = None, 0.0
+        s._rest_step(100.0)
+        self.assertEqual(len(s.pool.jobs), 1)
+        return s.next_sample - 100.0
+
+    def test_searching_samples_every_quarter_second(self):
+        self.assertAlmostEqual(self.step(ls.ARMED), ls.REST_SEARCH_SAMPLE_S)
+        self.assertEqual(ls.REST_SEARCH_SAMPLE_S, 0.25)
+
+    def test_ready_samples_every_half_second(self):
+        self.assertAlmostEqual(self.step(ls.READY), ls.REST_SAMPLE_S)
+        self.assertEqual(ls.REST_SAMPLE_S, 0.5)

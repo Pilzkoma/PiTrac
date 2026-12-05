@@ -67,7 +67,8 @@ DEFAULT_SOCKET = "/tmp/jetson_lm.sock"
 LIVE_STATE_PATH = "/tmp/jetson_lm_live.json"
 SHOTS_ROOT = os.path.join(os.path.expanduser("~"), "shots")
 MAX_SHOT_RECORDINGS = 2000
-REST_SAMPLE_S = 0.5
+REST_SAMPLE_S = 0.5         # rest samples once ready (a rest_lost check; no extra load at the hit)
+REST_SEARCH_SAMPLE_S = 0.25 # ...while searching: "ready" took up to 5 s after placing (2026-12-05)
 REST_LOST_SAMPLES = 2       # empty rest samples in a row before ready -> armed
 SIM_POLL_S = 0.2
 FRAME_LATENCY_S = 0.02
@@ -412,7 +413,7 @@ class LiveService:
             if pair is not None:
                 self.sample_t = pair[0]
                 self.rest_job = self.pool.apply_async(_w_rest_sample, pair[1:])
-                self.next_sample = now + REST_SAMPLE_S
+                self.next_sample = now + (REST_SEARCH_SAMPLE_S if self.state == ARMED else REST_SAMPLE_S)
 
     # -- ball ready: the pre-impact work first (fast live design) -----------------
     def _on_rest_ball(self, ball, t_sample):
