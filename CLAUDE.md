@@ -225,6 +225,24 @@ real GSPro sends `DistanceToTarget` is open: the raw log will show it.
 C++ tests: `meson test -C build_jetson shot_mode` (Boost.Test, the project's
 first). Part 2, the flash patterns per mode, is next.
 
+## Live shots (2026-12-01..05, branches `live-shots` and `fast-live`, not merged)
+Putts and chips are played live into the simulator by the Python service
+`sp1_vision/live_shots` (`jetson-lm-live.service`, runs from `~/JetsonLM`):
+trigger mode with the offset pattern, Teensy firmware v0.5 keepalive (the
+strobe stops 1 s after the host stops feeding), rest ball, impact, the fast
+path (`fast_track` / `fast_analysis`: stereo crop tracking while the ball
+flies), `sim_link` to the simulator (Golfinator, Muni Golf, any GSPro Open
+Connect server). Chip spin is estimated, marked as such. Replay judge:
+`python3 -m sp1_vision.live_replay RECDIR --fast --mode putt|short`.
+Live acceptance 2026-12-04 (`sp1_vision/strobe_runs/2026-12-04_fast_live_acceptance/`):
+chips 9/10 sent at 0.99-1.45 s (goal 0.5 s, requirement 2.0 s), putts 13/17,
+nothing sent during 2 min of ball handling. Compiled hot paths since
+2026-12-04/05 in `sp1_vision/native/` (not yet measured live). Open: hard
+putts rejected by the centre check, SIGTERM hangs the service (90 s), live
+latency above the replay's. Record in LOGBOOK.md, SP1 2026-11-30 to 12-05.
+The thesis built on this repo treats the UE simulator (Golfinator) as a
+side matter: the launch monitor works with other simulators too.
+
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the
 finished enclosure (bypass test passed 2026-11, both arrays fire); the Jetson
@@ -402,7 +420,8 @@ Next SP1 items, in this order:
    `cv2.remap` rounds sample positions to 1/32 px - use an exact bilinear
    sample where subpixel matters. Next limit for orientation: marks near the
    limb misclassified (crosses read as dots).
-   **Part 4, trajectory and spin (branch `trajectory-spin`, not merged):**
+   **Part 4, trajectory and spin (branch `trajectory-spin`, merged into `main`
+   2026-11-30 with `turn-series`):**
    `python3 -m sp1_vision.strobe_spin RUNDIR --compare-stereo [--max-rpm
    3000]` fits the path to the cone-centre rays (`ball_track.py`: flight with
    fixed gravity; rolling with a slide/roll switch) and the spin to the mark

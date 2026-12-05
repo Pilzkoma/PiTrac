@@ -14,10 +14,10 @@
 
 |Sub-Project|Type|Phase|% Complete|Status|Last Updated|
 |-|-|-|-|-|-|
-|SP1 — Hardware & Build|HW+SW|Build|99%|🟡 In Progress|2026-09-23|
-|SP2 — Spin Detection|HW + SW|Design|0%|🟡 In Progress|2026-03-15|
+|SP1 — Hardware & Build|HW+SW|Test|99%|🟡 In Progress|2026-12-05|
+|SP2 — Spin Detection|HW + SW|Test|0%|🟡 In Progress|2026-11-29|
 |SP3 — Club Tracking|HW + SW|Design|0%|🔵 Planning|2026-03-14|
-|SP4 — GSPro Integration + Session Data|SW|Build|90%|🟡 In Progress|2026-03-21|
+|SP4 — GSPro Integration + Session Data|SW|Test|90%|🟡 In Progress|2026-12-04|
 |SP5 — Video Recording + Enclosure|HW + 3D|Design|0%|🔵 Planning|2026-03-14|
 
 **Status legend:** 🔵 Planning → 🟡 In Progress → 🔴 Blocked → ✅ Done
@@ -49,7 +49,7 @@
 |-|-|-|-|-|-|
 |Microcontroller / SBC|NVIDIA Jetson Xavier NX (Seed Studio carrier)|Main compute — vision processing, shot detection, GSPro Output (V1)|Cameras, IR trigger circuit|Already owned|☑ In hand|
 |Microcontroller / SBC|NVIDIA Jetson Xavier NX (NVIDIA carrier board)|Main compute — vision processing, shot detection, GSPro Output (V2)|Cameras, LiDAR, IR trigger circuit, Video recording camera|Already owned|☑ In hand|
-|Primary Camera x2|Arducam **B0332**, OV9281 mono global shutter, **USB 2.0 UVC**, 70°(H) low-distortion M12 (**measured 2.77 mm**, focus adjustable by screwing the lens)|Ball imaging — strobe capture|Jetson USB-A. Both behind the carrier's soldered-on VIA Labs USB 2.0 hub, sharing one 480 Mbit/s upstream — direct-plugged physically, hubbed electrically, not separable by moving cables|—|☑ In use|
+|Primary Camera x2|Arducam **B0332**, OV9281 mono global shutter, **USB 2.0 UVC**, 70°(H) low-distortion M12 (**calibrated 2.751 / 2.756 mm** since 2026-11-10, was 2.77 in August; focus adjustable by screwing the lens). Hardware trigger on pad F of the UC-844 board, wired to Teensy pins 4/5 (2026-11-12)|Ball imaging — strobe capture|Jetson USB-A. Both behind the carrier's soldered-on VIA Labs USB 2.0 hub, sharing one 480 Mbit/s upstream — direct-plugged physically, hubbed electrically, not separable by moving cables|—|☑ In use|
 |↳ Camera identity trap|Both modules report VID:PID `0c45:6366` and iSerial **`UC762`** — Arducam's SKU code, not a per-unit serial|`/dev/v4l/by-id/` collides, so `/dev/videoN` is the only discriminator and it is assigned in enumeration order|Bind by USB port path instead: cam1 = `...usb-0:2.3...` = left module facing the unit, cam2 = `...2.4...` = right. Mirrored in `sp1_vision/camera_paths.py` and `v4l2_interface.cpp`|—|☑ Handled|
 |LiDAR sensor (not used in v1 - v2 only)|TBD|Motion/trigger detection — detects ball or club movement to wake cameras|Jetson GPIO / serial|TBD|☐ Ordered ☐ In hand ☐ In use|
 |IR LED array|850nm \~10W array board (e.g. Chanzon)|IR illumination for strobe capture|Strobe driver circuit|TBD|☐ Ordered ☐ In hand ☐ In use|
@@ -73,17 +73,20 @@
 
 > Fill in once hardware is selected and first prototype is being built.
 
-**Diagram file / link:** *Not yet created*
+**Diagram file / link:** *Not yet created. Table filled 2026-12-05 from the 2026-09-24 wiring list and the 2026-11-12 trigger wiring.*
 
 **Pin assignment table:**
 
 |Pin / Port|Component Connected|Signal Type|Notes|
 |-|-|-|-|
-|TBD|IR strobe trigger|Digital OUT|Must be sub-microsecond precision — may need dedicated MCU or FPGA|
-|TBD|LiDAR sensor|UART / I2C|Used to wake camera capture pipeline|
-|TBD|Global shutter camera 1|MIPI CSI or USB3|Primary ball-in-flight camera|
-|TBD|Global shutter camera 2|MIPI CSI or USB3|Secondary camera (spin / club angle)|
-|TBD|USB video camera|USB-A|Swing recording|
+|Jetson Pin 29 (PQ.05, gpiochip1 line 105)|Teensy Pin 2 (FIRE, rising-edge ISR)|Digital OUT 3.3 V|Driven via Jetson.GPIO (`fire_trigger.py`), libgpiod does not work on the J202 (Issue #22). Re-soldered 2026-11-11|
+|Jetson Pin 30 (GND)|GND rail|GND|Common ground with Teensy and PSU(−)|
+|Teensy USB|Jetson USB (`/dev/ttyACM0`)|USB serial|Text protocol; firmware v0.5 (keepalive) since 2026-11-30|
+|Teensy Pin 3|IRLZ44N gate (pin 1), 1 kΩ gate–source at the MOSFET|Digital OUT|LED-array V− → drain (pin 2), source (pin 3) → GND rail; +12 V → array +|
+|Teensy Pin 4|cam1 pad F (UC-844), cam1 pad G → GND|Digital OUT 3.3 V|Camera trigger, exposure starts ≈ 0.78 ms after the rising edge (2026-11-12)|
+|Teensy Pin 5|cam2 pad F, pad G → GND|Digital OUT 3.3 V|As pin 4; offset trigger cam2 = cam1 + 1 ms since firmware v0.4|
+|Teensy Pin 13|Onboard LED|Digital OUT|Status (1 Hz blink = waiting for setup, solid = ready)|
+|Jetson USB-A (port path 2.3 / 2.4)|cam1 / cam2 (B0332, USB 2.0 UVC)|USB|Identity is the socket, never swap the cables (Issue #24)|
 
 **Wiring notes:** *IR strobe timing is safety-critical for spin measurement accuracy. Strobe pulse width target \~10-15µs based on camera-Jetson speed. Consider whether GPIO on Xavier NX is fast enough or if a microcontroller (e.g. Arduino/Teensy) handles strobe timing.*
 
@@ -125,7 +128,7 @@
 
 ```
 1. JetPack 5.1.6 (L4T 35.6.4) confirmed installed — do not reflash
-2. CUDA 11.4, OpenCV 4.5.4 (CUDA-enabled), TensorRT 8.5.2 — all pre-installed
+2. CUDA 11.4, OpenCV 4.5.4, TensorRT 8.5.2 — all pre-installed. Correction 2026-12-05: this OpenCV has NO CUDA (Python cv2 reports 0 CUDA devices, no cuda modules in the C++ build; `7edbee5`)
 3. PiTrac forked to github.com/Pilzkoma/PiTrac, cloned to ~/JetsonLM on Ubuntu laptop
 4. CLAUDE.md and PORTING_TASKS.md created in repo — 24 porting tasks tracked
 5. All 14 Group 1 compile blockers resolved via #ifdef JETSON_BUILD guards
@@ -175,7 +178,7 @@ Next step: solder pins on Teensy when they arrive, wire Jetson Pin 29 ↔ Teensy
 |-|-|-|-|-|-|-|
 |1|SP1|PiTrac is built for Raspberry Pi camera stack (libcamera). Jetson uses a different camera API (Argus / V4L2). Porting will require rewriting camera abstraction layer.|✅ Resolved|☑ Yes|Resolved 2026-03-16 — porting approach confirmed: #ifdef JETSON_BUILD guards throughout libcamera_interface.h, ball_watcher.cpp, motion_detect.h, motion_detect_stage.cpp. New v4l2_interface.h created with JetsonCaptureApp and JetsonCompletedRequest structs replacing RPi types.|2026-03-16|
 |2|SP1|IR strobe pulse timing on RPi uses hardware hacks to the Pi GS camera. Jetson GPIO timing characteristics are different — may need external microcontroller for sub-microsecond strobe control.|🟡 Annoying|☑ Yes|Investigate Jetson GPIO latency vs dedicated Arduino/Teensy strobe controller|2026-03-14|
-|3|SP2|~~Spin detection requires marked balls.~~ Korrigiert 2026-11-12: Die Annahme stammte nicht von PiTrac. PiTracs Spin-Auswertung liest die Dimples (Gabor-Filter), Marken stören sie eher. Offen: ob unsere Optik die Dimples auflöst (~7–9 px pro Dimple bei 40–50 cm) und wie kurz der Blitz sein muss.|🔵 Minor|☑ Yes|Überholt — erst Dimples testen (Kurzpuls-Test am ruhenden Ball), Marken nur falls die nicht reichen|2026-11-12|
+|3|SP2|~~Spin detection requires marked balls.~~ Korrigiert 2026-11-12: Die Annahme stammte nicht von PiTrac. PiTracs Spin-Auswertung liest die Dimples (Gabor-Filter), Marken stören sie eher. **Entschieden 2026-11-13 durch Test:** PiTracs Dimple-Karten tragen auf unseren Bildern die Drehung nicht (`2026-11-13_dimple_test/`) → IR-dunkle Marken und eigenes Verfahren.|✅ Resolved|☑ Yes|Spin über Marken, Entwurf freigegeben 2026-11-14; Abnahme 2 (drei Achsen) erfüllt 2026-11-27|2026-11-27|
 |4|SP4|GSPro runs on Windows PC only — it cannot run on the Jetson. The Jetson sends JSON shot data over TCP to a separate Windows PC running GSPro. Firewall and network config required if on different subnets.|🔵 Minor|☑ Yes|Architectural decision logged — Jetson = compute, Windows PC = GSPro host|2026-03-14|
 |5|SP1|LiDAR excluded from v1. Camera-only trigger may log a topped/missed shot as a real shot in rare cases.|🔵 Minor|☑ Yes|Accepted for v1. V2 trigger/speed sensor: open choice between LiDAR (trigger only) and 24 GHz Doppler radar (trigger + ball speed ±0.5% + spin fallback). OpenFlight (github.com/jewbetcha/openflight) validates OPS243-A radar for golf ball Doppler — primary V2 reference.|2026-03-14|
 |6|SP1|pitrac_lm binary is not yet tested with real cameras — all camera functions return stub false values until Group 2 runtime implementations are complete|🟡 Annoying|☑ Yes|Expected — cameras not yet arrived. Will implement V4L2 capture, GPIO strobe when OV9281 cameras arrive|2026-03-19|
@@ -185,7 +188,7 @@ Next step: solder pins on Teensy when they arrive, wire Jetson Pin 29 ↔ Teensy
 |10|SP4|pip3 on JetPack 5.1.6 doesn't support --break-system-packages|🔵 Minor|☑ Yes|Use pip3 install without the flag|2026-03-21|
 |11|SP4|Receiver shows "Simulator connection lost: timed out" when OpenShotGolf is not running|🔵 Minor|☑ Yes|By design — receiver auto-reconnects and logs to DB regardless. Shots are never lost.|2026-03-21|
 |12|SP4|Carry distance is physics-estimated, not from simulator|🔵 Minor|☑ Yes|GSPro Open Connect v1 protocol does not return carry data. Physics engine uses same aerodynamic model as OpenShotGolf. Accurate enough for training analysis.|2026-03-21|
-|13|SP1|OpenCV 4.5.4 on JetPack has no CUDA support. May need CUDA-enabled build for GPU-accelerated frame processing.|🟡 Medium|☑ Yes|PiTrac may include its own OpenCV build with CUDA. Check before rebuilding system OpenCV.|2026-03-21|
+|13|SP1|OpenCV 4.5.4 on JetPack has no CUDA support. May need CUDA-enabled build for GPU-accelerated frame processing.|✅ Resolved|☑ Yes|Checked 2026-12-04/05: no CUDA in the Python or C++ OpenCV. No rebuild; hot paths compiled to C++ instead (`sp1_vision/native/`, cone fit 18.8 → 3.4 ms, `7024e45`, `26103b0`).|2026-12-05|
 |14|SP1|OpenCV defaults to YUYV format (10 FPS). Must explicitly set MJPG fourcc for 120 FPS from OV9281.|🔵 Minor|☑ Yes|Set cv2.CAP_PROP_FOURCC to cv2.VideoWriter_fourcc('M','J','P','G') in capture code|2026-03-21|
 |15|SP1|OpenCV cv2.VideoCapture.read() caps Python at ~60 FPS per camera even with MJPG fourcc set. CPU-bound JPEG decode + BGR conversion is the bottleneck — not USB, not the camera. Raw v4l2-ctl streaming hits the full 120 FPS on both cameras simultaneously.|🔵 Minor|☑ Yes|Not a blocker — C++ v4l2_interface.cpp will use V4L2 ioctl directly + libjpeg-turbo or nvJPEG (Jetson hardware decoder), bypassing OpenCV's VideoCapture. Python test scripts accept the cap.|2026-04-26|
 |16|SP1|UVC auto-exposure (exposure_auto=3) silently caps frame rate when integration time exceeds the frame interval. At default exposure_absolute=157 (15.7ms), max achievable is ~64 FPS regardless of requested rate.|🔵 Minor|☑ Yes|Irrelevant for production: IR strobe is the effective shutter (10–15µs pulse), camera exposure stays open. For bench testing without strobe, set exposure_auto=1 + low exposure_absolute via v4l2-ctl.|2026-04-26|
@@ -198,6 +201,9 @@ Next step: solder pins on Teensy when they arrive, wire Jetson Pin 29 ↔ Teensy
 |23|SP1|**Every optical constant described PiTrac's IMX296, and the undistortion was live with it.** Focal length 6.222/5.903 mm against a real 2.767/2.772; sensor 5.077x3.789 mm against 3.840x2.400; distortion k1 −0.509/−0.818 against +0.015/+0.053 — an order of magnitude too strong and of the opposite sign, through a principal point 113 px outside the frame. `camera_hardware.cpp` enables `use_undistortion_matrix_` whenever the config carries a non-zero matrix, and the config carried PiTrac's, so every still from `TakeRawPicture` — the path `CheckForBall` and therefore ball detection use — was remapped through the wrong lens model. The 2026-04-29 note "no-op until calibration loads a matrix" was wrong. Separately, only the *resolution* was overridden to 1280x800 while the sensor stayed IMX296, leaving its aspect at 1.340 against an image of 1.600 and skewing the vertical world axis ~19%.|✅ Resolved|☑ Yes|Resolved 2026-08-06 — measured intrinsics written to `golf_sim_config.json`, sensor dimensions given the same override mechanism the port already used for resolution (applied after every model branch so none can miss it), expected ball radius corrected to 49 under the keys the code actually reads. Verified in a live trace run.|2026-08-06|
 |24|SP1|**Both camera modules are indistinguishable by USB identity** — same VID:PID `0c45:6366`, same `bcdDevice`, and iSerial `UC762` on both, which is Arducam's SKU code rather than a per-unit serial. `/dev/v4l/by-id/` therefore holds one colliding entry and `/dev/videoN` is assigned in enumeration order. If the two swap across a reboot the stereo baseline changes sign and depth comes out mirrored, with nothing visibly wrong in either image. Not hypothetical: the port comment recorded ports `xhci-2.2.4`/`2.3` while the hardware had already moved to `2.3`/`2.4`.|✅ Resolved|☑ Yes|Resolved 2026-08-06 — bound by USB port path in both `sp1_vision/camera_paths.py` and `v4l2_interface.cpp`, failing loudly rather than falling back to `/dev/video0`. Which module is which established twice over: covering a lens, and parallax. cam1 = port 2.3 = left module facing the unit. **The USB cables must not be swapped between sockets** — the socket is the identity.|2026-08-06|
 |25|SP1|Both lenses were out of focus and nobody had noticed — cam1 by a factor of 5.4 in Laplacian variance, cam2 by 1.6. Compounding this, `expected_ball_radius_pixels_at_40cm_` sat at the IMX296's 87 against a real 49, so the Hough search radius was nearly double what the ball actually subtends. Plausibly a third contributing factor to Issue #19 alongside ambient light and background clutter.|✅ Resolved|☑ Yes|Resolved 2026-08-06 — both lenses refocused (they *are* adjustable, contrary to first assumption), now within 3% of each other at ~3000 Laplace points. Ball radius corrected. Worth re-testing Issue #19's stabilisation behaviour now that the ball is both in focus and correctly sized; the Issue #21 bypass may no longer be carrying as much weight as it was.|2026-08-06|
+|26|SP1|**The UVC driver holds a frame back.** After a pause the first read returns the frame taken just after the previous read, `CAP_PROP_BUFFERSIZE 1` notwithstanding. Every measurement shot was one position late; two earlier "operator errors" were this.|✅ Resolved|☑ Yes|Resolved 2026-09-23 (`35ca2db`): `grab_with_skew` discards `STALE_FRAMES`; proven by switching exposure between grabs (test red before the fix). Trigger mode has no held-back frame (2026-11-12).|2026-09-23|
+|27|SP1|**Hidden gain from auto exposure.** The B0332's auto exposure sets a gain from the scene that manual mode keeps and V4L2 does not show: the same 100 µs flash gave +5..+44 grey in daylight, ~+135 in the dark. Only a power cycle undoes it.|✅ Resolved|☑ Yes|Resolved by design 2026-11-28 (owner: software only): no code turns auto exposure on, every stream goes manual before it opens, fixed gain 50 (`67b55c9`, `4cb0292`); power-on state +61/+60 at gain 0 day and night. Guarded by `test_fixed_camera_state`. `2026-11-27c_putts_flash/`.|2026-11-28|
+|28|SP1|Live service hangs on SIGTERM (cone pool's queue thread, Bad file descriptor); `systemctl stop/restart` waits 90 s for SIGKILL.|🔵 Minor|☑ Yes|Open (found 2026-12-04, `2026-12-04_fast_live_acceptance/`). kill −9 restarts cleanly and the strobe stops via the keepalive.|2026-12-04|
 
 \---
 
@@ -209,6 +215,8 @@ Next step: solder pins on Teensy when they arrive, wire Jetson Pin 29 ↔ Teensy
 |Camera mount bracket x2|TBD|v1|☐ Yes ☐ No|TBD|TBD|Must allow precise angle adjustment for calibration|
 |LiDAR mount|TBD|v1|☐ Yes ☐ No|TBD|TBD|Position relative to hitting area is critical|
 |IR LED array housing|TBD|v1|☐ Yes ☐ No|TBD|TBD|Heat dissipation consideration for high-current IR LEDs|
+|Ball-mark stencil (two half-shells)|`Hardware/ball_stencil/` (STEP + STL, generated by FreeCAD from the mark map)|2026-11-14|☑ Yes (2026-11-16, owner's own CAD edit of the chamfers)|—|Dome down, tree supports outside (README)|Generator's chamfer defect documented, not fixed (`a3144bc`)|
+|Turntable fixture for the 15° disc|`Hardware/turn_fixture/` (STEP + STL, `make_fixture.py`)|2026-11-21|☑ Yes (owner printing 2026-11-21)|—|—|Detent ±0.19°, stand for the horizontal axes; CHECK OK 31 checks (`38a720a`)|
 
 **Design files stored at:** *Not yet created*
 
@@ -255,16 +263,16 @@ MY BACKGROUND:
 CORE TECHNICAL APPROACH:
 - Base codebase: PiTrac (github.com/PiTracLM/PiTrac) — adapting from RPi to Jetson
 - Camera approach: 2x global shutter cameras + IR strobe (microsecond pulses)
-- Trigger: LiDAR for motion detection
-- Spin: PiTrac reads the ball's dimples (Gabor filters) — no marks needed, marks disturb it (corrected 2026-11-12; the old "marked balls, non-negotiable" was never PiTrac's)
+- Trigger: no LiDAR in v1. Teensy triggers both cameras (pad F) and flashes continuously while armed; the shot is found in a ring buffer afterwards (since 2026-11-12)
+- Spin: IR-dark marks on the ball (20-site stencil) and our own orientation method — decided 2026-11-13 after PiTrac's dimple path failed on our frames
 - GSPro: Sends JSON over TCP using GSPro Open Connect API v1
 - Swing video: Separate USB camera, saved locally, uploaded externally for AI analysis
 
 HARDWARE I AM WORKING WITH:
 - NVIDIA Jetson Xavier NX x2 (Seed Studio carrier + NVIDIA carrier) — in hand
-- Global shutter cameras x2 — NOT YET SELECTED
-- LiDAR sensor — NOT YET SELECTED
-- IR LED array + strobe driver — NOT YET SELECTED
+- Global shutter cameras x2 — Arducam B0332 OV9281 USB 2.0 UVC, 80.47 mm baseline (in use)
+- LiDAR sensor — not in v1
+- IR LED array + strobe driver — 2x Cenpek 850 nm, IRLZ44N, Teensy 4.0 (in use)
 - USB swing recording camera — NOT YET SELECTED
 
 
@@ -299,7 +307,7 @@ SOFTWARE AND TOOLS:
 KNOWN ISSUES (do not try to fix these — they are logged decisions):
 1. PiTrac uses RPi libcamera stack — Jetson uses Argus/V4L2. Camera abstraction must be rewritten. (Blocking — must solve in SP1 design)
 2. IR strobe timing on Jetson GPIO may be insufficient — may need Arduino/Teensy for strobe control.
-3. ~~Spin requires marked balls~~ — corrected 2026-11-12: PiTrac reads the dimples; open is whether our optics resolve them.
+3. Spin needs marked balls on this hardware — decided 2026-11-13 by test (PiTrac's dimple maps do not carry the rotation on our frames).
 4. GSPro runs on separate Windows PC — Jetson sends data over TCP. Not a bug, architectural decision.
 
 ACTIVE SUB-PROJECTS:
@@ -336,7 +344,7 @@ IMPORTANT RULES FOR THIS CHAT:
 |Status|🟡 In Progress|
 |Depends On|None — this is the foundation|
 |Started|2026-03-14|
-|Last Updated|2026-09-23|
+|Last Updated|2026-12-05|
 
 \---
 
@@ -479,6 +487,21 @@ PiTrac's key techniques:
 |2026-08-08|Baseline did not move, and the earlier "drop" was an artefact|Same two sets, same intrinsics|✅ PASS|78.63 mm with springs against **78.28 mm** bolted — 0.35 mm, the estimator's own noise. The reported 79.83 → 78.59 was the archive's overestimated fx, not hardware. Remaining −2.1 % against the CAD's 80.00 is print shrinkage; the archive's celebrated 0.2 % agreement came from a 35–55 cm set, and that same narrow-depth condition yields 81 mm here.|
 |2026-08-08|Estimate stability, seven ways|Re-solved on halves, odds, evens, with and without the six lower-frame shots|✅ PASS|Pitch −0.86…−0.96°, roll −0.82…−0.88°, yaw +0.36…+0.47°, baseline 77.99…78.66 mm. The six lower-frame shots alone give pitch −0.942° at RMS 0.425, the cleanest sub-solve, agreeing with all 24 to 0.02°.|
 |2026-08-09|New optics reach the C++ at runtime|`pitrac_lm --system_mode=camera1_test_standalone --logging_level=trace --msg_broker_address=tcp://127.0.0.1:61616`|✅ PASS|`Setting focal length (from JSON file) = 2.701000`; matrix `[900.375560084984, 0, 635.0969080840021; 0, 897.387429150186, 420.048921344356]`; `Overriding sensor size with 3.840000 x 2.400000 mm`; `kExpectedBallRadiusPixelsAt40cmCamera1 = 48`. `~/.pitrac/config/user_settings.json` does not exist, so nothing shadows the JSON. **Note the broker argument** — `kWebActiveMQHostAddress` is not in the config at all, and without `--msg_broker_address` the run aborts in IPC init and segfaults on the way out.|
+|2026-09-23|Held-back frame in on-demand reads|Exposure switched hard between two grabs, brightness of the first frame afterwards|⚠️ FOUND → fixed|First frame still showed the old brightness in both cameras (42.2 instead of ~80). Test red before the fix (37.7 vs 38.2), fixed in `35ca2db` (Issue #26).|
+|2026-11-10|Recalibration after the enclosure reprint|32 pairs on a flat board; every half/odd/even subset re-solved end to end, triangulated board positions compared|✅ PASS|fx 916.85 / 918.70, baseline 80.47 mm, RMS 0.60 / 0.58 px; subsets move positions by a median 1–5 mm (August set: 10–12 mm). A bent board gave fx 951 and was discarded (`73b99de`).|
+|2026-11-11|Metric scale under the flash|7 positions on a tape 300–700 mm, `strobe_pair` + `cli_triangulate --analyse`|✅ PASS|Scale **1.0003 ± 0.0067**, residual 1.6 mm; attitude pitch +1.60°, cam1 111.9 mm above floor (`2026-11-11_triangulation/`).|
+|2026-11-12|Camera hardware trigger (pad F)|`trigger_sweep.py`, 50 µs flash swept against the edge, flash and dark shots alternating, 656 fine shots|✅ PASS|One frame per edge, no held-back frame, exposure ≈ 0.78 ms after the edge, both cameras within 25 µs, jitter < 25 µs. Max rate 100 fps (`trigger_rate.py`).|
+|2026-11-13|Flash brightness vs pulse length|Static ball, trigger mode, 0.5 ms exposure, 10–200 µs, frames matched by arrival with dark shots in between|✅ PASS|+17 / +34 / +50 / +75 / +123 grey at 10 / 20 / 30 / 50 / 100 µs, both cameras equal; 10 µs already shows the ball (`2026-11-13_pulse_test/`).|
+|2026-11-13|Dimple-based spin (PiTrac front-end) on our frames|Ball turned ~10° by hand, dimple maps compared over turn angle, control with the pen stroke kept|❌ FAIL|No peak at the true turn (best +24° / +38°, wrong sign); control finds −16..−18° → spin via marks (`2026-11-13_dimple_test/`).|
+|2026-11-21|Offset trigger (cam2 = cam1 + 1 ms)|Offset sweep, 616 shots, firmware v0.4|✅ PASS|Windows 0.80–1.40 / 1.80–2.40 ms after cam1's edge, 0.40 ms apart, neither camera sees the other's flash (`2026-11-21_offset_trigger/`).|
+|2026-11-21|Ball centre by cone fit|Synthetic renders with cam1's lens, then three real putts circle vs cone|✅ PASS|Synthetic median 0.02–0.10 px (circle fits 0.4–1.5 px outward); putts across-ray 1.21/0.66/1.29 → 0.81/0.50/0.57 mm, axis error 14.6/12.8/6.9 → 7.6/4.5/5.5° (`2026-11-21_centre/`).|
+|2026-11-22/26/27|Spin acceptance 2: known turns about three axes|Marked ball on a 15° turntable, 25 positions per axis|✅ PASS|Angle errors max 2.9° (vertical), 0.50° (towards camera); side axis within 2.0° after correcting a double click; signs right on every step; cameras agree < 3° (`2026-11-22_turn_vertical/`, `2026-11-26_turn_facing_tape/`, `2026-11-27_turn_side_tape/`).|
+|2026-11-24|Trajectory and spin, acceptance 1 and 2 (run 6)|`strobe_spin --compare-stereo` on the 11-12 chips and 11-18 line-ball shots, limits 2 % / 1° / 1.5°|⚠️ PARTIAL|Acceptance 2 (putt spin vs \|v\|/r) passes: −2.0..−2.4 %, axis ≤ 1.7°. Acceptance 1: all flights pass, putt 3 fails in direction +1.83° (`2026-11-24_part4/`).|
+|2026-11-28|Fixed camera state instead of auto exposure|Flash on the rest ball over day/night and replugs|✅ PASS|Power-on state +61 / +60 at gain 0, gain 50 → +112 / +109 (Issue #27, `67b55c9`).|
+|2026-11-29|Shot mode from the simulator|Golfinator end to end, zones putting / chipping / long range|✅ PASS|PT → putt, PW/LW 34.4 yd → short, I7 → full, simulator gone → full (`2026-11-29_shot_mode/`).|
+|2026-12-01|Live analysis, slow path (replay)|`live_replay --compare` on three recordings|⚠️ PARTIAL|Values: chips 14/14, putts 14/14 (slow putts with 0.6 s window). Latency **not met**: 13–60 s per shot (`2026-12-01_live_replay/`).|
+|2026-12-03|Fast live analysis (replay, acc8)|`live_replay --fast`, judged against the full reference (1 % / 0.02 m/s, 0.5°)|✅ PASS (2 failures explained)|Chips 14/14, latency median 0.53 s, max 0.89 s; putts 11/12 and 6/7, max 2.43 s (`2026-12-01_fast_live/`).|
+|2026-12-04|Live acceptance with the owner|Kill while armed, 2 min ball handling, Golfinator putts and chips, Muni Golf|✅ PASS (latency target missed)|Nothing sent while handling; chips 9/10 sent at 0.99–1.45 s; putts 13/17 sent, 4 rejected by the centre check; Muni 2 shots (`2026-12-04_fast_live_acceptance/`).|
 
 \---
 
@@ -527,6 +550,21 @@ PiTrac's key techniques:
 * ☐ Nothing consumes the extrinsics inside `pitrac_lm` yet — the ball-position path there is still PiTrac's monocular radius method, roughly an order of magnitude worse at these distances. That is Block 2, and for the flying ball it waits on `WaitForCam2Trigger`.
 * ☐ First end-to-end ball detection + speed/angles output to console (motion-detect → CheckForBall → strobe-lit shot capture → shot data → SP4 GSPro JSON)
 
+**Stand 2026-12-05 — was von der Liste oben überholt ist und was offen bleibt**
+
+* ☑ Messlauf 6 / Maßstab: abgeschlossen 2026-09-24 (Brettquadrat 24,27 mm); unter dem Blitz bestätigt 2026-11-11, Maßstab 1,0003 ± 0,0067.
+* ☑ Basislinie: seit der Neukalibrierung 2026-11-10 gilt **80,47 mm** (`stereo_extrinsics.json`); die 78,28 / 78,749 / 79,64 oben sind Geschichte.
+* ☑ `WaitForCam2Trigger` als Mechanismus gelöst, aber nicht als C++-Stub: Kamera-Trigger über Pad F (2026-11-12), Dauerblitz mit Ringpuffer, Schuss hinterher gefunden; live im Python-Dienst `live_shots` (2026-12-01). Der C++-Stub gibt weiter false zurück.
+* ☑ Erster Schuss mit Geschwindigkeit und Winkeln im Simulator: Putts und Chips live, Abnahme 2026-12-04 — über den Python-Weg, nicht über `pitrac_lm`s alte Ballwache.
+* ☐ Weltgeometrie in `pitrac_lm` (`kCameraNPositionsFromExpectedBallMeters`, `kCameraNAngles`, `kCamera2OffsetFromCamera1OriginMeters`) hält weiter PiTracs Werte — betrifft nur den C++-Weg.
+* ☐ Ablehnungen harter Putts (2,2–4,4 m/s) durch die Mittenprüfung, offline gegen die Referenz prüfen.
+* ☐ Live-Latenz: Chips 0,99–1,45 s gegen 0,5 s Ziel; Wirkung der C++-Beschleunigung vom 2026-12-04/05 live noch nicht gemessen.
+* ☐ Spin von Chips live messen statt schätzen; Abnahmen 3–5 des Spin-Entwurfs brauchen Versatz-Aufnahmen.
+* ☐ Volle Schläge: drinnen nicht möglich (keine Garage, nichts zum Hineinschlagen); dafür mehrere Blitze pro Bild.
+* ☐ Garagen-Tageslicht: mit fester Verstärkung (Issue #27) noch nicht geprüft.
+* ☐ SIGTERM hängt den Live-Dienst (Issue #28).
+* ☐ Zweige `live-shots` und `fast-live` sind nicht nach `main` gemergt.
+
 \---
 
 ### 📝 Session Notes
@@ -560,6 +598,7 @@ PiTrac's key techniques:
 > All 14 Group 1 compile blockers completed: meson.build guards, v4l2_interface.h, JetsonCaptureApp, JetsonCompletedRequest, ball_watcher rewrite, motion_detect.h stub base class, motion_detect_stage.cpp guards.
 > All changes committed and pushed to github.com/Pilzkoma/PiTrac.
 > Next session: Group 3 stubs, then first meson configure on Jetson.
+> Sources: `0e083e7`, `4198416`, `a97d4c3`, `d3ce635`, `60a58d2`, `a1b47c7`.
 
 **2026-03-16 — session 2**
 
@@ -567,6 +606,7 @@ PiTrac's key techniques:
 > kGatherClubData and kUsePreImageSubtraction already false by default — no changes needed.
 > Codebase is now ready for first meson configure attempt on Jetson.
 > Next: boot Jetson, clone repo, install apt dependencies, run meson setup -Djetson_build=true --wipe.
+> Sources: `6d6440b`, `ddd3a86`.
 
 **2026-03-16 — session 3 (Jetson first compile)**
 
@@ -576,6 +616,7 @@ PiTrac's key techniques:
 > Fix in progress: building Boost 1.74.0 from source on Jetson (~20 min). Left running overnight.
 > Also outstanding: libcamera_jpeg.cpp still pulls in rpicam headers — needs same JETSON_BUILD guard treatment as other files. v4l2_interface.cpp SetLibCameraLoggingOff declaration mismatch needs fixing.
 > Next session: confirm Boost 1.74 install, re-run ninja, fix remaining compile errors.
+> Sources: `1e16d46`, `f6f1be9`, `d8e9924`, `4950e27`, `cf8b4ee`; follow-up fixes 2026-03-18 `4033821`, `9e38cae`, `e82dcce`, `3ae1b36`, `bbb1514`, `c85ffa5`.
 
 **2026-03-19**
 
@@ -585,6 +626,7 @@ PiTrac's key techniques:
 > Final fixes: E6 closed-source object excluded from Jetson build, GsE6Interface call sites guarded.
 > Build environment: JetPack 5.1.6, GCC 10, Boost 1.76 (from source), OpenCV 4.5.4, ONNX Runtime 1.16.3.
 > Next: cameras arrive → connect OV9281 → test V4L2 device detection → first live camera frame.
+> Sources: `1d9a863`, `2aa3628`, `18d25cb`, `8ef444d`, `6d976c8`, `0ded265`.
 
 **2026-03-21**
 > Created camera_test.py in ~/JetsonLM/sp1_vision/ — camera detection and test tool
@@ -601,6 +643,7 @@ PiTrac's key techniques:
 > CUDA not enabled in system OpenCV 4.5.4 — may need to rebuild with CUDA for
 > GPU-accelerated processing, or use PiTrac's own OpenCV build.
 > camera_test.py tool created in ~/JetsonLM/sp1_vision/ for future camera validation.
+> Sources: `8cfceef` (logbook only; no code commit for camera_test.py found that day).
 
 **2026-04-26**
 > Verified sustained 120 FPS dual-camera capture at the kernel/USB level.
@@ -622,6 +665,7 @@ PiTrac's key techniques:
 > all stubs from Group 3 of PORTING_TASKS.md). This is the work that
 > unblocks calibration, ball detection, and connecting real shots to
 > the SP4 GSPro/SQLite pipeline.
+> Sources: `e1e6bc0`, `f77c4b3`, `5f4a11f`.
 
 **2026-04-29**
 > SP1 milestone: real V4L2 capture engine landed.  4 of 5 stub functions
@@ -679,6 +723,7 @@ PiTrac's key techniques:
 >     path the fd remains open and `streaming_=false`, so subsequent
 >     read() calls re-attempt ensure_streaming against the same
 >     already-failed fd and never recover.  Fix: release() on failure.
+> Sources: `b2ffc5b` … `ff4e0fd` (engine and integration), `1d60f07`.
 
 **2026-05-02**
 > SP1 motion-detect blocker resolved end-to-end.  ball_watcher_event_loop
@@ -897,6 +942,7 @@ PiTrac's key techniques:
 >   * Once that's green, SP1 is functionally complete.  The
 >     Issue #19 stabilization gate naturally falls open once the
 >     ball is being IR-strobe-lit during pitrac_lm runs.
+> Sources: `118ef94`.
 
 **2026-05-05 (continued — strobe pipeline software-validated end-to-end + 3 bug fixes)**
 > Continued the same SSH session to actually wire the Teensy + LED rig
@@ -1050,6 +1096,7 @@ PiTrac's key techniques:
 > Hardware Components Registry: MOSFET-Zeile auf ☑ In hand
 > aktualisiert, "IRLZ44N (TO-220, logic-level N-channel)" + 1kΩ
 > Pulldown im Notes-Feld vermerkt.
+> Quelle: `c04a470` (nur Logbuch; die Messung selbst ist Beobachtung am Handy und an der Stromanzeige).
 
 **2026-05-12 (continued) — SP1 FSM-validated end-to-end + Issue #19/#21 resolved by design**
 
@@ -1126,6 +1173,7 @@ PiTrac's key techniques:
 >     Console — braucht Camera-Mounting (Enclosure CAD, geht nach
 >     SP5).  Davor ist SP1 mit "Hardware + Software end-to-end live
 >     validiert" maximal abgedeckt.
+> Quelle: `4d055cd`; Logs `sp1_fsm_1959.log`, `sp1_fsm_2006.log` (nicht im Repo).
 
 **2026-08-06/07 — Kameras vermessen. Optik-Konstanten waren alle falsch.**
 
@@ -1241,6 +1289,7 @@ PiTrac's key techniques:
 > Rohbilder (40 Stück, 42 MB) sind committet, mit README zu Aufnahme-
 > bedingungen und Schwächen der Serie. Reproduktion aus git verifiziert:
 > identische Zahlen. Extrinsics in sp1_vision/calibration_results/.
+> Quelle: `5e8560d` (Spec), `c29b769` (Plan), `858df5a`, `f685ae0`, `8b2ba3d`, `568dc18`, `53677b2`, `23d540f`, `9e36eb2`; Bilder `sp1_vision/calibration_images/2026-08-06_springs/`.
 
 **2026-08-08/09 — Federn raus, alles neu vermessen. Der RMS hat gelogen.**
 
@@ -1341,6 +1390,7 @@ PiTrac's key techniques:
 > `--msg_broker_address` bricht `pitrac_lm` in der IPC-Initialisierung ab und
 > segfaultet beim Herunterfahren. Mit dem Argument läuft der Trace sauber und
 > bestätigt Brennweite 2.701, Matrix, Sensorüberschreibung und Ballradius 48.
+> Quelle: `34f125c`, `8f81a2c`, `fc9e670`, `f1e7e04`, `ad71912`; Bilder `sp1_vision/calibration_images/2026-08-08_bolted/`.
 
 **2026-08-10 — Zweig gemergt, und die Basislinienfrage war falsch gestellt.**
 
@@ -1614,6 +1664,7 @@ PiTrac's key techniques:
 > Strobe weiterhin nicht angeschlossen — alles hier ist Umgebungslicht, wie
 > es der Messpfad auch nutzt. Nächster Schritt: der 24-Aufnahmen-Messlauf
 > nach `sp1_vision/triangulation_run/PROTOCOL.md`.
+> Quelle: `651e76e`, `bb4d238`, `960181b`, `381d9bf`; Fixture `measured_300mm/`.
 
 **2026-09-23 — Jedes Bild war eine Aufnahme zu spät. Der Bediener hatte es gesehen.**
 
@@ -1740,6 +1791,7 @@ PiTrac's key techniques:
 > selbst schaltet sauber 0 ↔ 3,3 V. Lehre: Blitzhelligkeit nur bei leerer
 > Szene beurteilen — Hand und Brett nah an der Linse täuschen bis +85
 > Graustufen vor.
+> Quelle Blitz: `3a69141`, `sp1_vision/strobe_runs/2026-11-10_first_flash/`.
 
 **2026-11-11 — Fotowiderstände ausgelötet, Auslöseleitung nachgelötet.**
 
@@ -1770,6 +1822,7 @@ PiTrac's key techniques:
 > **1,0003 ± 0,0067**, Rest 1,6 mm über 300–700 mm — die neue Kalibrierung
 > stimmt. Lage im neuen Gehäuse: Nicken **+1,60°**, Rollen +0,36°, Kamera 1
 > **111,9 mm** über dem Boden. Einzelheiten: `sp1_vision/strobe_runs/README.md`.
+> Quelle: `31bdc9b`, `e7cfc2e`, `6368a46`; `sp1_vision/strobe_runs/2026-11-11_triangulation/`.
 
 **2026-11-12 — Dauerblitz, und die ersten Putts sind gemessen.**
 
@@ -1784,6 +1837,7 @@ PiTrac's key techniques:
 > Gerät, Streuung 7–9 mm. Die Betriebs-LED blinkt während der Aufnahme
 > (`sp4_gspro/jetsonlm-led`). Idee für v2: MIPI-Global-Shutter-Kameras mit
 > Hardware-Trigger.
+> Quelle: `04e7961`; `sp1_vision/strobe_runs/2026-11-12_putts/`.
 
 **2026-11-12 (abends) — Die B0332 hat einen Trigger-Eingang, und er funktioniert.**
 
@@ -1827,6 +1881,7 @@ PiTrac's key techniques:
 > (3,5", RAiO RA8870): admatecs Code nutzt die RPi-only-Bibliothek bcm2835,
 > auf dem Jetson also neu über spidev — denkbar als Statusanzeige (bereit,
 > letzter Schuss, IP, Kamerazustand, Ausrichthilfe).
+> Quelle: `b3a3fcc`. Die Messung von F/S war mit dem Multimeter, `trigger_probe.py` liegt nicht im Repo.
 
 **2026-11-12 (spät) — Drei Chips aufgenommen, die Auswertung kann sie noch nicht.**
 
@@ -1871,6 +1926,7 @@ PiTrac's key techniques:
 > Belichtung, beide Kameras zugleich. Nächstes: Dauer-Trigger (fester
 > Takt, ein Blitz pro Bild) für Chips; kurze Belichtung gegen
 > Umgebungslicht; maximale Trigger-Rate messen.
+> Quelle: `947b28e`, `1dd27b8`; Rohdaten nur auf dem Jetson (`/home/brain/strobe_raw/2026-11-12_trigger_*`).
 
 **2026-11-12 (nachts, Teil 2) — Dauer-Trigger, und die Chips sind sauber im Bild.**
 
@@ -1910,6 +1966,7 @@ PiTrac's key techniques:
 > für einen helleren Ruheball, Bildzeiten aus dem Trigger-Index (10 ms
 > exakt) statt aus der Ankunftszeit; (2) Kurzpuls-Test am ruhenden Ball
 > (Dimples sichtbar?); (3) mehrere Blitze pro Bild für schnelle Bälle.
+> Quelle: `34664c0`, `ec33697`.
 
 **2026-11-13 — Die Trigger-Chips sind gemessen.**
 
@@ -1943,6 +2000,7 @@ PiTrac's key techniques:
 > Nebenbefund: 4 Tests in `test_real_frames` (Aufnahmen Aug./Sep. gegen die
 > Kalibrierung vom 10.11.) schlugen schon vor diesen Änderungen fehl —
 > eigenes Thema, nicht angefasst.
+> Quelle: `dce3909`. Nachtrag 2026-11-22: die vier Tests waren Paare aus dem alten Gehäuse gegen die neue Kalibrierung, behoben in `73c0857`.
 
 **2026-11-13 — Kurzpuls-Test (korrigiert) und Tintentest.**
 
@@ -1973,6 +2031,7 @@ PiTrac's key techniques:
 > nur der **dicke Strich in der Mitte** ist bei 850 nm klar schwarz, die
 > anderen höchstens ein schwacher Schatten; der Hersteller-Aufdruck ist
 > ebenfalls dunkel (`ink_crops.png`).
+> Quelle: `9a03e05` (der zurückgenommene erste Lauf: `0d45642`); `sp1_vision/strobe_runs/2026-11-13_pulse_test/`.
 
 **2026-11-13 — Dimple-Test: PiTracs Dimple-Karten tragen die Drehung nicht → Spin über Markierungen.**
 
@@ -1994,6 +2053,7 @@ PiTrac's key techniques:
 > Strich, Schablone) mit eigenem Auswerteverfahren statt PiTracs Gabor-Weg —
 > die ursprüngliche Idee des Besitzers. Grenzen: ein Ball, eine Drehung,
 > PiTracs Vorderteil nachgebaut, nicht seine volle 3D-Suche.
+> Quelle: `f9728a8`; `sp1_vision/strobe_runs/2026-11-13_dimple_test/`.
 
 **2026-11-14 — Markenkarte und Schablone (Spin über Markierungen, Teil 1).**
 
@@ -2020,6 +2080,305 @@ PiTrac's key techniques:
 >   Ausgabe bei `sys.exit` — das Urteil ist die gedruckte Zeile.
 > Nächstes: Besitzer druckt und bemalt 5 Bälle (Anleitung im README);
 > Teil 2 (Marken erkennen, Lage bestimmen, Handdreh-Prüfung) bekommt einen eigenen Plan.
+>
+> Quelle: `25a18af`, `bbdbb07`, `307afed`, `655e139`, `67904fa`, `a2e0cda`.
+
+**2026-11-15 bis 18 — Bälle markiert, Dünndruck-Filter, Fasen auf 1,5 mm.**
+
+> Der Besitzer hat Bälle durch die Schablone markiert (gedruckt 2026-11-16,
+> als eigene CAD-Änderung des Besitzers) und aufgenommen: statisch und
+> rollend am 2026-11-15, ein Ball mit dünner Ausrichtlinie (drei Putts, drei
+> Chips) am 2026-11-18. **Hürde 1:** der dicke Stift kam durch die 1,0-mm-Fasen
+> nicht überall hin. Die Karte verlangt jetzt 1,5 mm; Kennungen, Formen und
+> Richtungen sind gleich, bereits markierte Bälle bleiben gültig
+> (`test_ball_marks` 16 OK). Der Fasen-Fehler des Generators
+> (`make_stencil.py` wächst die Öffnung nur 0,4–0,55 mm) ist beschrieben,
+> nicht behoben (`a3144bc`).
+> **Hürde 2:** Herstelleraufdruck und Ausrichtlinie sind auch dunkel. Test
+> (`2026-11-18_thin_print/`): eine Öffnung mit 2-mm-Scheibe auf der
+> abgewickelten Kugel behält die Marken zu 92–99 % bis 60° von der
+> Bildmitte; im flachen Bild verlieren randnahe Marken bis drei Viertel
+> (Verkürzung), also muss der Filter auf der Kugelkarte laufen. 2,5–3 mm
+> zerbrechen schon Marken. Die Linie verschwindet auch dort, wo sie in ein
+> Kreuz läuft, das Kreuz bleibt (cam1: 434 von 476 großen Komponenten
+> behalten ≥ 90 %; Chips 157 von 163). Der Kopf eines Swoosh-Aufdrucks ist so
+> dick wie ein Markenstrich und bleibt. (`436b906`)
+
+**2026-11-18/19 — Aufbau-Seite: wo steht das Gerät zum Ball?**
+
+> Dashboard-Seite `/setup` (`setup_check.py`, `flash_pair.py`,
+> `sp4_gspro/setup_page.py`; Plan
+> `docs/superpowers/plans/2026-11-18-setup-alignment-check.md`): ein Blitz,
+> Stereo-Position des Balls, Abstand zum Ziel 50 cm vor der hinteren Kamera
+> (cam2 für Rechtshänder, cam1 für Linkshänder), Hinweis zum Verschieben,
+> grün innerhalb ±10 mm. 50 cm heißt Kameraplatine bis Ballmitte, die
+> Bezugsebene des Besitzers am Maßband (`5ce1e80`).
+> **Hürde:** bei unbewegtem Ball sprang die Tiefe 430–443 mm (sd 4,3 mm) in
+> Stufen von ~2,6 mm, genau ein Pixel Disparität; „along" war auf 4,3–5,3 mm
+> stabil. Ein Einzelblitz kippt das ±10-mm-Urteil am Rand. **Lösung**
+> (`c366b4f`): drei Blitze in einer Kamerasitzung, Ball in 2 von 3 nötig,
+> Median und Tiefenstreuung angezeigt; eine Kamera mit weniger als halbem
+> Blitzanstieg der anderen gilt als unbeleuchtet (am Gerät +10 gegen +73).
+> **Test:** Maßband an der Bezugsebene, 4 von 5 Blitzen gefunden, Tiefe
+> −6,7 mm im Mittel (sd 5,6), along +4,6 mm — im Einzelblitz-Rauschen. Am Gerät
+> 13 s Aufnahme, zwei gute Blitze 2,2 mm auseinander. Gemergt `4d08e23`.
+> Einzelheiten: `sp1_vision/strobe_runs/README.md`.
+
+**2026-11-21 — Spin Teil 2 und 3 gemergt, Ballmitte per Kegel-Fit, IR-Strahlprofil.**
+
+> **Teil 2, Marken erkennen und Lage bestimmen** (Plan
+> `2026-11-18-ball-marks-orientation.md`, gemergt `c731423`): sichtbare
+> Kappe perspektivisch auf die Kugel abgewickelt (`ball_unwrap`), dunkle
+> Flecken klassifiziert (`mark_detect`, Dünndruck per 2-mm-Öffnung entfernt),
+> Marken auf der Karte identifiziert und die Lage per Kabsch bestimmt; bei
+> Zweifel verweigert (`ball_orientation`). Ergebnis
+> (`2026-11-21_orientation/`): ruhender Ball cam1 5 Marken rms 1,13°, cam2
+> 0,96°, beide Kameras einig auf **2,60°** (Vorgabe < 3°). Drei rollende
+> Putts: Lage in 42–49 % (cam1) bzw. 20–27 % (cam2) der Bildpaare. Abnahme 2
+> nur teilweise: Handdrehungen um bekannte Winkel fehlten noch.
+>
+> **Teil 3, versetzter Trigger** (gemergt `bbe2216`, abgenommen `1997662`):
+> Firmware v0.4 `SEQ` / `SEQ_SHOT` / `SEQ_RUN`, ein Zeitplan pro Periode.
+> Sweep (`2026-11-21_offset_trigger/`, 616 Schüsse): cam1 belichtet 0,80–1,40
+> ms, cam2 1,80–2,40 ms nach cam1s Flanke, **Fenster 0,40 ms auseinander,
+> keine Kamera sah je den Blitz der anderen**; zurückgehaltenes Bild 0. 3 s
+> Probe: 309 Flanken, 309 Bilder je Kamera. Der Host-Test der Firmware liegt
+> in `Hardware/teensy_strobe/host_test/`.
+>
+> **Ballmitte per Kegel-Fit** (Spec `2026-11-21-ball-centre-cone-fit-design.md`,
+> `5fe0f04`, gemergt `cd7ae50`). **Hürde:** synthetisch legen die Kreisfits
+> die Mitte radial nach außen, +0,4 px bei 10° außer Achse, +0,8–1,0 px bei
+> 20°, ~1,5 px bei 30° — die Projektion einer Kugel ist außer Achse eine
+> Ellipse. **Lösung:** der Kegel der Tangentialstrahlen an die Kugel, Median
+> 0,02–0,10 px ohne radialen Gang. Zwei Korrekturen erzwangen die echten
+> Bilder: der untere Rand ist dunkel (IR von oben), Markenkanten waren
+> schärfer — Kantensuche jetzt im Band um den Kreisfit, nur dunkler werdend
+> nach außen; und `cv2.remap` rundet in OpenCV 4.5.4 auf 1/32 px (0,13 px
+> Jetson gegen 0,04 Windows) — eigene bilineare Abtastung. **Test**, drei
+> Putts (`2026-11-21_centre/`): Quer-Residuum 1,21 / 0,66 / 1,29 → 0,81 /
+> 0,50 / 0,57 mm, Achsfehler Rollen 14,6 / 12,8 / 6,9 → 7,6 / 4,5 / 5,5°,
+> Vorzeichen 60/60. Nächste Grenze: randnahe Kreuze werden als Punkte gelesen.
+>
+> **IR-Strahlprofil** (`2026-11-21_beam_profile/`, `f11feac`): ein Blitz
+> auf eine Wand in 48 cm. Halbe Helligkeit bei +16,9° (cam1) / +15,2° (cam2)
+> über der Achse, am oberen Bildrand 0,35. Die frühere Angabe „halbiert ~9°
+> über der Achse" (aus den verblassenden Chips abgelesen) war keine
+> Strahlmessung. Bei 100 µs hätte ein Ball am Bildrand noch ~+50 Graustufen,
+> sichtbar sind ab +17: die Helligkeit oben ist nicht der Engpass für Chips.
+> Unterhalb der Achse ist das Profil gespiegelt angenommen, nicht gemessen.
+>
+> **Drehvorrichtung** für Abnahme 2 (`Hardware/turn_fixture/`, `38a720a`):
+> Aufnahme für die 15°-Drehscheibe des Besitzers, Rastzunge ±0,19° Spiel,
+> Ständer für die zwei waagerechten Achsen; `check_fixture.py` CHECK OK
+> (31 Prüfungen).
+
+**2026-11-22 — Drehteller um die Senkrechte: Abnahme 2, erste Achse.**
+
+> 25 Stellungen in 15°-Rasten, markierter Ball ~42 cm vor den Kameras, je
+> `strobe_shot --trigger --seconds 2` (`2026-11-22_turn_vertical/`,
+> `bb7c73b`). Lage gefunden in 21/25 (cam1) und 17/25 (cam2) Stellungen;
+> Winkelfehler je Stellung max **2,4° / 2,9°**; cam1/cam2 einig im Median
+> 1,56°, max 2,81°. Vorzeichen: der Besitzer drehte gegen den Uhrzeigersinn,
+> die Ordnernamen nahmen den Uhrzeigersinn an — das gemessene Vorzeichen ist
+> das physikalisch richtige, unabhängig von der Markenkarte geprüft
+> (`direction_check.py`, 15,0–16,7° pro Raste). Grenze: Kreuze jenseits 40°
+> von der Bildmitte meist ohne Form.
+>
+> Nebenbei geklärt (`73c0857`): die 4 seit 2026-11-13 roten Tests in
+> `test_real_frames` waren Paare aus dem alten Gehäuse, gemessen gegen die
+> neue Kalibrierung. Gegen ihre eigene (`rig_2026-09-24/`) bestehen alle fünf.
+> Teil 4 (Bahn und Spin) entworfen (`33e59f4`) und geplant (`157ce10`).
+
+**2026-11-24/25 — Spin Teil 4: Bahn und Spin, Abnahme auf vorhandenen Aufnahmen.**
+
+> `strobe_spin` passt die Bahn an die Strahlen der Kegelmitten jedes Bildes
+> (`ball_track.py`: Flug mit fester Schwerkraft, Rollen mit Gleit/Roll-
+> Wechsel) und den Spin an die Markenlagen (`spin_fit.py`). Lauf 6 auf dem
+> Jetson (`2b38d47`, `2026-11-24_part4/`), Grenzen speed 2 % / Winkel 1° /
+> Richtung 1,5°, Referenz die triangulierten Kegelmitten:
+> - **Abnahme 2 bestanden:** Putt 3 rollend, 9 Lagen, 515 U/min fein,
+>   502 ± 15 grob; Rate −2,0 … −2,4 % von |v|/r, Achse ≤ 1,7° von oben × v.
+> - **Abnahme 1:** alle Flüge und der rollende Chip bestehen (≤ 0,7 % /
+>   0,1° / 1,2°). **Putt 3 fällt in der Richtung durch (+1,83°).**
+> - **Hürde Bodenebene:** mit der Ebene durch den Ruheball wurden 1–2 mm
+>   Bodenunebenheit über einen Hebel von ~5,7 zu 3–6° Richtung (Chip 4:
+>   −4,17°). Frei von der Ebene: −0,32°. Ob Ebene oder frei, entscheiden
+>   Putts entlang eines Bandes.
+> - Startwerte am Punkt der größten Annäherung an den Ruheball, nicht beim
+>   Verlassen der Ruhekugel — das las Putts 8–18 % zu langsam.
+> - Konstanten eingefroren bei `e7d27b3`. Abgelehnt: zwei Putts mit 26–27 %
+>   markierter Mitten (Grenze 25 %). Bekannte Grenze: ein geschobener Ball
+>   (Hausschuh am Ball) besteht das Schuss-Tor.
+
+**2026-11-26 — Drehteller zur Kamera, erste Putts am Band.**
+
+> **Zweite Achse** (Scheibenachse zu den Kameras, wie Rückspin;
+> `2026-11-26_turn_facing_tape/`, Code `e0e0d2d`): Lage in 13/25 und 16/25
+> Stellungen, Winkelfehler Median 0,14° / 0,21°, max 0,50° / 0,39°,
+> Vorzeichen 11/11 und 14/14, beide Kameras einig max 1,68°. Erfüllt.
+> **Band:** die äußeren Punkte lagen am Rand der Stereo-Überdeckung (die
+> Anweisung war falsch); die Bandhälften weichen 2,2° voneinander ab, das
+> Band ist nur auf ±1° bekannt. Zwei Putts mit Versatz-Trigger: Ebene und
+> frei liegen innerhalb dieser ±1° — **nicht entscheidend**. Spin der Putts
+> 106 / 135 U/min, Rate auf 2,1 / 3,3 %, Achse 1,7 / 2,8°.
+> **Offen:** Startrichtung langsamer Putts nicht brauchbar (Aufprall spät
+> erkannt, der Start wird extrapoliert: −7,6 und −20,9°). (`294b245`)
+
+**2026-11-27 — Drehteller seitlich (dritte Achse), Bandpunkte, schwacher Blitz bei Tag.**
+
+> **Dritte Achse** (entlang der Flugrichtung; `2026-11-27_turn_side_tape/`):
+> Lage in 21/25 und 15/25 Stellungen, Achse 0,83° / 0,54° von camera-1 +X,
+> Vorzeichen 20/20 und 14/14. Die Scheibe ging zwischen 225 und 240 zwei
+> Rasten — beide Kameras messen dort 29,3° und schließen bei 360 auf 15°;
+> untereinander einig auf 0,4° an allen 14 gemeinsamen Stellungen. **Damit
+> ist Abnahme 2 für alle drei Achsen erfüllt.**
+> **Bandpunkte** (6 Ballpositionen, dunkel): Linie −0,39° ± 0,6° (Handablage),
+> Bodenhöhe entlang 45 cm innerhalb +0,6 … −0,4 mm — hier ist der Boden die
+> Ebene, die der Rollfit annimmt, auf ~0,5 mm.
+> **Hürde Tageslicht:** derselbe Blitz brachte in der Sonne +5 Graustufen,
+> nachts +168. Kamera und Teensy liefen fehlerfrei. Vermutung: der 3-s-Lauf
+> auf Belichtungsautomatik vor dem Umschalten setzt eine verborgene
+> Verstärkung — am selben Tag noch nicht bewiesen. (`0fc8462`)
+
+**2026-11-27/28 — Putt-Start vom genauen Ruheball, und die verborgene Verstärkung. Nie mehr Belichtungsautomatik.**
+
+> **Putts am neu gelegten Band** (`2026-11-27c_putts_flash/`): Bandkanten in
+> beiden Kameras, Mittel −0,78°, Streuung 0,45°. Vier Putts, Spin 5 % über
+> reinem Rollen. **Hürde:** die Startrichtung schwankte −7,4 … +1,8° bzw.
+> −20,7 … +1,5°, weil der Ruheball aus einem Hough-Paar mit ganzzahliger
+> Disparität kam — gegen Kegel-Fits auf 90 Ruhebildern 1,8 / 1,9 / 10,0 /
+> 0,2 mm daneben in der Tiefe, bei einem Putt entlang der Basislinie also
+> seitlich. **Lösung** (`4f8a937`): Ruheball per Kegel-Fit auf bis zu 40
+> Bildern je Kamera vor dem Schlag, Median, trianguliert; Richtung als Sehne
+> vom Ruheball zur Bahn 40 mm weiter. Danach liegen Ebene und frei 0,6–3,0°
+> auseinander ohne festes Vorzeichen — die frühere „Ebenen-Schräglage" war
+> die Höhe des groben Ruheballs. Der freie Fit gab Startwinkel −2,9 … +1,2°,
+> also Putts in den Boden. **Entscheidung des Besitzers 2026-11-28 „nehmen
+> wir Ebene"** für den Putt-Start (`556e71f`).
+>
+> **Die verborgene Verstärkung**, gemessen im Dunkeln am ruhenden Ball: die
+> Automatik des Moduls setzt über Sekunden eine Verstärkung aus der Szene
+> (dunkel hoch, Tageslicht niedrig, ohne gestreamte Bilder minimal), die der
+> manuelle Modus behält und die V4L2 nicht zeigt; V4L2-`gain` multipliziert
+> nur obendrauf (normal 0/10/25/50 → +136/+158/+189/übersteuert, schwach
+> +10/+12/+14/+19). Arducam-Forum 14205 bestätigt das für die B0332.
+> **Entscheidung des Besitzers 2026-11-28: nur Software, kein Abdecken.**
+> Nie gestartet behält das Modul seinen Einschaltwert: **+61 / +60 bei gain
+> 0, bei Tag und Nacht und nach jedem Neustecken**; mit fester gain 50
+> +112 / +109. Kein Code schaltet mehr auf Automatik, jeder Stream geht vor
+> dem Öffnen auf manuell (`67b55c9`, Wächtertest `test_fixed_camera_state`),
+> `pitrac_lm` ebenso vor STREAMON (`4cb0292`, Review `ff76722`). Ein einmal
+> erfolgter Automatik-Start lässt sich nur durch Stromlosmachen zurücksetzen.
+
+**2026-11-29 — Marken über dem Schwarzwert, kein Spin für Putts.**
+
+> **Hürde:** bei fester gain 50 trägt jedes Pixel ~23 Graustufen Versatz;
+> die weichen Markenkanten lagen dadurch über der Dunkel-Schwelle, die
+> Marken kamen 20–25 % zu klein heraus und kein Chip vom 2026-11-29 wurde
+> orientiert. **Lösung** (`3430b58`): Dunkelmaske relativ zum Schwarzwert
+> des Bildes (1. Perzentil), Schwelle 0,6 → 0,58. Marken pro Ruhebild 3 → 4
+> (27c), 0 → 2 (Chips 11-29).
+> **Entscheidung des Besitzers:** der Spin eines Putts spielt keine Rolle,
+> der Simulator nimmt Geschwindigkeit und Richtung. Die ~120 Lagen pro Putt
+> waren der größte Teil der Rechenzeit; ohne `--putt-spin` entfallen sie
+> (`01b414c`). Am selben Tag der Schussmodus aus dem Simulator, siehe SP4.
+
+**2026-11-30/12-01 — Live-Betrieb, langsamer Weg: Dienst gebaut, Latenz verfehlt.**
+
+> Bisher war jede Messung offline (aufnehmen, später auswerten). Ziel des
+> Besitzers (Spec `2026-11-30-live-shots-design.md`): Putts und Chips im
+> Simulator spielen, **Schlag bis Anzeige ≤ 2 s annehmbar, ≤ 0,5 s Ziel**.
+> Gebaut: Firmware v0.5 mit Keepalive — ohne Zeitlimit blitzt der Teensy nur,
+> solange der Host füttert, 1 s nach dem letzten `K` ist Schluss
+> (`ac44f28`); `live_capture` (Ringpuffer 3 s, Trigger-Modus), `live_detect`
+> (Ruheball- und Aufprallwache), `live_shots` (offline → idle → armed →
+> ready → analysing), `sim_link` (dauerhafte Simulatorverbindung,
+> Ball-erkannt-Heartbeat), `shot_message` (Spin gemessen, geschätzt oder
+> keiner, so markiert in Datenbank und Dashboard). Zweiter Simulator: Muni
+> Golf (`da61ee8`).
+> **Abnahme 1 in der Wiedergabe** (`2026-12-01_live_replay/`): gleiches Urteil
+> und Werte wie die volle Auswertung bei Chips 14/14 und schnellen Putts
+> 14/14; langsame Putts erst mit 0,6 s Fenster (bei 0,4 s 1,4–5 % zu
+> langsam). **Latenz nicht erfüllt: 13–60 s pro Schuss** auf dem Jetson,
+> Ablehnungen bis Minuten. Ein Versuch mit Ausschnitten statt ganzer Bilder
+> brachte die Chips auf 1,0–1,5 s und führte zum schnellen Weg. Final Review
+> `c9a5766` (u. a. Kernel-Zeitstempel: größte Bildlücke 12,1 statt 34 ms).
+> Zweig `live-shots` ist nicht gemergt.
+
+**2026-12-01 bis 03 — Schnelle Live-Auswertung: den Ball im Ausschnitt verfolgen, während er fliegt.**
+
+> Spec `2026-12-01-fast-live-analysis-design.md`: Ruheball und
+> Ausschnitts-Referenzen werden vor dem Schlag vorbereitet, jeder Kandidat
+> wird in kleinen Ausschnitten verfolgt, während die Bilder ankommen
+> (`fast_track`), die Bahn aus den verfolgten Kegelstrahlen gefittet
+> (`fast_analysis`). Bewertet gegen die volle Referenz: gleiches Urteil,
+> Geschwindigkeit auf 1 % (unter 1 m/s: 0,02 m/s, Besitzer 2026-12-02),
+> Winkel auf 0,5°. Stand acc8 (`422344c`, `2026-12-01_fast_live/`):
+> **Chips 14/14, Latenz Median 0,53 s, max 0,89 s**; Ablehnungen ≤ 0,42 s;
+> schnelle Putts 11/12 (max 2,08 s); langsame Putts 6/7 (max 2,43 s). Die zwei
+> Fehler sind verstanden: eine Schwelle beim Gleit/Roll-Wechsel (F = 9,3
+> gegen 18,2 um die Grenze 10) und die Putt-Beobachtung von 0,3 statt 0,6 s,
+> die der Besitzer am 2026-12-02 für die Latenz genehmigt hat.
+> **Hürde Latenz:** eine Periode kostete ~32 ms Arbeit gegen 10 ms Takt, der
+> Rückstau wächst während der ganzen Verfolgung. Weitere Funde: eine
+> veränderte Szene sucht den Ruheball neu (`614f9a1`); ein Ruheobjekt muss an
+> einer Stelle im Raum stillliegen, 10 mm (`01482fb` — der Teppich gab 5–10
+> Stereo-Phantome pro Probe).
+
+**2026-12-04 — Live-Abnahme mit dem Besitzer: Putts und Chips kommen im Simulator an.**
+
+> Zuerst die Wiedergabe mit Vorbereitungszeiten wie live (acc10–12,
+> `2026-12-01_fast_live/`): fünf Putts lagen 0,5–1,2° daneben, weil
+> Auffrischungen den Ruheball der ersten Vorbereitung behielten (10-Bild-
+> Fits eines ruhenden Balls wandern 0,3–1,1 mm, ~0,7° pro mm); jede
+> Vorbereitung fittet ihren Ruheball wieder selbst (`233bca6`).
+> **Live** (`2026-12-04_fast_live_acceptance/`, `8c8960d`), Golfinator und Muni
+> Golf:
+> - kill −9 im Bereitzustand: Strahler sofort dunkel, Neustart +3,4 s,
+>   bereit +10,7 s — bestanden.
+> - ~2 min Ballhandling (hinlegen, aufheben, Füße, Schläger, ein Schub mit
+>   dem Schläger): nichts gesendet — bestanden.
+> - **Chips 9 von 10 gesendet, Latenz 0,99–1,45 s** (Ziel 0,5 s verfehlt,
+>   Anforderung 2,0 s erfüllt). **Putts 13 von 17 gesendet**, 4 von der
+>   Mittenprüfung abgelehnt (2,2–4,4 m/s). Muni Golf: 2 Schüsse angekommen.
+> - Behoben während der Sitzung: harte Putts wurden nie erfasst, die Suche
+>   reichte bis 3 m/s, jetzt 8 m/s (`2f55fc9`); Golfinator nennt einen
+>   Launch Monitor nach 5,0 s stumm, der Heartbeat kam alle 5 s — jetzt 2 s
+>   (`5d1cf2d`); der nächste Ball wird 3 s nach einem Schuss gesucht, auch
+>   wenn der Simulator noch animiert (`91782b5`).
+> - „Ball zu langsam" in Golfinator: unsere Geschwindigkeiten stimmen mit der
+>   Pixelbewegung (z. B. 2,7–3,4 m/s von Bild zu Bild, gesendet 3,13) — eine
+>   Sache der Golfinator-Darstellung.
+> **Offen:** Ablehnungen harter Putts (Bildzeile wandert ±5 px, der Ball
+> hüpft); Live-Latenz über der Wiedergabe (CPU geteilt mit Aufnahme und
+> Vorbereitung); SIGTERM hängt den Dienst, `systemctl stop` wartet 90 s.
+
+**2026-12-04/05 — OpenCV ohne CUDA: die heißen Pfade nach C++.**
+
+> **Befund:** OpenCV 4.5.4 auf dem Jetson hat kein CUDA (Python-cv2 meldet 0
+> CUDA-Geräte, der C++-Build hat keine cuda-Module) — Issue #13 ist damit
+> beantwortet. Heiße Python-Pfade gehen nach `sp1_vision/native/`
+> (`libjlm_native.so`, gebaut von `build.sh`, Aufruf per ctypes, Python
+> bleibt Referenz und Rückfall) (`7edbee5`). Jeweils gemessen gegen echte
+> Eingaben aus den Aufnahmen:
+> - Kegel-Fit ohne numpy-Kleinaufruf-Overhead, bitgleich auf 309 Fits
+>   (`963c97a`); kompiliert **3,4 statt 18,8 ms** (`7024e45`): 301 von 305 Fits
+>   auf 1e-9 px gleich, vier springen bis 1,0 px — das ist die eigene
+>   Unstetigkeit des Python-Fits (1e-9 px am Startwert verschiebt ihn bis
+>   1,6 px). Live-Verwendung `f5b1826`.
+> - Positivbild der Ausschnitte kompiliert, auf 366 echten Ausschnitten kein
+>   Pixel anders: 2,27 → 1,23 ms (Verfolgen), 8,67 → 3,60 ms (Suchen)
+>   (`26103b0`).
+> - Bahnfit: Wechsel-Suche und Leave-one-out teilen eine QR-Zerlegung statt
+>   je einer SVD (`bb4221d`); Paarung trianguliert in einem Aufruf statt
+>   ~2800 Einzelaufrufen, bitgleich auf 96 echten Sätzen — Ruheprobe Median
+>   ~450 → 229 ms, max 1231 → 728 ms (`0d51f19`); die Ruhesuche probt dadurch
+>   alle 0,25 s statt 0,5 s (`ca19fb3`).
+> - Live-Putt am 2026-12-05 verloren: der Putterkopf (runder Kreis ~38 px über
+>   dem Ball) startete eine Bahn mit 70,7° Steigung; die 19 Live-Putts vom
+>   04./05.12. steigen −2,9 … +2,7°. Putt-Bahnen jetzt höchstens 15° (`4820421`).
+> **Offen:** eine Live-Abnahme mit dem kompilierten Weg ist nicht
+> aufgezeichnet (kein Messordner); die Latenzwirkung live ist nicht belegt.
 
 \---
 
@@ -2032,12 +2391,12 @@ PiTrac's key techniques:
 |Field|Value|
 |-|-|
 |Type|☑ Hardware ☑ Software|
-|Phase|Design|
+|Phase|Test|
 |% Complete|0%|
-|Status|🔵 Planning|
+|Status|🟡 In Progress|
 |Depends On|SP1 — Core Vision System|
 |Started|2026-03-14|
-|Last Updated|2026-03-14|
+|Last Updated|2026-11-29|
 
 \---
 
@@ -2065,6 +2424,8 @@ After a shot, the system outputs backspin RPM, sidespin RPM, and spin axis in de
 |-|-|-|-|
 |2026-03-14|Marked balls — non-negotiable|Unmärked ball spin from vision alone is not reliably achievable at DIY camera resolutions|Radar-based spin (requires Doppler radar hardware, different approach entirely)|
 |2026-11-12|**Supersedes the row above:** spin from the dimples, PiTrac's way; no marks unless the dimples cannot be resolved|The March assumption was never PiTrac's — its spin code reads dimples and marks disturb it (`ball_image_proc.cpp` 2969–2971, Hackaday log). Test first: short pulses on a static ball, are the dimples visible?|Painting balls with a stencil (only if dimples fail, then IR-dark ink and a mark-based method of our own)|
+|2026-11-13|**Supersedes the row above:** spin from IR-dark marks with a method of our own|Dimple test (`sp1_vision/strobe_runs/2026-11-13_dimple_test/`, `f9728a8`): PiTrac's dimple maps on our frames show no peak at the true turn of ~10°; with the pen stroke left in, the same machinery finds it (−16..−18°). Design approved 2026-11-14 (`docs/superpowers/specs/2026-11-13-ball-marks-spin-design.md`)|PiTrac's Gabor dimple path (fails on our optics/MJPEG); radar spin (v2, different hardware)|
+|2026-11-29|No spin for putts|Owner: the simulator takes speed and direction for a putt; orienting ~120 images per putt cost most of the analysis time (`01b414c`)|Fit putt spin (still available with `--putt-spin`)|
 
 \---
 
@@ -2100,6 +2461,15 @@ After a shot, the system outputs backspin RPM, sidespin RPM, and spin axis in de
 > Spin confirmed as non-negotiable. Marked balls accepted.
 > Technical approach clear — adapt PiTrac spin module.
 > Blocked on SP1. No further action until SP1 camera pipeline works.
+
+**Hinweis 2026-12-05**
+
+> Die Spin-Arbeit seit 2026-11-12 steht in den SP1-Sitzungsnotizen (Kurzpuls-
+> und Dimple-Test 11-13, Markenkarte 11-14, Teil 2/3 11-21, Drehteller
+> 11-22/26/27, Teil 4 11-24). Stand: Abnahme 2 (Handdrehungen um drei Achsen)
+> erfüllt, Spin eines rollenden Putts gegen |v|/r bestanden. Live wird der
+> Spin von Chips bisher geschätzt, nicht gemessen (schneller Weg, SP1
+> 2026-12-04).
 
 \---
 
@@ -2187,7 +2557,7 @@ After a shot, the system outputs club head speed, club face angle (open/closed a
 |Status|🟡 In Progress|
 |Depends On|SP1 (minimum to start), SP2 + SP3 for full data|
 |Started|2026-03-14|
-|Last Updated|2026-03-21|
+|Last Updated|2026-12-04|
 
 \---
 
@@ -2301,6 +2671,42 @@ BallPhysics C# to GDScript, validating GPU can handle simultaneous vision pipeli
 > Live acceptance with Golfinator passed (2026-10-09): Golfinator's `Tools/jetsonlm/live_acceptance.py` ran
 > `test_sim_message` against Golfinator in the editor (port 921) - player info "Putter" on connect and "Driver" after
 > the switch arrived here, both dummy shots were played and stored, EXIT=0. Owner OK to merge this branch into main.
+> Sources: `f5442e8`, `9fc6d26`, `ed29443`, `b33cae9`, `6612ad7`, `1b5212c`, `d08cbb1`; logbook `7d8b5ec`, `57d685e`.
+
+**2026-10-22 — DeviceID "JetsonLM"**
+> Shots and heartbeats sent the hard-coded "PiTrac LM 0.1"; `Format()` now sends the configured
+> `kLaunchMonitorIdString` (default and config "JetsonLM"), which Golfinator shows in its header. (`3d1dcb7`)
+
+**2026-11-07 — Dashboard im Golfinator-Look, Herunterfahren-Knopf**
+> Statistikseite nach dem Vorbild der Simulator-Statistik neu gebaut: Spieler, Zeitraum (Sitzung / 30 Tage /
+> alle), Schläger-Chips, Schusstabelle, Mittelwerte je Schläger mit Streuung, Streubild mit 68-%-Ellipsen;
+> Kennzahlen in `dashboard_stats.py` (Stichproben-Standardabweichung ab 2 Schüssen, Kovarianz-Ellipse ab 3).
+> Mehrere Spieler werden nebeneinander verglichen statt zu einem Satz gemischt (`ea4dda0`).
+> Knopf „Herunterfahren": `POST /api/system/shutdown` nur mit Header `X-JetsonLM` (eine fremde Webseite kann
+> ihn nicht auslösen), `systemctl poweroff` über einen sudoers-Eintrag aus `install_system_permissions.sh`;
+> fragt vorher nach (`d17c8f1`). Nebenbei: die Kalibrierseite übergab das Quadratmaß nicht und fiel auf
+> 24,0 mm zurück (Basislinie 1,1 % zu kurz), jetzt `--square-mm 24.27`. (`58d26e1`, `0107bf1`)
+
+**2026-11-29/30 — Schussmodus aus dem Simulator (Teil 1 der Blitzmuster)**
+> Spec `docs/superpowers/specs/2026-11-29-shot-mode-design.md`, Plan `.../plans/2026-11-29-shot-mode.md`.
+> Die GSPro-Meldung 201 des Simulators trägt Schläger und `DistanceToTarget` (Yards). `pitrac_lm`
+> (`shot_mode.cpp`) macht daraus `putt` / `short` (Wedge unter 44 yd oder ohne Entfernung) / `full` und
+> schreibt `/tmp/jetson_lm_shot_mode.json` (ohne Simulator `connected: false`, `full`); die rohen 201 in
+> `~/.jetsonlm/player_info.log`. Entscheidung des Besitzers: der Modus hängt nur am Schlägertyp (`57e07e9`).
+> Erste Boost.Test-Tests des Projekts: `meson test -C build_jetson shot_mode`, 9 Fälle (`fe3852a`).
+> **Test** End-to-End mit Golfinator (`sp1_vision/strobe_runs/2026-11-29_shot_mode/`, `9e6761f`): Putting PT
+> → putt; Chipping I7 / PW / LW 34,4 yd → full / short / short; Long Range → full; Simulator beendet → full,
+> getrennt. Besitzer: „der Modus im Dashboard ändert sich". Kameras blieben manuell auf gain 50.
+> Final Review `709ed43`: ein toter `pitrac_lm` gilt nicht mehr als verbunden (PID in der Zustandsdatei).
+> **Offen:** ob echtes GSPro `DistanceToTarget` sendet — das Rohlog wird es zeigen.
+
+**2026-12-01 — Simulator-Anbindung für den Live-Betrieb**
+> `shot_receiver.py` wird `sim_link.py`: die Verbindung zum Simulator lebt so lange wie der Dienst, 201 →
+> Schussmodus, Heartbeat mit `LaunchMonitorBallDetected`, Neuverbindung nach 2 s; Datenbank-Schema 2 mit
+> `shots.spin_source` (gemessen / geschätzt / keiner) (`e536002`, `3211a58`). Dashboard: Live-Zustand mit
+> Latenz des letzten Schusses, geschätzter Spin als „≈" markiert, Kameras gesperrt während des
+> Live-Betriebs (`f7f01df`). Zweiter Simulator Muni Golf (`da61ee8`); der Heartbeat ging am 2026-12-04 von
+> 5 auf 2 s (`5d1cf2d`). Live-Abnahme: siehe SP1, 2026-12-04.
 
 **2026-03-14**
 
@@ -2482,5 +2888,5 @@ At the end of our session, tell me exactly what to update in my logbook.
 
 \---
 
-*Last updated: 2026-08-09 | Logbook version: 1.0 | Project: DIY Jetson Golf Launch Monitor*
+*Last updated: 2026-12-05 | Logbook version: 1.0 | Project: DIY Jetson Golf Launch Monitor*
 
