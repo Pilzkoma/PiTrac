@@ -490,3 +490,84 @@ class FindBallPairTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _consistent_pairs_one_by_one(rig, candidates1, candidates2, in_flight=False):
+    """ball_pair._consistent_pairs as it was before 2026-12-05: one
+    triangulate_point and one reprojection_error per pairing."""
+    from sp1_vision import triangulate
+    survivors, rejected_on_size, solved_behind, solved_at_all = [], 0, 0, 0
+    for u1, v1, r1 in candidates1:
+        for u2, v2, r2 in candidates2:
+            try:
+                xyz = triangulate.triangulate_point(rig, (u1, v1), (u2, v2))
+            except triangulate.TriangulationError:
+                continue
+            solved_at_all += 1
+            if xyz[2] <= 0.0:
+                solved_behind += 1
+                continue
+            if not ball_pair._in_measurement_volume(xyz, in_flight):
+                continue
+            e1, e2 = triangulate.reprojection_error(rig, xyz, (u1, v1), (u2, v2))
+            worst = max(e1, e2)
+            if worst > ball_pair.MAX_REPROJECTION_PX:
+                continue
+            error = ball_pair._radius_error(rig, xyz, r1, r2)
+            if abs(r1 / r2 - 1.0) > ball_pair.MAX_RADIUS_RATIO_ERROR:
+                rejected_on_size += 1
+                continue
+            if error > ball_pair.MAX_RADIUS_ERROR:
+                rejected_on_size += 1
+                continue
+            survivors.append((worst + ball_pair.RADIUS_ERROR_WEIGHT_PX * error, xyz,
+                              (u1, v1), (u2, v2), r1, r2, worst, error))
+    return survivors, rejected_on_size, solved_behind, solved_at_all
+
+
+class ConsistentPairsBatchedTest(unittest.TestCase):
+    """2026-12-05: _consistent_pairs triangulates every pairing in one call
+    (a rest sample spent 2/3 of its 0.3-1.2 s on the Jetson in 2800 single
+    triangulations); the answer must be the one-by-one loop's, bit for bit."""
+
+    def setUp(self):
+        self.rig = stereo_geometry.load_rig()
+
+    def candidates(self, seed):
+        rs = np.random.RandomState(seed)
+        c1, c2 = [], []
+        for xyz in ([0.0, 0.09, 0.5], [-0.12, 0.10, 0.45], [0.15, 0.08, 0.62], [0.02, -0.05, 0.40]):
+            xyz = np.array(xyz)
+            p1, p2 = project(self.rig, xyz)
+            r1 = float(self.rig.k1[0, 0] * 0.021335 / np.linalg.norm(xyz))
+            r2 = float(self.rig.k2[0, 0] * 0.021335 / np.linalg.norm(xyz))
+            c1.append((float(p1[0]) + rs.normal(0, 0.4), float(p1[1]) + rs.normal(0, 0.4), r1 * rs.uniform(0.95, 1.05)))
+            c2.append((float(p2[0]) + rs.normal(0, 0.4), float(p2[1]) + rs.normal(0, 0.4), r2 * rs.uniform(0.95, 1.05)))
+        for c in (c1, c2):
+            for _ in range(14):
+                c.append((float(rs.uniform(0, 1280)), float(rs.uniform(0, 800)), float(rs.uniform(25, 60))))
+        c2.append(c1[0])          # the same pixel in both images
+        return c1, c2
+
+    def assert_same(self, got, want):
+        self.assertEqual(got[1:], want[1:])
+        self.assertEqual(len(got[0]), len(want[0]))
+        for g, w in zip(got[0], want[0]):
+            self.assertEqual(g[0], w[0])
+            self.assertTrue(np.array_equal(g[1], w[1]))
+            self.assertEqual(g[1].dtype, w[1].dtype)
+            self.assertEqual(g[2:], w[2:])
+
+    def test_every_pairing_at_once_is_the_one_by_one_answer(self):
+        for seed in range(4):
+            c1, c2 = self.candidates(seed)
+            for in_flight in (False, True):
+                with self.subTest(seed=seed, in_flight=in_flight):
+                    want = _consistent_pairs_one_by_one(self.rig, c1, c2, in_flight)
+                    self.assertGreater(len(want[0]), 0)
+                    self.assert_same(ball_pair._consistent_pairs(self.rig, c1, c2, in_flight), want)
+
+    def test_an_empty_camera_pairs_nothing(self):
+        c1, c2 = self.candidates(0)
+        self.assertEqual(ball_pair._consistent_pairs(self.rig, c1, []), ([], 0, 0, 0))
+        self.assertEqual(ball_pair._consistent_pairs(self.rig, [], c2), ([], 0, 0, 0))

@@ -30,6 +30,7 @@ strict. Recall belongs where the pixels are, precision belongs where the
 geometry is.
 """
 
+import cv2
 import numpy as np
 
 from sp1_vision import frame_analysis, triangulate
@@ -206,51 +207,81 @@ def _consistent_pairs(rig, candidates1, candidates2, in_flight=False):
 
     Returns (survivors, rejected_on_size, solved_behind, solved_at_all).
     Each survivor is (score, xyz, uv1, uv2, r1, r2, worst_reproj, size_err).
+
+    Every pairing is triangulated, and every one inside the volume
+    reprojected, in one call (2026-12-05): one by one, a rest sample spent
+    2/3 of its 0.3-1.2 s on the Jetson rebuilding the projection matrices
+    and undistorting single points for ~2800 pairings. undistortPoints,
+    triangulatePoints and projectPoints treat each point on its own, so the
+    numbers are triangulate_point's and reprojection_error's bit for bit
+    (tests/test_ball_pair.py).
     """
     survivors = []
     rejected_on_size = 0
     solved_behind = 0
     solved_at_all = 0
-    for u1, v1, r1 in candidates1:
-        for u2, v2, r2 in candidates2:
-            try:
-                xyz = triangulate.triangulate_point(rig, (u1, v1), (u2, v2))
-            except triangulate.TriangulationError:
-                # Parallel rays: the same pixel in both images, which is what
-                # a distant background object looks like. Not an error here,
-                # just a pairing that is not the ball.
-                continue
-            solved_at_all += 1
-            if xyz[2] <= 0.0:
-                # Counted separately from the rest of the volume test
-                # because a swap rejects every shot in a session and is
-                # fixable in ten seconds - but only as a FRACTION. Roughly
-                # half of all random pairings solve behind the cameras
-                # anyway, since it only takes camera 2's circle to sit left
-                # of camera 1's, so a raw count means nothing. On the real
-                # 2026-08-10 frames it was 1391 of 2450 in a scene with no
-                # swap at all.
-                solved_behind += 1
-                continue
-            if not _in_measurement_volume(xyz, in_flight):
-                continue
-            e1, e2 = triangulate.reprojection_error(
-                rig, xyz, (u1, v1), (u2, v2))
-            worst = max(e1, e2)
-            if worst > MAX_REPROJECTION_PX:
-                continue
-            error = _radius_error(rig, xyz, r1, r2)
-            if abs(r1 / r2 - 1.0) > MAX_RADIUS_RATIO_ERROR:
-                rejected_on_size += 1
-                continue
-            if error > MAX_RADIUS_ERROR:
-                # Counted rather than dropped silently: an operator whose
-                # every candidate fails on size has a ball-sized problem
-                # (wrong ball, wrong distance) and should hear about it.
-                rejected_on_size += 1
-                continue
-            survivors.append((worst + RADIUS_ERROR_WEIGHT_PX * error, xyz,
-                              (u1, v1), (u2, v2), r1, r2, worst, error))
+    if not candidates1 or not candidates2:
+        return survivors, rejected_on_size, solved_behind, solved_at_all
+    n1, n2 = len(candidates1), len(candidates2)
+    i1 = np.repeat(np.arange(n1), n2)
+    i2 = np.tile(np.arange(n2), n1)
+    und1 = cv2.undistortPoints(np.array([[[float(u), float(v)]] for u, v, _ in candidates1], np.float64),
+                               rig.k1, rig.d1).reshape(-1, 2)
+    und2 = cv2.undistortPoints(np.array([[[float(u), float(v)]] for u, v, _ in candidates2], np.float64),
+                               rig.k2, rig.d2).reshape(-1, 2)
+    p1, p2 = rig.projection_matrices()
+    homogeneous = cv2.triangulatePoints(p1, p2, np.ascontiguousarray(und1[i1].T),
+                                        np.ascontiguousarray(und2[i2].T))
+    inside = []                     # (k, xyz) of the pairings inside the volume
+    for k in range(n1 * n2):
+        w = homogeneous[3, k]
+        if not np.isfinite(w) or abs(w) < 1e-12:
+            # Parallel rays: the same pixel in both images, which is what
+            # a distant background object looks like. Not an error here,
+            # just a pairing that is not the ball.
+            continue
+        xyz = (homogeneous[:3, k] / w).astype(np.float64)
+        solved_at_all += 1
+        if xyz[2] <= 0.0:
+            # Counted separately from the rest of the volume test
+            # because a swap rejects every shot in a session and is
+            # fixable in ten seconds - but only as a FRACTION. Roughly
+            # half of all random pairings solve behind the cameras
+            # anyway, since it only takes camera 2's circle to sit left
+            # of camera 1's, so a raw count means nothing. On the real
+            # 2026-08-10 frames it was 1391 of 2450 in a scene with no
+            # swap at all.
+            solved_behind += 1
+            continue
+        if _in_measurement_volume(xyz, in_flight):
+            inside.append((k, xyz))
+    if not inside:
+        return survivors, rejected_on_size, solved_behind, solved_at_all
+    pts = np.array([xyz for _, xyz in inside], np.float64).reshape(-1, 1, 3)
+    zero = np.zeros(3)
+    proj1, _ = cv2.projectPoints(pts, zero, zero, rig.k1, rig.d1)
+    rvec, _ = cv2.Rodrigues(rig.r)
+    proj2, _ = cv2.projectPoints(pts, rvec, rig.t_m, rig.k2, rig.d2)
+    for j, (k, xyz) in enumerate(inside):
+        u1, v1, r1 = candidates1[i1[k]]
+        u2, v2, r2 = candidates2[i2[k]]
+        e1 = float(np.linalg.norm(proj1[j].reshape(2) - np.asarray((u1, v1), dtype=np.float64)))
+        e2 = float(np.linalg.norm(proj2[j].reshape(2) - np.asarray((u2, v2), dtype=np.float64)))
+        worst = max(e1, e2)
+        if worst > MAX_REPROJECTION_PX:
+            continue
+        error = _radius_error(rig, xyz, r1, r2)
+        if abs(r1 / r2 - 1.0) > MAX_RADIUS_RATIO_ERROR:
+            rejected_on_size += 1
+            continue
+        if error > MAX_RADIUS_ERROR:
+            # Counted rather than dropped silently: an operator whose
+            # every candidate fails on size has a ball-sized problem
+            # (wrong ball, wrong distance) and should hear about it.
+            rejected_on_size += 1
+            continue
+        survivors.append((worst + RADIUS_ERROR_WEIGHT_PX * error, xyz,
+                          (u1, v1), (u2, v2), r1, r2, worst, error))
     return survivors, rejected_on_size, solved_behind, solved_at_all
 
 
