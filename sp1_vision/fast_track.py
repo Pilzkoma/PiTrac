@@ -9,7 +9,7 @@
 
 import numpy as np
 
-from sp1_vision import ball_pair, ball_track, frame_analysis, rest_ball, shot_times, strobe_event
+from sp1_vision import ball_pair, ball_track, frame_analysis, native_lib, rest_ball, shot_times, strobe_event
 from sp1_vision import triangulate
 
 CAP_S = {"putt": 0.30, "short": 0.25, "full": 0.25}       # tracking ends this long after the candidate
@@ -146,18 +146,28 @@ class CropReference(object):
         x0, y0, x1, y1 = box
         a = self.a[y0:y1, x0:x1]
         b = self.b[y0:y1, x0:x1]
-        f = img[y0:y1, x0:x1].astype(np.float32)
+        f8 = img[y0:y1, x0:x1]
+        f = f8.astype(np.float32)
         aa, ab, bb = (self._box_sum(ii, box) for ii in self._integrals())
         inv = np.linalg.pinv(np.array([[aa, ab], [ab, bb]], dtype=np.float64))
         fr = f.ravel()
         ca, cb = inv @ np.array([float(fr @ a.ravel()), float(fr @ b.ravel())])
-        d = f - np.float32(ca) * a
-        d -= np.float32(cb) * b
-        np.maximum(d, 0, out=d)
-        top = max(float(np.percentile(d[::2, ::2], 99.9)), strobe_event.POSITIVE_MIN_TOP)
-        d *= np.float32(220.0 / top)
-        np.minimum(d, 255, out=d)
-        return d.astype(np.uint8)
+        got = native_lib.positive(f8, a, b, ca, cb, strobe_event.POSITIVE_MIN_TOP)
+        return got if got is not None else _scaled_positive(f, a, b, ca, cb)
+
+
+def _scaled_positive(f, a, b, ca, cb):
+    """f - (ca a + cb b) clipped at 0, scaled to 220 at the 99.9th percentile
+    of every second pixel (at least POSITIVE_MIN_TOP), uint8. native_lib's
+    positive is this, compiled and bit for bit (2026-12-05: it was 60 % of a
+    crop on the Jetson)."""
+    d = f - np.float32(ca) * a
+    d -= np.float32(cb) * b
+    np.maximum(d, 0, out=d)
+    top = max(float(np.percentile(d[::2, ::2], 99.9)), strobe_event.POSITIVE_MIN_TOP)
+    d *= np.float32(220.0 / top)
+    np.minimum(d, 255, out=d)
+    return d.astype(np.uint8)
 
 
 def crop_candidates(ref, img, box, low, high):

@@ -11,7 +11,7 @@ none refuses differently; the other four jump by up to 1.0 px because the
 Python fit itself is discontinuous in its seed (a 1e-9 px nudge moves it by
 p95 0.45 px, max 1.6 px, and flips 3 refusals) and the native seed differs
 from Python's by ~1e-9 px (tests/test_cone_native.py). Python stays the
-reference and the fallback: without the built library (sp1_vision/native/build.sh), with
+reference and the fallback: without the built library (native_lib), with
 constants that differ from the modules', or on an OpenCV error,
 refine_ball_cone is sphere_fit's.
 """
@@ -22,10 +22,8 @@ import os
 import numpy as np
 
 from sp1_vision import frame_analysis as fa
+from sp1_vision import native_lib
 from sp1_vision import sphere_fit
-
-LIB_PATH = os.environ.get("JLM_CONE_LIB", os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                       "native", "libjlm_cone.so"))
 
 # the compiled constants, in jlm_constants' order: (module, name)
 CONSTANTS = ((fa, "REFINE_RADIAL_BAND"), (fa, "REFINE_MIN_EDGE_POINTS"), (fa, "REFINE_MAX_DRIFT"),
@@ -40,23 +38,8 @@ _DBL3 = ctypes.c_double * 3
 
 
 def _load():
-    if not os.path.exists(LIB_PATH):
-        return None
-    try:
-        lib = ctypes.CDLL(LIB_PATH)
-    except OSError:
-        return None
-    u8p, dp = ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_double)
-    i, d = ctypes.c_int, ctypes.c_double
-    lib.jlm_refine_ball.argtypes = [u8p, i, i, i, d, d, d, dp]
-    lib.jlm_refine_ball.restype = i
-    lib.jlm_cone_passes.argtypes = [u8p, i, i, i, d, d, d, d, d, d, dp, dp, i, dp]
-    lib.jlm_cone_passes.restype = i
-    lib.jlm_limb_pixels.argtypes = [u8p, i, i, i, d, d, dp, d, dp, dp, i, dp, i]
-    lib.jlm_limb_pixels.restype = i
-    lib.jlm_constants.argtypes = [dp, i]
-    lib.jlm_constants.restype = i
-    return lib if _constants_of(lib) == _module_constants() else None
+    lib = native_lib.lib()
+    return lib if lib is not None and _constants_of(lib) == _module_constants() else None
 
 
 def _constants_of(lib):
@@ -81,11 +64,12 @@ def available():
 
 def describe():
     """Which cone fit runs, for the service log."""
+    path = native_lib.LIB_PATH
     if _lib() is not None:
-        return "native (%s)" % LIB_PATH
-    if not os.path.exists(LIB_PATH):
-        return "python (%s not built: sp1_vision/native/build.sh)" % LIB_PATH
-    return "python (%s did not load or its constants differ from the modules')" % LIB_PATH
+        return "native (%s)" % path
+    if not os.path.exists(path):
+        return "python (%s not built: sp1_vision/native/build.sh)" % path
+    return "python (%s did not load or its constants differ from the modules')" % path
 
 
 def constants_match():
