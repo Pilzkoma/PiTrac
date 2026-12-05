@@ -2708,6 +2708,16 @@ BallPhysics C# to GDScript, validating GPU can handle simultaneous vision pipeli
 > Live-Betriebs (`f7f01df`). Zweiter Simulator Muni Golf (`da61ee8`); der Heartbeat ging am 2026-12-04 von
 > 5 auf 2 s (`5d1cf2d`). Live-Abnahme: siehe SP1, 2026-12-04.
 
+**2026-12-05 — Option „Schlag während Animation"**
+> Spec `docs/superpowers/specs/2026-12-05-shots-during-animation-design.md`, Branch `schlag-waehrend-animation`
+> (von `fast-live`). Golfinator schickt seit 2026-12-05 `AcceptsShots` in jeder 201 (wahr, solange ein Schuss
+> gespielt würde, auch während der Ball noch rollt) und spielt einen Schuss in die Animation hinein von derselben
+> Stelle. Neue Pille im Dashboard, gespeichert in `~/.jetsonlm/settings.json`, Standard aus (= wie bisher). An:
+> bereit = `AcceptsShots`, der Live-Dienst sucht den nächsten Ball weiter erst 3 s nach dem eigenen Schuss, die
+> Schlagerkennung ist dann aber sofort scharf, ohne auf `BallReady` zu warten. Muni und GSPro (ohne den Schlüssel)
+> unverändert. Tests unter Windows grün (Dashboard-API braucht Flask: auf dem Jetson).
+> **Offen:** Live-Test mit dem Besitzer, Merge-Entscheidung.
+
 **2026-03-14**
 
 > Architecture designed at high level. Depends on SP1 for real data.

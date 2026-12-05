@@ -240,6 +240,13 @@ nothing sent during 2 min of ball handling. Compiled hot paths since
 2026-12-04/05 in `sp1_vision/native/` (not yet measured live). Open: hard
 putts rejected by the centre check, SIGTERM hangs the service (90 s), live
 latency above the replay's. Record in LOGBOOK.md, SP1 2026-11-30 to 12-05.
+Option "Schlag während Animation" (2026-12-05, branch
+`schlag-waehrend-animation`, `docs/superpowers/specs/2026-12-05-shots-during-animation-design.md`):
+a dashboard pill, saved in `~/.jetsonlm/settings.json` (`sp4_gspro/lm_settings.py`,
+off by default). On, with a simulator that sends Golfinator's `AcceptsShots`, the
+ready rule follows that key (also while the simulator's ball moves) and the live
+service arms 3 s after its own shot without waiting for BallReady; Muni and GSPro
+keep the old rules.
 The thesis built on this repo treats the UE simulator (Golfinator) as a
 side matter: the launch monitor works with other simulators too.
 

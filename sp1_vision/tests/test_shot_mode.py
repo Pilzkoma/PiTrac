@@ -80,6 +80,18 @@ class ReadShotMode(unittest.TestCase):
         self.assertIs(m["ready"], True)
         self.assertEqual(m["surface"], "Fairway")
 
+    def test_ready_while_busy_is_read_only_with_ready(self):
+        # docs/superpowers/specs/2026-12-05-shots-during-animation-design.md
+        base = {"connected": True, "club": "PT", "mode": "putt", "received_at": "2026-11-29T12:00:00Z"}
+        self._write(json.dumps(dict(base, ready=True, ready_while_busy=True)))
+        self.assertIs(shot_mode.read_shot_mode(self.path, now=T0)["ready_while_busy"], True)
+        self._write(json.dumps(dict(base, ready=False, ready_while_busy=True)))
+        self.assertIs(shot_mode.read_shot_mode(self.path, now=T0)["ready_while_busy"], False)
+        self._write(json.dumps(dict(base, ready=True)))                 # an older sim_link
+        self.assertIs(shot_mode.read_shot_mode(self.path, now=T0)["ready_while_busy"], False)
+        self.assertIs(shot_mode.read_shot_mode(os.path.join(self.dir, "none.json"),
+                                               now=T0)["ready_while_busy"], False)
+
     def test_not_ready_when_disconnected(self):
         self._write(json.dumps({"connected": False, "club": "PW", "mode": "full", "ready": True,
                                 "received_at": "2026-11-29T12:00:00Z"}))

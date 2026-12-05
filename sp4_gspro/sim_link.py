@@ -42,6 +42,7 @@ import threading
 import time
 from typing import Optional
 
+import lm_settings
 import sim_protocol as sp
 from ball_physics import compute_flight
 from shot_db import ShotDB
@@ -56,6 +57,7 @@ TCP_TIMEOUT = 5.0
 RECONNECT_S = 2.0
 HEARTBEAT_S = 2.0          # well inside a simulator's status timeout (Golfinator: 5.0 s)
 CONNECT_TIMEOUT_S = 2.0
+SETTINGS_POLL_S = 1.0      # the dashboard's settings (lm_settings) are read this often
 
 
 def now_iso():
@@ -91,12 +93,17 @@ class SimLink:
 
     def __init__(self, ip, port, state_path=DEFAULT_STATE_PATH, raw_log=DEFAULT_RAW_LOG,
                  now=time.monotonic, reconnect_s=RECONNECT_S, heartbeat_s=HEARTBEAT_S,
-                 tcp_timeout=TCP_TIMEOUT):
+                 tcp_timeout=TCP_TIMEOUT, settings_path=lm_settings.DEFAULT_PATH,
+                 settings_poll_s=SETTINGS_POLL_S):
         self.ip, self.port = ip, port
         self.state_path, self.raw_log = state_path, raw_log
         self.now = now
         self.reconnect_s, self.heartbeat_s, self.tcp_timeout = reconnect_s, heartbeat_s, tcp_timeout
+        self.settings_path = settings_path
+        self.settings_poll_s = settings_poll_s
+        self._settings_due = 0.0
         self.rule = sp.ReadyRule()
+        self._apply_settings(self.now())
         self.info = None
         self.ball_detected = False
         self.shot_number = 0
@@ -106,6 +113,7 @@ class SimLink:
         self._replies = []                      # codes other than 201 since the last shot
         self._hb_due = 0.0
         self._last_ready = None
+        self._last_busy = None
         self._dirty = False
         self._stop = threading.Event()
         self._thread = None
@@ -156,13 +164,26 @@ class SimLink:
             return self._replies.pop(0)
 
     # -- internals -------------------------------------------------------
+    def _apply_settings(self, t):
+        """The dashboard's settings (lm_settings), read every settings_poll_s:
+        "Schlag waehrend der Animation" switches the ready rule at once."""
+        if t < self._settings_due:
+            return
+        self._settings_due = t + self.settings_poll_s
+        on = lm_settings.read_settings(self.settings_path)["shots_during_animation"]
+        if on != self.rule.accept_while_busy:
+            print("[SimLink] Schlag waehrend der Animation: %s" % ("an" if on else "aus"), flush=True)
+            self.rule.accept_while_busy = on
+
     def _write_state(self, connected):
         """The state file; a failed write (Windows: a reader holds the file
         during the rename) is retried from the loop's tick, never lost."""
-        ready = self.rule.ready(self.now())
-        self._last_ready = ready
+        t = self.now()
+        ready = self.rule.ready(t)
+        busy = self.rule.ready_while_busy(t)
+        self._last_ready, self._last_busy = ready, busy
         self._dirty = not sp.write_state(self.state_path, connected, self.info, ready,
-                                         now_iso(), os.getpid())
+                                         now_iso(), os.getpid(), ready_while_busy=busy)
 
     def _send(self, payload):
         sock = self._sock
@@ -265,8 +286,10 @@ class SimLink:
             if self._sock is not None and t >= self._hb_due:
                 self._send(heartbeat_payload(self.shot_number, self.ball_detected))
                 self._hb_due = t + self.heartbeat_s
-            if self._sock is not None and self.rule.ready(t) != self._last_ready:
-                self._write_state(True)            # the 200 fallback came due
+            self._apply_settings(t)
+            if self._sock is not None and (self.rule.ready(t) != self._last_ready
+                                           or self.rule.ready_while_busy(t) != self._last_busy):
+                self._write_state(True)            # the 200 fallback came due, or the setting changed
 
 
 # ---------------------------------------------------------------------------

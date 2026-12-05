@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 
+import lm_settings
 import shot_db
 import sim_link
 import sim_protocol as sp
@@ -22,6 +23,8 @@ from shot_db import ShotDB
 
 MUNI_201 = ('{"Code":201,"Message":"Muni Golf Player Information","Player":'
             '{"Handed":"RH","Club":"PW","Surface":"Fairway","DistanceToTarget":31}}')
+ROLLING_201 = ('{"Code":201,"Message":"Golfinator Player Information","Player":{"Handed":"RH",'
+               '"Club":"PT","DistanceToTarget":5.2,"BallReady":false,"AcceptsShots":true}}')
 BALL = {"Speed": 10.36, "VLA": 33.0, "HLA": 1.2, "TotalSpin": 1064.9, "SpinAxis": 0.0,
         "BackSpin": 1064.9, "SideSpin": 0.0}
 
@@ -109,8 +112,10 @@ class LinkTest(unittest.TestCase):
         self.state = os.path.join(self.dir, "state.json")
         self.log = os.path.join(self.dir, "player_info.log")
         self.sim = FakeSim()
+        self.settings = os.path.join(self.dir, "settings.json")
         self.link = sim_link.SimLink("127.0.0.1", self.sim.port, state_path=self.state,
-                                     raw_log=self.log, reconnect_s=0.2, heartbeat_s=0.5)
+                                     raw_log=self.log, reconnect_s=0.2, heartbeat_s=0.5,
+                                     settings_path=self.settings, settings_poll_s=0.1)
         self.link.start()
         self.assertTrue(self.sim.connected.wait(5))
 
@@ -160,6 +165,18 @@ class LinkTest(unittest.TestCase):
         self.assertLess(time.time() - t0, 0.4)
         self.assertTrue(self.sim.heartbeats()[-1]["ShotDataOptions"]["LaunchMonitorBallDetected"])
 
+    def test_shots_during_animation_setting(self):
+        # docs/superpowers/specs/2026-12-05-shots-during-animation-design.md
+        self.sim.send(ROLLING_201)
+        self.assertTrue(wait_for(lambda: self.read_state().get("club") == "PT"))
+        self.assertIs(self.read_state()["ready"], False)       # off: waits for BallReady
+        lm_settings.write_settings({"shots_during_animation": True}, self.settings)
+        self.assertTrue(wait_for(lambda: self.read_state().get("ready") is True))
+        self.assertIs(self.read_state()["ready_while_busy"], True)
+        lm_settings.write_settings({"shots_during_animation": False}, self.settings)
+        self.assertTrue(wait_for(lambda: self.read_state().get("ready") is False))
+        self.assertIs(self.read_state()["ready_while_busy"], False)
+
     def test_disconnect_marks_state(self):
         self.sim.send(MUNI_201)
         self.assertTrue(wait_for(lambda: self.read_state().get("ready") is True))
@@ -180,7 +197,8 @@ class NoSimulator(unittest.TestCase):
         port = s.getsockname()[1]
         s.close()                                            # nothing listens there
         link = sim_link.SimLink("127.0.0.1", port, state_path=os.path.join(d, "s.json"),
-                                raw_log=os.path.join(d, "l.log"), reconnect_s=0.2)
+                                raw_log=os.path.join(d, "l.log"), reconnect_s=0.2,
+                                settings_path=os.path.join(d, "settings.json"))
         link.start()
         try:
             t0 = time.time()

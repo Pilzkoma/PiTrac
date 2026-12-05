@@ -10,7 +10,10 @@ next shot, which arms the launch monitor.
 
 Muni Golf sends `{"Code":201,"Message":"Muni Golf Player Information",
 "Player":{"Handed","Club","Surface","DistanceToTarget":<int>}}` whenever the
-next shot is set up; Golfinator adds `"BallReady": true` for that moment.
+next shot is set up; Golfinator adds `"BallReady": true` for that moment and,
+since 2026-12-05, `"AcceptsShots"` (a shot sent now would be played, also while
+its ball still moves) - used only with the dashboard setting "Schlag waehrend
+der Animation" (lm_settings.py, docs/superpowers/specs/2026-12-05-shots-during-animation-design.md).
 """
 
 import collections
@@ -23,7 +26,8 @@ READY_AFTER_S = 8.0
 RAW_LOG_CAP_BYTES = 1 << 20
 WEDGES = ("PW", "GW", "SW", "LW")
 
-PlayerInfo = collections.namedtuple("PlayerInfo", "handed club distance_yd surface ball_ready")
+PlayerInfo = collections.namedtuple("PlayerInfo", "handed club distance_yd surface ball_ready accepts_shots",
+                                    defaults=(None,))
 
 
 def split_objects(text):
@@ -90,10 +94,12 @@ def parse_object(obj_text):
     if code == 201:
         p = obj.get("Player") if isinstance(obj.get("Player"), dict) else {}
         br = p.get("BallReady")
+        acc = p.get("AcceptsShots")
         return {"code": 201, "info": PlayerInfo(
             _text(p.get("Handed")), _text(p.get("Club")), _distance(p.get("DistanceToTarget")),
             p.get("Surface") if isinstance(p.get("Surface"), str) else None,
-            br if isinstance(br, bool) else None)}
+            br if isinstance(br, bool) else None,
+            acc if isinstance(acc, bool) else None)}
     if code == 200:
         return {"code": 200}
     return {"code": code, "message": _text(obj.get("Message"))}
@@ -121,16 +127,21 @@ class ReadyRule:
     """When the simulator is ready for the next shot (spec "Simulator ready"):
     a 201 with BallReady true; on a connection that never sent a BallReady
     key, every 201 (Muni: "next shot set up"); READY_AFTER_S after a 200 when
-    no 201 followed. Not ready after a shot is sent or on disconnect."""
+    no 201 followed. Not ready after a shot is sent or on disconnect.
 
-    def __init__(self, ready_after_s=READY_AFTER_S):
+    accept_while_busy (the dashboard setting "Schlag waehrend der Animation",
+    off by default): once this connection sent an AcceptsShots key, ready is
+    exactly its last value - true also while the simulator's ball still moves,
+    false in its menus - and not ready from a sent shot until the next 201. A
+    simulator without the key (Muni, GSPro) keeps the rules above."""
+
+    def __init__(self, ready_after_s=READY_AFTER_S, accept_while_busy=False):
         self.ready_after_s = ready_after_s
+        self.accept_while_busy = accept_while_busy
         self.on_disconnect()
 
     def on_connect(self, now):
-        self._key_seen = False
-        self._ready = False
-        self._t200 = None
+        self.on_disconnect()
 
     def on_201(self, info, now):
         self._t200 = None
@@ -139,28 +150,49 @@ class ReadyRule:
             self._ready = bool(info.ball_ready)
         elif not self._key_seen:
             self._ready = True
+        if info.accepts_shots is not None:
+            self._accepts_seen = True
+            self._accepts = bool(info.accepts_shots)
 
     def on_200(self, now):
         self._t200 = now
 
     def on_shot_sent(self, now):
         self._ready = False
+        self._accepts = False
         self._t200 = None
 
     def on_disconnect(self):
         self._key_seen = False
         self._ready = False
         self._t200 = None
+        self._accepts_seen = False
+        self._accepts = False
 
-    def ready(self, now):
+    def _ball_ready(self, now):
         if self._ready:
             return True
         return self._t200 is not None and now - self._t200 >= self.ready_after_s
 
+    def uses_accepts_shots(self):
+        """The setting is on and this connection sent the key: AcceptsShots decides."""
+        return bool(self.accept_while_busy and self._accepts_seen)
 
-def write_state(path, connected, info, ready, received_at_iso, pid):
+    def ready(self, now):
+        if self.uses_accepts_shots():
+            return self._accepts
+        return self._ball_ready(now)
+
+    def ready_while_busy(self, now):
+        """Ready only through AcceptsShots: the simulator's ball may still move.
+        The live service then waits its SEARCH_AFTER_SHOT_S after its own shot."""
+        return self.ready(now) and self.uses_accepts_shots() and not self._ball_ready(now)
+
+
+def write_state(path, connected, info, ready, received_at_iso, pid, ready_while_busy=False):
     """The state file, atomically (tmp + rename); False when it cannot be
-    written. Disconnected: mode full, not ready."""
+    written. Disconnected: mode full, not ready. ready_while_busy: ready only
+    through AcceptsShots (ReadyRule.ready_while_busy)."""
     club = info.club if info else None
     dist = info.distance_yd if info else None
     if connected:
@@ -170,6 +202,7 @@ def write_state(path, connected, info, ready, received_at_iso, pid):
     state = {"connected": bool(connected), "handed": info.handed if info else None,
              "club": club, "distance_yd": dist, "surface": info.surface if info else None,
              "mode": mode, "mode_reason": reason, "ready": bool(connected and ready),
+             "ready_while_busy": bool(connected and ready and ready_while_busy),
              "received_at": received_at_iso, "pid": pid}
     tmp = path + ".tmp"
     try:

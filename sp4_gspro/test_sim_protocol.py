@@ -19,8 +19,8 @@ MUNI_201 = ('{"Code":201,"Message":"Muni Golf Player Information","Player":'
             '{"Handed":"RH","Club":"PW","Surface":"Fairway","DistanceToTarget":31}}')
 
 
-def info(handed="RH", club="SW", d=31.5, surface=None, ready=None):
-    return sp.PlayerInfo(handed, club, d, surface, ready)
+def info(handed="RH", club="SW", d=31.5, surface=None, ready=None, accepts=None):
+    return sp.PlayerInfo(handed, club, d, surface, ready, accepts)
 
 
 def parse_one(text):
@@ -114,6 +114,16 @@ class Parsing(unittest.TestCase):
     def test_ball_ready_key(self):
         (ev,) = parse_one('{"Code":201,"Player":{"Handed":"RH","Club":"PT","BallReady":true}}')
         self.assertIs(ev["info"].ball_ready, True)
+        self.assertIsNone(ev["info"].accepts_shots)
+
+    def test_accepts_shots_key(self):
+        # Golfinator since 2026-12-05: AcceptsShots after BallReady
+        (ev,) = parse_one('{"Code":201,"Player":{"Handed":"RH","Club":"PT","DistanceToTarget":5.2,'
+                          '"BallReady":false,"AcceptsShots":true}}')
+        self.assertIs(ev["info"].ball_ready, False)
+        self.assertIs(ev["info"].accepts_shots, True)
+        (ev,) = parse_one('{"Code":201,"Player":{"Club":"PT","AcceptsShots":"yes"}}')
+        self.assertIsNone(ev["info"].accepts_shots)
 
 
 class Ready(unittest.TestCase):
@@ -164,6 +174,74 @@ class Ready(unittest.TestCase):
         self.assertTrue(r.ready(3.0))
 
 
+class ShotsDuringAnimation(unittest.TestCase):
+    """The dashboard setting "Schlag waehrend der Animation"
+    (docs/superpowers/specs/2026-12-05-shots-during-animation-design.md)."""
+
+    def test_off_keeps_ball_ready(self):
+        r = sp.ReadyRule()
+        r.on_connect(0.0)
+        r.on_201(info(ready=False, accepts=True), 1.0)   # the ball still rolls
+        self.assertFalse(r.ready(1.0))
+        self.assertFalse(r.ready_while_busy(1.0))
+        r.on_201(info(ready=True, accepts=True), 2.0)
+        self.assertTrue(r.ready(2.0))
+        self.assertFalse(r.ready_while_busy(2.0))
+
+    def test_on_ready_while_the_ball_moves(self):
+        r = sp.ReadyRule(accept_while_busy=True)
+        r.on_connect(0.0)
+        r.on_201(info(ready=True, accepts=True), 1.0)
+        self.assertTrue(r.ready(1.0))
+        self.assertFalse(r.ready_while_busy(1.0))         # the next ball lies ready
+        r.on_shot_sent(2.0)
+        self.assertFalse(r.ready(2.0))                   # until the simulator answers again
+        r.on_200(2.1)
+        self.assertFalse(r.ready(20.0))                  # no 200 fallback with the key
+        r.on_201(info(ready=False, accepts=True), 2.2)   # its launch
+        self.assertTrue(r.ready(2.2))
+        self.assertTrue(r.ready_while_busy(2.2))
+        r.on_201(info(ready=True, accepts=True), 9.0)    # back at the address
+        self.assertTrue(r.ready(9.0))
+        self.assertFalse(r.ready_while_busy(9.0))
+
+    def test_on_not_ready_in_the_menus(self):
+        r = sp.ReadyRule(accept_while_busy=True)
+        r.on_connect(0.0)
+        r.on_201(info(ready=True, accepts=False), 1.0)   # main menu over a ball at its address
+        self.assertFalse(r.ready(1.0))
+        self.assertFalse(r.ready_while_busy(1.0))
+        r.on_201(info(ready=True), 2.0)                  # a 201 without the key keeps the last value
+        self.assertFalse(r.ready(2.0))
+
+    def test_on_without_the_key_keeps_the_old_rules(self):
+        # Muni, GSPro: never an AcceptsShots key
+        r = sp.ReadyRule(accept_while_busy=True)
+        r.on_connect(0.0)
+        r.on_201(info(), 1.0)
+        self.assertTrue(r.ready(1.0))
+        self.assertFalse(r.ready_while_busy(1.0))
+        r.on_shot_sent(2.0)
+        r.on_200(2.0)
+        self.assertFalse(r.ready(9.9))
+        self.assertTrue(r.ready(10.1))
+        self.assertFalse(r.ready_while_busy(10.1))
+
+    def test_switching_and_reconnecting(self):
+        r = sp.ReadyRule()
+        r.on_connect(0.0)
+        r.on_201(info(ready=False, accepts=True), 1.0)
+        self.assertFalse(r.ready(1.0))
+        r.accept_while_busy = True                       # switched on the dashboard
+        self.assertTrue(r.ready(1.0))
+        self.assertTrue(r.ready_while_busy(1.0))
+        r.on_disconnect()
+        r.on_connect(2.0)
+        r.on_201(info(), 3.0)                            # a new connection without the key
+        self.assertFalse(r.uses_accepts_shots())
+        self.assertTrue(r.ready(3.0))
+
+
 class StateFile(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -180,6 +258,7 @@ class StateFile(unittest.TestCase):
         self.assertEqual(st, {"connected": True, "handed": "RH", "club": "SW", "distance_yd": 31.5,
                               "surface": "Fairway", "mode": "short",
                               "mode_reason": "SW at 31.5 yd -> short", "ready": True,
+                              "ready_while_busy": False,
                               "received_at": "2026-11-29T12:00:00Z", "pid": 4242})
         self.assertFalse(os.path.exists(self.path + ".tmp"))
         self.assertTrue(sp.write_state(self.path, False, info(), True, "2026-11-29T12:01:00Z", 4242))
@@ -188,6 +267,14 @@ class StateFile(unittest.TestCase):
         self.assertEqual(st["mode_reason"], "simulator disconnected -> full")
         sp.write_state(self.path, True, info(club="PW", d=None), False, "t", 1)
         self.assertIsNone(self.read()["distance_yd"])
+
+    def test_ready_while_busy_only_when_ready_and_connected(self):
+        sp.write_state(self.path, True, info(), True, "t", 1, ready_while_busy=True)
+        self.assertIs(self.read()["ready_while_busy"], True)
+        sp.write_state(self.path, True, info(), False, "t", 1, ready_while_busy=True)
+        self.assertIs(self.read()["ready_while_busy"], False)
+        sp.write_state(self.path, False, info(), True, "t", 1, ready_while_busy=True)
+        self.assertIs(self.read()["ready_while_busy"], False)
 
     def test_no_info_yet(self):
         self.assertTrue(sp.write_state(self.path, True, None, False, "t", 1))

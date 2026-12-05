@@ -18,7 +18,7 @@ DEFAULT_PATH = "/tmp/jetson_lm_shot_mode.json"
 MODES = ("putt", "short", "full")
 NO_INFO = "keine Info vom Simulator -> Vollschwung"
 _KEYS = ("connected", "handed", "club", "distance_yd", "surface", "mode", "mode_reason", "ready",
-         "received_at")
+         "ready_while_busy", "received_at")
 PROC_ROOT = "/proc"
 DEAD_WRITER = "Simulator-Verbindung läuft nicht mehr -> Vollschwung"
 
@@ -48,7 +48,7 @@ def read_shot_mode(path=DEFAULT_PATH, now=None, proc_root=PROC_ROOT):
     simulator gave another of MODES and the writer is still running."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = dict((k, None) for k in _KEYS)
-    out.update(age_s=None, ready=False)
+    out.update(age_s=None, ready=False, ready_while_busy=False)
     try:
         with open(path) as fh:
             state = json.load(fh)
@@ -72,4 +72,7 @@ def read_shot_mode(path=DEFAULT_PATH, now=None, proc_root=PROC_ROOT):
     else:
         out["source"] = "simulator"
     out["ready"] = out["source"] == "simulator" and state.get("ready") is True
+    # ready only through the simulator's AcceptsShots ("Schlag waehrend der Animation"):
+    # its ball may still move, so the live service keeps its pause after its own shot
+    out["ready_while_busy"] = out["ready"] and state.get("ready_while_busy") is True
     return out

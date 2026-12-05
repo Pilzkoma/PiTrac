@@ -36,6 +36,7 @@ except ImportError:
 
 import dashboard_stats as stats
 import live_state
+import lm_settings
 import look
 import system_control
 from shot_db import ShotDB
@@ -96,6 +97,9 @@ STATS_HTML = r"""
   select.bare option { background: #1b231d; color: var(--cream); }
   .exports { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
   .exports a.pill { text-decoration: none; }
+  #busy-shots { cursor: pointer; }
+  #busy-shots[hidden] { display: none; }
+  #busy-shots.on { background: var(--gold-tint); border-color: var(--gold); color: var(--gold); }
   .exports a.pill:hover { color: var(--cream); }
 
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin: 20px 0;
@@ -162,6 +166,8 @@ STATS_HTML = r"""
     <h1 class="title">Statistik <i id="period-title">&nbsp;</i></h1>
     <span class="pill" id="shot-mode" title="Schlagmodus vom Simulator">Schlagmodus …</span>
     <span class="pill" id="live-state" title="Live-Betrieb">Live …</span>
+    <button type="button" class="pill" id="busy-shots" hidden
+            title="An: der Launch Monitor nimmt einen neuen Schlag an, während der Ball im Simulator noch fliegt oder rollt (Golfinator ab 2026-12-05). Aus: er wartet, bis der nächste Ball bereitliegt.">Schlag während Animation …</button>
     <div class="exports">
       <a class="pill" id="csv-shots" href="/api/export/all_shots" download>{{ download_icon|safe }}Schüsse · CSV</a>
       <a class="pill" id="csv-clubs" href="/api/export/club_averages" download>{{ download_icon|safe }}Durchschnitte · CSV</a></div>
@@ -494,11 +500,40 @@ async function loadLive() {
   } catch (e) { /* the stats page stays usable without it */ }
 }
 
+// "Schlag waehrend der Animation" (lm_settings.py): arm on the simulator's
+// AcceptsShots instead of waiting for BallReady. Off by default.
+function showBusyShots(s) {
+  const b = document.getElementById('busy-shots');
+  const on = !!s.shots_during_animation;
+  b.textContent = 'Schlag während Animation: ' + (on ? 'an' : 'aus');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.hidden = false;
+}
+async function loadSettings() {
+  try { showBusyShots(await (await fetch('/api/settings')).json()); } catch (e) { /* stays hidden */ }
+}
+document.getElementById('busy-shots').onclick = async () => {
+  const b = document.getElementById('busy-shots');
+  const want = b.getAttribute('aria-pressed') !== 'true';
+  b.disabled = true;
+  try {
+    const r = await fetch('/api/settings', {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-JetsonLM': '1'},
+      body: JSON.stringify({shots_during_animation: want})});
+    const s = await r.json();
+    showBusyShots(s);
+    if (!r.ok) b.title = 'Nicht gespeichert: ' + (s.error || r.status);
+  } catch (e) { /* the next load shows what is in force */ }
+  b.disabled = false;
+};
+
 // New shots appear on their own while the page is visible.
 load(true);
 loadMode();
 loadLive();
-setInterval(() => { if (!document.hidden) { load(false); loadMode(); loadLive(); } }, 5000);
+loadSettings();
+setInterval(() => { if (!document.hidden) { load(false); loadMode(); loadLive(); loadSettings(); } }, 5000);
 </script>
 {{ header_script|safe }}
 </body>
@@ -670,6 +705,29 @@ def api_live():
     """The live service's state (sp1_vision/live_shots.py), offline when it is
     not running (live shots design 2026-11-30)."""
     return jsonify(live_state.read_live_state())
+
+
+SETTINGS_PATH = lm_settings.DEFAULT_PATH
+
+
+@app.route("/api/settings", methods=["GET", "POST"])
+def api_settings():
+    """The launch monitor's own settings (lm_settings.py); a POST changes the
+    keys it names (header X-JetsonLM, like the power-off) and sim_link takes
+    them up within a second."""
+    if request.method == "GET":
+        return jsonify(lm_settings.read_settings(SETTINGS_PATH))
+    if not request.headers.get(system_control.REQUEST_HEADER):
+        return jsonify({"ok": False, "error": "missing {} header".format(
+            system_control.REQUEST_HEADER)}), 403
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "error": "JSON object expected"}), 400
+    settings, error = lm_settings.write_settings(body, SETTINGS_PATH)
+    if error:
+        return jsonify(dict(settings, ok=False, error=error)), 400
+    print("[Dashboard] settings {} by {}".format(settings, request.remote_addr), flush=True)
+    return jsonify(dict(settings, ok=True))
 
 
 @app.route("/api/system/status")
