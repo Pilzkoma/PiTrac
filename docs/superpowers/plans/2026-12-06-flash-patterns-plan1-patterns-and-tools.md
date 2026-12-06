@@ -337,3 +337,16 @@ Not code; listed so the plan's order is visible. Needs Tasks 2, 4, 5, 6 deployed
 - [ ] **M4 — thrown marked ball:** as M3 with a marked ball.
 - [ ] **Putts and chips on the new patterns:** live, then `python3 -m sp1_vision.live_replay RECDIR --fast --mode putt|short`. Acceptance (design): putts ≥ 13/17, chips ≥ 9/10 as on 2026-12-04.
 - [ ] **Re-arm time** (added after the final review): READY → READY after a pattern change (putt ↔ short in the simulator with the ball lying), target ≤ 1 s (design). Hardware already checked 2026-12-06 on the branch: `live_capture --check 5 --mode putt|short` 100 fps per camera, both cameras see their flash.
+
+---
+
+## Carried to plans 2 and 3 (from the execution reviews, 2026-12-06)
+
+- The `full` record has no `cam_flash_us` / `period_us`: `shot_times.flash_times_s`, `strobe_spin` and `live_replay` raise KeyError on a `--pattern` recording until plan 2's reader exists.
+- With `FULL_TRAIN_LIVE` on: the first frame after a free-running → trigger switch may carry the 8 ms exposure (check with interleaved dark shots); `pattern_for` runs `make_code`'s search on every poll (cache the code per band); `live_shots` keeps `self.mode` from the simulator while `arm` may pick another pattern.
+- `sim_not_ready` / `disconnected` during an unseeded candidate still disarm or close the cameras mid-tracking (same class as the fixed re-arm case).
+- `fit_spin` over 20 poses takes 280–340 ms on the Jetson (next bottleneck, ~1.3 s per full swing); evenly spaced poses alias the rate, irregular gaps recover it.
+- The firmware truncates each off-time to whole µs: true gaps sit up to 1 µs under `gaps_ms`.
+- Distance ≤ 0 counts as "known, under 44 yd" (short) in both languages: decide whether it means "no distance".
+- Code identification: tolerance ruled relative 3 % (absolute 0.03 admits no code for driver/irons/wedges); WINDOW = 4 with a missing flash only as `merge_detectable` — plan 2 tests identification on real throws and may tighten the code.
+- The 316-input old-vs-new comparison of the mark-reading speed-up is not committed; commit one or add refusal cases to the golden before live spin relies on refusals.
