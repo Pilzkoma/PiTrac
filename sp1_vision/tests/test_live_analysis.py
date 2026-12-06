@@ -288,6 +288,9 @@ class FastReplayHelpers(unittest.TestCase):
             def boxes(self, k):
                 return {1: None, 2: None}
 
+            def fit_boxes(self):
+                return {1: None, 2: None}
+
             def update(self, k, cands):
                 if k == 9:      # the seed confirmed at period 9 hands back period 1
                     self.state, self.points = "tracking", [1]
@@ -350,6 +353,9 @@ class FastReplayHelpers(unittest.TestCase):
                     "seeking", [], [], ("no shot", "x"), None
 
             def boxes(self, k):
+                return {1: None, 2: None}
+
+            def fit_boxes(self):
                 return {1: None, 2: None}
 
             def update(self, k, cands):
