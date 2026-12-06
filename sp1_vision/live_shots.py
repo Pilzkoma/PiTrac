@@ -44,7 +44,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sp1_vision import fast_analysis, fast_track, live_detect, shot_message, shot_mode  # noqa: E402
+from sp1_vision import fast_analysis, fast_track, flash_patterns, live_detect, shot_message, shot_mode  # noqa: E402
 from sp1_vision import shot_times, strobe_shot, strobe_spin  # noqa: E402
 
 OFFLINE, IDLE, ARMED, READY, ANALYSING = "offline", "idle", "armed", "ready", "analysing"
@@ -369,16 +369,39 @@ class LiveService:
                 if not self.early:
                     self._event("sim_not_ready")
                 return
+            self._follow_sim_mode()
             if self.early:
                 self._sim_caught_up()
-            if (self.sim.get("mode") or "full") != self.mode:
-                # one pattern for every mode (spec): no re-arm, the ready ball
-                # stays ready; the shot is recorded with the new mode (final review I4)
-                print("[live] mode %s -> %s" % (self.mode, self.sim.get("mode")), flush=True)
-                self.mode = self.sim.get("mode") or "full"
-                if self.info is not None:
-                    self.info["shot_mode"] = self.sim
+
+    def _armed_pattern_key(self):
+        info = self.info or {}
+        return (info.get("pattern", "short"), info.get("group"))
+
+    def _follow_sim_mode(self):
+        """The simulator's shot mode changed. A new flash pattern re-arms (a
+        shot is analysed only with the info of the pattern it was armed on); the
+        same pattern keeps the strobe and the ready ball, the shot is recorded
+        with the new mode. Runs before _sim_caught_up, so a ball made ready
+        early is never announced on a pattern that is about to be replaced."""
+        mode = self.sim.get("mode") or "full"
+        if self.info is not None and flash_patterns.pattern_for(self.sim).key() != self._armed_pattern_key():
+            print("[live] flash pattern %s -> %s (mode %s -> %s): re-arm" % (
+                self._armed_pattern_key()[0], flash_patterns.pattern_for(self.sim).key()[0],
+                self.mode, mode), flush=True)
+            self.cams.disarm()
+            if self.state == READY:
+                self._enter(ARMED, "flash pattern changed")   # arms, resets the ball
+            else:
+                self.mode = mode
+                self.info = self.cams.arm(self.sim)
+                self._reset_ball()
                 self._publish()
+        elif mode != self.mode:
+            print("[live] mode %s -> %s" % (self.mode, mode), flush=True)
+            self.mode = mode
+            if self.info is not None:
+                self.info["shot_mode"] = self.sim
+            self._publish()
 
     def _sim_caught_up(self):
         """The simulator ready after an early search: a ready ball is told to

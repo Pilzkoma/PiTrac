@@ -12,7 +12,7 @@ import unittest
 import numpy as np
 
 from sp1_vision import live_shots as ls
-from sp1_vision import shot_times, strobe_shot
+from sp1_vision import flash_patterns, shot_times, strobe_shot
 
 O, I, A, R, N = ls.OFFLINE, ls.IDLE, ls.ARMED, ls.READY, ls.ANALYSING
 
@@ -173,7 +173,7 @@ class FakeCams:
     def arm(self, sim):
         self.calls.append("arm")
         self.armed = True
-        return {"shot_mode": sim}
+        return flash_patterns.record(flash_patterns.pattern_for(sim), sim)
 
     def open(self):
         self.calls.append("open")
@@ -288,7 +288,7 @@ def service(tmp, state, got=None):
     s.state = state
     s.sim = {"connected": True, "ready": True, "mode": "putt", "club": "PT"}
     s.mode = "putt"
-    s.info = strobe_shot.trigger_info(10.0, 900, 100, 5, 1000, s.sim)
+    s.info = flash_patterns.record(flash_patterns.pattern_for(s.sim), s.sim)
     s.last_shot = None
     s.early, s.search_at = False, None
     s._reset_ball()
@@ -502,18 +502,58 @@ class ServiceLogic(unittest.TestCase):
         self.run_frames(s, [{"seed_at": 0, "done_at": 3}])
         self.assertTrue(np.allclose(FakeTracker.made[0].rest, [0.01, 0.1, 0.46]))
 
-    def test_mode_change_while_ready_keeps_the_strobe_and_the_ball(self):
-        # final review I4: one pattern for every mode - a club change never re-arms
+    def _poll_with(self, s, **change):
         from unittest import mock
-        s = service(self.tmp, ls.READY)
-        ball = s.ball
-        new = dict(s.sim, mode="short", club="SW")
+        new = dict(s.sim, **change)
         with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=new):
             s._poll_sim()
+
+    def test_pattern_change_while_ready_rearms_and_drops_ready(self):
+        s = service(self.tmp, ls.READY)
+        s.ball = "old ball"
+        self._poll_with(s, mode="short", club="SW")
+        self.assertEqual(s.cams.calls, ["disarm", "arm"])
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertNotEqual(s.ball, "old ball")
+        self.assertEqual(s.info["pattern"], "short")
+        self.assertEqual((s.mode, s.info["shot_mode"]["mode"]), ("short", "short"))
+
+    def test_pattern_change_while_armed_rearms_directly(self):
+        s = service(self.tmp, ls.ARMED)
+        self._poll_with(s, mode="short", club="SW")
+        self.assertEqual(s.cams.calls, ["disarm", "arm"])
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertEqual((s.mode, s.info["pattern"]), ("short", "short"))
+
+    def test_same_pattern_keeps_the_strobe_and_the_ball(self):
+        s = service(self.tmp, ls.READY)
+        self._poll_with(s, mode="short", club="SW")      # putt -> short: re-arm
+        s.prep = FakePrep(9.5)
+        s._enter(ls.READY)
+        s.cams.calls[:] = []
+        ball = s.ball
+        self._poll_with(s, mode="short", club="GW")
         self.assertEqual(s.state, ls.READY)
         self.assertEqual(s.cams.calls, [])
         self.assertIs(s.ball, ball)
-        self.assertEqual((s.mode, s.info["shot_mode"]["mode"]), ("short", "short"))
+        self.assertEqual(s.mode, "short")
+
+    def test_full_and_short_share_a_pattern(self):
+        s = service(self.tmp, ls.READY)
+        self._poll_with(s, mode="short", club="SW")
+        s.prep = FakePrep(9.5)
+        s._enter(ls.READY)
+        s.cams.calls[:] = []
+        self._poll_with(s, mode="full", club="D")
+        self.assertEqual((s.state, s.cams.calls, s.mode), (ls.READY, [], "full"))
+
+    def test_caught_up_with_other_pattern_rearms(self):
+        s = service(self.tmp, ls.ARMED)
+        s.early = True
+        self._poll_with(s, mode="short", club="SW", ready=True)
+        self.assertFalse(s.early)
+        self.assertEqual(s.cams.calls, ["disarm", "arm"])
+        self.assertEqual((s.state, s.info["pattern"]), (ls.ARMED, "short"))
 
     def test_an_analysis_error_is_refused_and_recorded(self):
         # final review I6: an exception in the analysis never ends the service
