@@ -1,0 +1,55 @@
+Trigger mode: longest exposure per period (2026-12-06, ~01:30-02:00, Jetson)
+
+Question: can both cameras expose most of a 10 ms trigger period, so that a
+train of flashes lands in one frame (multi-flash for fast balls)?
+
+Tool: python3 -m sp1_vision.trigger_rate --periods-ms P... --seconds 2|3 --exposure E
+(Teensy v0.5 TRIG_RUN, both edges at the same instant, no flash; frames per
+edge counted per camera; 1280x800 MJPG, gain 50, manual exposure).
+Both cameras behaved identically in every row (cam2 column omitted below).
+
+exposure  period   frames per edge
+ 0.5 ms   10.0 ms  1.000   (also 12.5 ms: 1.000)
+ 1.0 ms   10.0 ms  0.502
+ 1.5 ms   10.0 ms  0.502   10.5 ms: 0.503
+ 2.0 ms   10.0 ms  0.502   10.5: 0.503  11.0: 0.503  11.5: 1.000  12.5: 1.000
+ 4.0 ms   10.0 ms  0.502   12.5: 0.502  13.0: 0.503  13.5: 0.503  14.0: 1.000
+ 6.0 ms   10.0 / 12.5 ms   0.502 / 0.502
+ 7.0 ms   10.0 / 12.5 ms   0.502 / 0.502
+ 8.0 ms   10.0 / 12.5 ms   0.502 / 0.502
+          16.5: 0.500  17.0: 0.500  17.5: 1.000  18.0: 1.000
+ 9.0 ms   10.0 / 12.5 ms   0.502 / 0.502
+ 9.5 ms   10.0 / 12.5 ms   0.502 / 0.502
+
+Result: in trigger mode a camera follows every edge only if
+    period >= exposure + ~9.5 ms   (2 ms -> 11.5, 4 ms -> 14, 8 ms -> 17.5)
+Exposure and readout do not overlap in trigger mode (free-running they do:
+120 fps at 1280x800). Too short a period does not drop frames at random:
+the camera takes exactly every second edge.
+
+Consequences:
+- Today's live setting (0.5 ms at 10 ms) sits exactly at the limit.
+- One camera exposes at most E / (E + 9.5 ms) of the time, under 50 %, with
+  gaps of >= 9.5 ms between its windows.
+- Both cameras on the same edge: a ball that is in view for less than
+  ~9.5 ms (a driver at ~70 m/s crossing ~0.63 m) can pass entirely unseen.
+  Six images 0.7 ms apart need a 3.5 ms window inside the passage:
+  passage >= ~13 ms, ball speed <= ~48 m/s over 0.63 m.
+- Alternating windows (cam2 offset by half the period, E ~ 9.5 ms, period
+  ~19 ms) cover all of the time with one camera at a time; every flash is
+  then seen by one camera only.
+
+Not tested: smaller frame sizes (1280x720, 800x600, 640x480 are offered at
+120 fps) - whether the ~9.5 ms is sensor readout or the USB bridge, and
+whether it shrinks with the frame.
+
+The live service (jetson-lm-live) was running during the test but held
+neither the cameras nor the Teensy (sudo stop needs a password; counts were
+exact). The cameras were left at 8 ms; live_capture sets 0.5 ms on open.
+
+Free-running for comparison (same night, trigger mode off, 1280x800 MJPG,
+both cameras read continuously for 3 s per exposure):
+    exposure 0.5 / 4.0 / 8.0 / 8.3 ms: cam1 121.3 fps, cam2 121.3 fps (all)
+Free-running, exposure does overlap readout: at 8.0 ms each camera exposes
+~97 % of its 8.24 ms frame (gap ~0.24 ms), both cameras at once, but not
+in phase with each other or with the Teensy.
