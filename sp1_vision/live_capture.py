@@ -26,12 +26,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from sp1_vision import flash_patterns   # noqa: E402
+
 RING_S = 3.0
 PERIOD_MS = 10.0
-DELAY_US = 900
-PULSE_US = 100
-OFFSET_US = 1000
-EXPOSURE_UNITS = 5
+EXPOSURE_UNITS = flash_patterns.EXPOSURE_TRIGGER
 KEEPALIVE_MS = 2000
 FEED_S = 0.5
 ARM_SETTLE_S = 0.05
@@ -190,15 +189,14 @@ class LiveCameras:
     def arm(self, mode_state=None):
         """Start the pattern the shot mode asks for (flash_patterns.pattern_for;
         keepalive, no cap); returns trigger.json's dict (flash_patterns.record)."""
-        from sp1_vision import flash_patterns
         p = flash_patterns.pattern_for(mode_state or {})
+        self._accept_from = float("inf")
+        self._switch_cameras(p)         # may raise: before KEEP and the feeder start
         self.teensy.cmd("KEEP,%d" % KEEPALIVE_MS)
         self._feeding.set()
         self._feeder = threading.Thread(target=self._feed, daemon=True, name="keepalive")
         self._feeder.start()
         self.ring.clear()
-        self._accept_from = float("inf")
-        self._switch_cameras(p)
         self._accept_from = time.monotonic() + ARM_SETTLE_S     # after the last switch
         for line in flash_patterns.teensy_lines(p, PERIOD_MS):
             self.teensy.cmd(line)

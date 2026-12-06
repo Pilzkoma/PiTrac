@@ -118,6 +118,7 @@ class ArmSetsPattern(unittest.TestCase):
         from unittest import mock
         from sp1_vision import strobe_capture as sc
         self.log = []
+        self.switch_state = []     # (_accept_from, monotonic) at each camera call
         log = self.log
 
         class FakeTeensy(object):
@@ -133,15 +134,27 @@ class ArmSetsPattern(unittest.TestCase):
         self.cams._trigger_on = True
         self.cams._exposure_units = live_capture.EXPOSURE_UNITS
         patches = [
-            mock.patch.object(sc, "set_trigger_mode",
-                              lambda caps, on: log.append(("trigger_mode", on))),
+            mock.patch.object(sc, "set_trigger_mode", self._fake_trigger_mode),
             mock.patch("sp1_vision.calibration_capture.set_manual_exposure",
-                       lambda dev, units: log.append(("exposure", dev, units))),
+                       self._fake_exposure),
         ]
         for pt in patches:
             pt.start()
             self.addCleanup(pt.stop)
         self.addCleanup(self.cams.disarm)
+
+    def _note_switch(self):
+        self.switch_state.append((self.cams._accept_from, time.monotonic()))
+
+    def _fake_trigger_mode(self, caps, on):
+        self._note_switch()
+        self.log.append(("trigger_mode", on))
+
+    def _fake_exposure(self, dev, units):
+        self._note_switch()
+        if getattr(self, "exposure_error", None):
+            raise self.exposure_error
+        self.log.append(("exposure", dev, units))
 
     def teensy_lines(self):
         return [x[1] for x in self.log if x[0] == "teensy"]
@@ -191,22 +204,40 @@ class ArmSetsPattern(unittest.TestCase):
         self.assertLess(i_mode, i_exp)
         self.assertLess(i_exp, i_run)
         self.assertIn(("exposure", "/dev/v2", fp.EXPOSURE_FULL), log)
-        self.assertGreater(self.cams._accept_from, time.monotonic() - 1.0)
 
         self.cams.disarm()
         del log[:]
-        before = time.monotonic()
+        del self.switch_state[:]
         self.cams.arm({"mode": "putt"})
         i_arm = log.index(("teensy", "TRIG_ARM"))
         i_mode = log.index(("trigger_mode", True))
         i_exp = log.index(("exposure", "/dev/v1", fp.EXPOSURE_TRIGGER))
+        self.assertIn(("exposure", "/dev/v2", fp.EXPOSURE_TRIGGER), log)
         i_seq = [k for k, x in enumerate(log) if x[0] == "teensy" and x[1].startswith("SEQ")][0]
         self.assertLess(i_arm, i_mode)
         self.assertLess(i_mode, i_exp)
         self.assertLess(i_exp, i_seq)
         self.assertTrue(self.cams._trigger_on)
         self.assertEqual(self.cams._exposure_units, fp.EXPOSURE_TRIGGER)
-        self.assertGreaterEqual(self.cams._accept_from, before + live_capture.ARM_SETTLE_S)
+        # frames of the old state must never enter the ring: closed during every
+        # switch call, opened ARM_SETTLE_S after the last one
+        self.assertTrue(self.switch_state)
+        for accept, _ in self.switch_state:
+            self.assertEqual(accept, float("inf"))
+        last = max(t for _, t in self.switch_state)
+        self.assertGreaterEqual(self.cams._accept_from, last + live_capture.ARM_SETTLE_S)
+
+    def test_failed_switch_leaves_no_feeder(self):
+        from unittest import mock
+        from sp1_vision import flash_patterns as fp
+        self.exposure_error = RuntimeError("write failed")
+        with mock.patch.object(fp, "FULL_TRAIN_LIVE", True):
+            with self.assertRaises(RuntimeError):
+                self.cams.arm({"mode": "full", "club": "DR"})
+        self.assertFalse(self.cams._feeding.is_set())
+        self.assertIsNone(self.cams._feeder)
+        self.assertFalse(self.cams.armed)
+        self.assertNotIn("KEEP,%d" % live_capture.KEEPALIVE_MS, self.teensy_lines())
 
     def test_same_state_does_not_switch_again(self):
         self.cams.arm({"mode": "putt"})
