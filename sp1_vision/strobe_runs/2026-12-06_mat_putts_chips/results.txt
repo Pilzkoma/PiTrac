@@ -1,0 +1,49 @@
+Mat session 2026-12-06 17:26-17:34: the new flash patterns live
+================================================================
+Service: jetson-lm-live on ~/JetsonLM at fast-live (flash patterns plan 1
++ schlag-waehrend-animation merged), restarted 17:25:59. Simulator
+Golfinator. Recordings ~/shots/2026-12-06/ on the Jetson (not in git).
+Patterns: putt = both camera edges at t = 0, one 100 us flash at 900 us
+(new); short = cam2 1 ms late (unchanged).
+
+Owner's count: 6 putts, putts 2 and 6 did not arrive; 6 chips, all arrived.
+
+Putts (result.json per recording; v = launch speed of the fit)
+  173006  sent  2.43 s   v 1.44 m/s  53 images, 2 flagged
+  173022  REJ   7 of 22 images fail the centre check   v 2.57
+  173040  sent  1.33 s   v 3.44      19 images, 3 flagged
+  173102  sent  2.96 s   v 1.26      86 images, 4 flagged
+  173120  sent  2.00 s   v 1.13      66 images, 1 flagged
+  173134  REJ   9 of 23 images fail the centre check   v 3.24
+Chips 173231 .. 173355: 6/6 sent, 0.81-1.07 s (2026-12-04: 0.99-1.45 s).
+
+Re-arm: 17:32:02 "flash pattern putt -> short (mode putt -> full)",
+17:32:05 mode full -> short, READY 17:32:23. Not a clean READY -> READY
+measurement (ball probably not lying); still open.
+
+Why putts 2 and 6 were rejected (flagged.py, crops.py, heights.py)
+-----------------------------------------------------------------
+- Same reason as the four putts lost on 2026-12-04 (offset pattern):
+  replays of 163055, 163304, 164359, 164445, 171906, 180902 show the
+  same signature. All rejected putts are hard ones (2.2-5.3 m/s).
+- The flagged images come in PAIRS: both cameras off the track at the
+  same instant by nearly the same amount, neighbours fine:
+    173022  t+28 ms 1.2/1.0 mm, t+68 1.6/1.7          (cam1/cam2 loo)
+    173134  t+0 1.4/2.1, t+50 2.4/2.5, t+100 2.2 (cam1 only)
+    12-04 163304  t+40 2.0/2.0;  164359  t+40 1.9/1.5
+  Independent centre errors would not agree that closely across two
+  cameras, so the ball itself is off the fitted path at those instants,
+  not the image measurement. They recur every 40-50 ms.
+- The crop sheets (sheet_*.png, frames matched by ball brightness) show
+  sharp round balls with well-fitted circles at the flagged instants, and
+  the marks barely turning for the first ~60 ms: the ball slides first.
+- Whole-pixel circle triangulation (heights.py) is too noisy to show a
+  hop directly (+-5 mm depth jitter feeds height and lateral together).
+  "Small hops while sliding" is a hypothesis consistent with the 40-50 ms
+  spacing (a 45 ms hop is ~2.5 mm high), not proven.
+- The new putt pattern is not the cause: the 12-04 offset-pattern
+  rejections look the same; 2/6 today vs 4/17 on 12-04 cannot be told
+  apart on six putts.
+
+Acceptance status (gate: putts >= 13/17, chips >= 9/10): 4/6 and 6/6,
+too few shots to decide; the putt gate needs a full 17-putt series.

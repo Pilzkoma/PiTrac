@@ -251,7 +251,7 @@ keep the old rules.
 The thesis built on this repo treats the UE simulator (Golfinator) as a
 side matter: the launch monitor works with other simulators too.
 
-## Flash patterns per shot (2026-12-06, branch `flash-patterns` from `fast-live`, not merged, not deployed)
+## Flash patterns per shot (2026-12-06, merged into `fast-live`, live on the Jetson since 2026-12-06)
 Design `docs/superpowers/specs/2026-12-06-flash-patterns-per-shot-design.md`,
 plan 1 `docs/superpowers/plans/2026-12-06-flash-patterns-plan1-patterns-and-tools.md`.
 `flash_patterns.pattern_for(sim)` picks the pattern: **putt** = trigger, both
@@ -265,8 +265,11 @@ trigger/free-running and exposure; `live_shots` re-arms when the pattern key
 changes (not while a candidate is tracked). Offline train recording:
 `strobe_shot --pattern full|throw [--club DR]` (built-in analysis skipped, it
 needs gigabytes on room-lit 8 ms frames). Mark reading 373 -> 49 ms per image.
-Before deploying: putt/chip re-acceptance live (>= 13/17, >= 9/10) and the
-READY -> READY time after a re-arm (target <= 1 s). Measured facts: trigger
+Deployed 2026-12-06 (`~/JetsonLM` on `fast-live`); first mat session
+(`2026-12-06_mat_putts_chips/`): chips 6/6 at 0.81-1.07 s, putts 4/6 - both
+losses hard putts at the centre check, same paired-image signature as on
+12-04, not the pattern. Still open: a full putt series (>= 13/17), chips
+(>= 9/10) and the READY -> READY time after a re-arm (target <= 1 s). Measured facts: trigger
 mode follows every edge only at period >= exposure + ~9.5 ms
 (`2026-12-06_trigger_exposure/`); 30 µs gives +38 grey at 8 ms with room
 light (`2026-12-06_m1_short_pulse/`); slow balls smear under a dense train

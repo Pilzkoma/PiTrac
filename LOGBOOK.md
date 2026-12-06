@@ -2442,6 +2442,21 @@ PiTrac's key techniques:
 > Neu-Armieren messen (Ziel ≤ 1 s) — erst danach in den Live-Dienst
 > (`~/JetsonLM` läuft auf `schlag-waehrend-animation`); M2 Strahlhöhe, M3/M4
 > Würfe für Plan 2 (Auswertung des Zugs).
+>
+> **Nachtrag, Mattensitzung 17:26–17:34** (`2026-12-06_mat_putts_chips/`):
+> `schlag-waehrend-animation` in `fast-live` gemergt, `~/JetsonLM` auf
+> `fast-live`, Live-Dienst neu gestartet. Chips 6/6 gesendet in
+> 0,81–1,07 s (12-04: 0,99–1,45 s); Putts 4/6, die beiden abgelehnten
+> (2,57 und 3,24 m/s) an der Zentrumsprüfung (7/22, 9/23 Bilder). Dieselbe
+> Signatur wie bei den am 12-04 verlorenen harten Putts (Versatzmuster):
+> die markierten Bilder kommen paarweise, beide Kameras im selben Moment
+> fast gleich weit neben der Bahn (z. B. 2,4/2,5 mm), alle 40–50 ms, die
+> Nachbarn passen. Damit weicht der Ball selbst von der angepassten Bahn
+> ab, nicht die Bildmessung; das neue Puttmuster ist nicht die Ursache.
+> Kleine Hüpfer in der Rutschphase (die Marken drehen sich die ersten
+> ~60 ms kaum) sind eine Vermutung, nicht belegt. Abnahme offen: sechs
+> Putts reichen für ≥ 13/17 nicht; READY → READY nach Neu-Armieren nicht
+> sauber gemessen.
 
 \---
 
