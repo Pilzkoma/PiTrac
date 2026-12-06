@@ -33,6 +33,12 @@ def seq_command(events):
     return "SEQ," + ",".join("%d:%s" % (t, ev) for t, ev in ordered)
 
 
+def sync_schedule(delay_us=DELAY_US, pulse_us=PULSE_US):
+    """Both cameras on the same edge (offset 0), ONE flash delay_us after it
+    that lands in both exposures (putts: slow ball, no need to separate)."""
+    return [(0, "E1"), (0, "E2"), (delay_us, "F%d" % pulse_us)]
+
+
 def offset_schedule(offset_us=OFFSET_US, delay_us=DELAY_US, pulse_us=PULSE_US):
     """Both cameras' edges, cam2 offset_us late; one flash each (none if pulse 0)."""
     events = [(0, "E1"), (offset_us, "E2")]

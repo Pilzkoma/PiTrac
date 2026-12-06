@@ -49,6 +49,14 @@ static void test_default_offset_schedule() {
     CHECK(s.flash_us == 200);
 }
 
+static void test_sync_schedule_both_edges_and_one_flash() {
+    SeqSchedule s;
+    // putts: both cameras on the same edge, one flash in both exposures
+    CHECK(seq_parse("0:E1,0:E2,900:F100", &s) == nullptr);
+    CHECK(s.n == 6);                 // cam1 low/high, cam2 low/high, LED on/off
+    CHECK(s.flash_us == 100);
+}
+
 static void test_transitions_sorted_even_when_events_are_not_listed_in_time() {
     SeqSchedule s;
     // events must be given in time order; this one is unsorted -> refused
@@ -157,6 +165,7 @@ int main() {
     test_flashes_need_an_off_time_at_least_as_long_as_the_pulse_before();
     test_seq_shot_spacing_grows_with_the_flash_time();
     test_default_offset_schedule();
+    test_sync_schedule_both_edges_and_one_flash();
     test_transitions_sorted_even_when_events_are_not_listed_in_time();
     test_refusals_leave_the_old_schedule();
     test_too_many_events();

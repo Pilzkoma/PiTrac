@@ -18,6 +18,11 @@ class SeqCommand(unittest.TestCase):
             tq.seq_command([(0, "E3")])
 
 
+class SyncSchedule(unittest.TestCase):
+    def test_sync_schedule_one_flash_both_edges(self):
+        self.assertEqual(tq.seq_command(tq.sync_schedule()), "SEQ,0:E1,0:E2,900:F100")
+
+
 class OffsetSchedule(unittest.TestCase):
     def test_default_is_cam2_one_ms_late_each_with_its_own_flash(self):
         self.assertEqual(tq.seq_command(tq.offset_schedule()),
