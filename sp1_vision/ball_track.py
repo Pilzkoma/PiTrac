@@ -1007,13 +1007,18 @@ def launch(track, rest_xyz, chord=True, t_end=None):
     velocity, and so does one that passes the rest ball more than
     CHORD_MAX_MISS_M away, and every path when chord is False (the caller's
     rest ball is only the coarse one). Flights keep the velocity.
-    Where the chord is not taken, a rolling path tracked to t_end (the last
+    First of all (2026-12-06), a rolling path tracked to t_end (the last
     image the track rests on) takes the line from its start to t_end when
-    that is at least PATH_MIN_M and runs one way (_rolling_path), before the
-    velocity (2026-12-06): on the putts that fell back to the velocity it
-    read 2.4-4.8 deg off the line of the whole path; against a taped line
-    (11 putts, 1.4-1.65 m/s) chord and whole path agreed within 0.1 deg rms.
-    direction_from says which: "chord", "path" or "velocity".
+    that is at least PATH_MIN_M and runs one way (_rolling_path); the chord
+    and then the velocity only where it is not. Why: the 80 mm chord rests
+    on the rest ball's depth (stereo's weak axis, across the roll), which
+    wandered up to 6.6 mm between refinements live; in the 2026-12-06 A/B
+    2-6 px of circle moved the chord's direction by 0.9-4.8 deg and the
+    whole path's by at most 0.2, and the putts that fell back to the
+    velocity read 2.4-4.8 deg off the path. Against a taped line (16 putts,
+    1.4-2.8 m/s) the path read 1.5 deg rms, the chord 1.7. A bend from a
+    sloped floor within the ~0.3 m in view was below the noise.
+    direction_from says which: "path", "chord" or "velocity".
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
@@ -1038,15 +1043,14 @@ def launch(track, rest_xyz, chord=True, t_end=None):
     direction_from = "velocity"
     h = None
     if track.model == "rolling" and speed > 0.0:
-        if (chord and float(np.linalg.norm(track.position(t_l) - rest))
+        h = _rolling_path(track, t_l, t_end, v)
+        if h is not None:
+            direction_from = "path"
+        elif (chord and float(np.linalg.norm(track.position(t_l) - rest))
                 <= CHORD_MAX_MISS_M):
             h = _rolling_chord(track, rest, t_l, v)
             if h is not None:
                 direction_from = "chord"
-        if h is None:
-            h = _rolling_path(track, t_l, t_end, v)
-            if h is not None:
-                direction_from = "path"
     if h is not None:
         vv = float(v @ up)
         vh_len = float(np.linalg.norm(v - vv * up))

@@ -847,14 +847,28 @@ class TestLaunch(AssocBase):
         h = self.B.T @ (tr.position(t_b) - tr.position(t_a))
         return -np.degrees(np.arctan2(h[1], h[0]))
 
-    def test_the_chord_stays_first_where_it_is_taken(self):
-        # taped line 2026-12-06 (11 putts, 1.4-1.65 m/s): the chord and the
-        # whole path read the tape within 0.1 deg rms of each other - the
-        # chord stays the rule, a known t_end changes nothing
+    def test_the_whole_path_comes_first_where_its_end_is_known(self):
+        # 2026-12-06 A/B: 2-6 px of circle moved the chord's direction by
+        # 0.9-4.8 deg (the 80 mm chord rests on the rest ball's depth, which
+        # wanders up to 6.6 mm between refinements) while the whole path's
+        # moved at most 0.2; against the tape (16 putts) the path read
+        # 1.5 deg rms, the chord 1.7
         tr = self._curving_putt(0.2)
         L = bt.launch(tr, self.rest, t_end=0.3)
+        self.assertEqual(L["direction_from"], "path")
+        self.assertAlmostEqual(L["direction_deg"], self._path_deg(tr, L["t_s"], 0.3), delta=0.05)
+
+    def test_without_a_known_end_the_chord_is_taken(self):
+        tr = self._curving_putt(0.2)
+        L = bt.launch(tr, self.rest)
         self.assertEqual(L["direction_from"], "chord")
         self.assertAlmostEqual(L["direction_deg"], self._chord_deg(tr, bt.LAUNCH_CHORD_M), delta=0.05)
+
+    def test_a_short_path_falls_back_to_the_chord(self):
+        tr = self._curving_putt(0.2)
+        t_end = 0.09        # under PATH_MIN_M of track
+        self.assertLess(np.linalg.norm(tr.position(t_end) - tr.position(0.0)), bt.PATH_MIN_M)
+        self.assertEqual(bt.launch(tr, self.rest, t_end=t_end)["direction_from"], "chord")
 
     def test_without_the_chord_the_whole_path_replaces_the_velocity(self):
         # 2026-12-06, 63 putts: those that fell back to the fitted velocity at
