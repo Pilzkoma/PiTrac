@@ -615,10 +615,9 @@ CHORD_SEARCH_S = 1.0
 # dozens of images) and the reference said 3.0 / 1.6 - the path's start, not
 # the rest ball, was off. 6 mm still refuses the 10 mm case above.
 CHORD_MAX_MISS_M = 0.006
-# 2026-12-06 (owner: the direction from the whole path): a rolling path's
-# direction is the floor-plane line from its start to the end of what was
-# tracked, when that is at least PATH_MIN_M long - over 0.15-0.45 m a few mm
-# of stereo depth cost a fraction of a degree, over the 80 mm chord 2-4 deg.
+# 2026-12-06: where the chord is not taken, a rolling path's direction is the
+# floor-plane line from its start to the end of what was tracked, when that
+# is at least PATH_MIN_M long, instead of the fitted velocity at the start.
 PATH_MIN_M = 0.10
 
 
@@ -1008,12 +1007,13 @@ def launch(track, rest_xyz, chord=True, t_end=None):
     velocity, and so does one that passes the rest ball more than
     CHORD_MAX_MISS_M away, and every path when chord is False (the caller's
     rest ball is only the coarse one). Flights keep the velocity.
-    Since 2026-12-06 a rolling path tracked to t_end (the last image the
-    track rests on) takes the line from its start to t_end instead, when
-    that is at least PATH_MIN_M and runs one way (_rolling_path): the rest
-    ball, which carries the stereo depth error into the chord, then plays no
-    part; the chord and the velocity stay for shorter paths.
-    direction_from says which: "path", "chord" or "velocity".
+    Where the chord is not taken, a rolling path tracked to t_end (the last
+    image the track rests on) takes the line from its start to t_end when
+    that is at least PATH_MIN_M and runs one way (_rolling_path), before the
+    velocity (2026-12-06): on the putts that fell back to the velocity it
+    read 2.4-4.8 deg off the line of the whole path; against a taped line
+    (11 putts, 1.4-1.65 m/s) chord and whole path agreed within 0.1 deg rms.
+    direction_from says which: "chord", "path" or "velocity".
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
@@ -1038,14 +1038,15 @@ def launch(track, rest_xyz, chord=True, t_end=None):
     direction_from = "velocity"
     h = None
     if track.model == "rolling" and speed > 0.0:
-        h = _rolling_path(track, t_l, t_end, v)
-        if h is not None:
-            direction_from = "path"
-        elif (chord and float(np.linalg.norm(track.position(t_l) - rest))
+        if (chord and float(np.linalg.norm(track.position(t_l) - rest))
                 <= CHORD_MAX_MISS_M):
             h = _rolling_chord(track, rest, t_l, v)
             if h is not None:
                 direction_from = "chord"
+        if h is None:
+            h = _rolling_path(track, t_l, t_end, v)
+            if h is not None:
+                direction_from = "path"
     if h is not None:
         vv = float(v @ up)
         vh_len = float(np.linalg.norm(v - vv * up))

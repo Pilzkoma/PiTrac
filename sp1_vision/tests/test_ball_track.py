@@ -847,41 +847,48 @@ class TestLaunch(AssocBase):
         h = self.B.T @ (tr.position(t_b) - tr.position(t_a))
         return -np.degrees(np.arctan2(h[1], h[0]))
 
-    def test_rolling_direction_is_the_whole_observed_path(self):
-        # 2026-12-06, 63 putts: the 80 mm chord from the rest ball read the
-        # direction rms 1.6 deg (max 4.9) off the line of the whole tracked
-        # path (0.15-0.45 m); left-right is the stereo depth direction, and a
-        # rest ball 3-5 mm beside the path cost 2-4 deg. Owner 2026-12-06:
-        # the direction from the whole path.
+    def test_the_chord_stays_first_where_it_is_taken(self):
+        # taped line 2026-12-06 (11 putts, 1.4-1.65 m/s): the chord and the
+        # whole path read the tape within 0.1 deg rms of each other - the
+        # chord stays the rule, a known t_end changes nothing
         tr = self._curving_putt(0.2)
         L = bt.launch(tr, self.rest, t_end=0.3)
+        self.assertEqual(L["direction_from"], "chord")
+        self.assertAlmostEqual(L["direction_deg"], self._chord_deg(tr, bt.LAUNCH_CHORD_M), delta=0.05)
+
+    def test_without_the_chord_the_whole_path_replaces_the_velocity(self):
+        # 2026-12-06, 63 putts: those that fell back to the fitted velocity at
+        # the start read 2.4-4.8 deg off the line of the whole tracked path;
+        # where the chord is not taken (coarse rest ball here) the path is
+        tr = self._curving_putt(0.2)
+        L = bt.launch(tr, self.rest, chord=False, t_end=0.3)
         self.assertEqual(L["direction_from"], "path")
         self.assertAlmostEqual(L["direction_deg"], self._path_deg(tr, L["t_s"], 0.3), delta=0.05)
+        self.assertGreater(abs(self._path_deg(tr, L["t_s"], 0.3)), 1.0)    # not the start heading 0
         h = self.B.T @ L["velocity"]
         self.assertAlmostEqual(-np.degrees(np.arctan2(h[1], h[0])), L["direction_deg"], delta=0.05)
         self.assertAlmostEqual(float(np.linalg.norm(L["velocity"])), L["speed_mps"], places=9)
 
-    def test_a_rest_ball_beside_the_path_does_not_turn_the_direction(self):
-        # a straight putt at 4 deg, its rest ball 3 mm off sideways (inside
-        # CHORD_MAX_MISS_M, so the chord takes it): the chord is turned by
-        # about 2 deg, the whole path is not
+    def test_a_path_beside_the_rest_ball_takes_the_whole_path(self):
+        # the review I2 case (path 10 mm beside the rest ball, no chord) with
+        # the tracked end known: the path's own line, not the velocity
         f = self.floor
         qr = self.B.T @ (self.rest - f.roll_plane_point())
         d = np.array([np.cos(np.radians(4.0)), np.sin(np.radians(4.0))])
-        tr = bt.Track("rolling", np.concatenate([qr, 1.0 * d, -1.0 * d]), 0.0, f)
-        rest = self.rest + 0.003 * (self.B @ np.array([-d[1], d[0]]))
-        self.assertGreater(abs(bt.launch(tr, rest)["direction_deg"] + 4.0), 1.0)
-        L = bt.launch(tr, rest, t_end=0.3)
+        p0 = qr + 0.010 * np.array([-d[1], d[0]])
+        tr = bt.Track("rolling", np.concatenate([p0, 1.0 * d, -1.0 * d + [0.0, 0.3]]), 0.0, f)
+        L = bt.launch(tr, self.rest, t_end=0.3)
         self.assertEqual(L["direction_from"], "path")
-        self.assertAlmostEqual(L["direction_deg"], -4.0, delta=0.05)
+        self.assertAlmostEqual(L["direction_deg"], self._path_deg(tr, L["t_s"], 0.3), delta=0.05)
 
-    def test_a_path_shorter_than_the_minimum_keeps_the_chord(self):
+    def test_a_path_shorter_than_the_minimum_keeps_the_velocity(self):
         f = self.floor
         qr = self.B.T @ (self.rest - f.roll_plane_point())
         tr = bt.Track("rolling", np.array([qr[0], qr[1], 1.0, 0.0, -1.0, 0.0]), 0.0, f)
-        t_end = 0.09        # 81.9 mm: past the chord, short of PATH_MIN_M
+        t_end = 0.09        # 81.9 mm: short of PATH_MIN_M
         self.assertLess(np.linalg.norm(tr.position(t_end) - tr.position(0.0)), bt.PATH_MIN_M)
-        self.assertEqual(bt.launch(tr, self.rest, t_end=t_end)["direction_from"], "chord")
+        self.assertEqual(bt.launch(tr, self.rest, chord=False, t_end=t_end)["direction_from"],
+                         "velocity")
 
     def test_a_path_that_turns_back_keeps_the_old_rule(self):
         # the quadratic of a putt that stopped runs back: no line to take
@@ -889,7 +896,8 @@ class TestLaunch(AssocBase):
         qr = self.B.T @ (self.rest - f.roll_plane_point())
         tr = bt.Track("rolling", np.array([qr[0], qr[1], 1.0, 0.0, -1.0, 0.0]), 0.0, f)
         # stops at 0.5 s 250 mm on; by 0.9 s it has come back to 90 mm
-        self.assertNotEqual(bt.launch(tr, self.rest, t_end=0.9)["direction_from"], "path")
+        self.assertEqual(bt.launch(tr, self.rest, chord=False, t_end=0.9)["direction_from"],
+                         "velocity")
 
     def test_a_flight_keeps_the_velocity_direction(self):
         f = self.floor
