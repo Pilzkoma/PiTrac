@@ -14,7 +14,7 @@
 
 |Sub-Project|Type|Phase|% Complete|Status|Last Updated|
 |-|-|-|-|-|-|
-|SP1 — Hardware & Build|HW+SW|Test|99%|🟡 In Progress|2026-12-05|
+|SP1 — Hardware & Build|HW+SW|Test|99%|🟡 In Progress|2026-12-06|
 |SP2 — Spin Detection|HW + SW|Test|0%|🟡 In Progress|2026-11-29|
 |SP3 — Club Tracking|HW + SW|Design|0%|🔵 Planning|2026-03-14|
 |SP4 — GSPro Integration + Session Data|SW|Test|90%|🟡 In Progress|2026-12-04|
@@ -344,7 +344,7 @@ IMPORTANT RULES FOR THIS CHAT:
 |Status|🟡 In Progress|
 |Depends On|None — this is the foundation|
 |Started|2026-03-14|
-|Last Updated|2026-12-05|
+|Last Updated|2026-12-06|
 
 \---
 
@@ -502,6 +502,10 @@ PiTrac's key techniques:
 |2026-12-01|Live analysis, slow path (replay)|`live_replay --compare` on three recordings|⚠️ PARTIAL|Values: chips 14/14, putts 14/14 (slow putts with 0.6 s window). Latency **not met**: 13–60 s per shot (`2026-12-01_live_replay/`).|
 |2026-12-03|Fast live analysis (replay, acc8)|`live_replay --fast`, judged against the full reference (1 % / 0.02 m/s, 0.5°)|✅ PASS (2 failures explained)|Chips 14/14, latency median 0.53 s, max 0.89 s; putts 11/12 and 6/7, max 2.43 s (`2026-12-01_fast_live/`).|
 |2026-12-04|Live acceptance with the owner|Kill while armed, 2 min ball handling, Golfinator putts and chips, Muni Golf|✅ PASS (latency target missed)|Nothing sent while handling; chips 9/10 sent at 0.99–1.45 s; putts 13/17 sent, 4 rejected by the centre check; Muni 2 shots (`2026-12-04_fast_live_acceptance/`).|
+|2026-12-06|Trigger mode: longest exposure per period|`trigger_rate`, both edges together, exposures 0.5–9.5 ms|✅ PASS (limit found)|A camera follows every edge only at period ≥ exposure + ~9.5 ms; free-running 121.3 fps up to 8.3 ms (`2026-12-06_trigger_exposure/`).|
+|2026-12-06|M1: short flashes at 8 ms free-running, room light|Static marked ball, 10–100 µs, patch rise at the ball, mark reading|✅ PASS at 30 µs|+38.4 grey at 30 µs (gate +30); marks clean from 30 µs; reading 340–440 ms per image (`2026-12-06_m1_short_pulse/`).|
+|2026-12-06|Slow balls under a free-running 1.4 ms train|3 chips, 2 putts, 100 µs, 8 ms|ℹ️ Observation|Chips merge into a 1.6–1.7-diameter sausage, putts into a disc; marks unreadable (`2026-12-06_slow_balls_train/`).|
+|2026-12-06|Mark reading speed-up|Golden M1 frames, 316 extra inputs, Jetson timing|✅ PASS|373 → 49 ms per image, results unchanged (`35dacde`).|
 
 \---
 
@@ -2379,6 +2383,65 @@ PiTrac's key techniques:
 >   04./05.12. steigen −2,9 … +2,7°. Putt-Bahnen jetzt höchstens 15° (`4820421`).
 > **Offen:** eine Live-Abnahme mit dem kompilierten Weg ist nicht
 > aufgezeichnet (kein Messordner); die Latenzwirkung live ist nicht belegt.
+
+**2026-12-06 — Blitzmuster je Schlagart: Messungen, Entwurf, Plan 1 (Branch `flash-patterns`).**
+
+> **Anlass:** Ein Eisenschlag wurde nicht gezählt, weil zu wenige Ballbilder
+> entstanden; der Besitzer will Geschwindigkeit, Winkel und Spin auch für
+> Wedges und Driver gemessen, nicht geschätzt, und gemessenen Spin live.
+> Entscheidung des Besitzers: keine Hardwareänderung, kein Filter (später nur
+> neue Kameras, fertige IR-Strahler oder eine eigene LED-Platine).
+> **Messungen:**
+> - Triggerbetrieb (`2026-12-06_trigger_exposure/`, `de570b6`): eine Kamera
+>   folgt jeder Flanke nur bei Periode ≥ Belichtung + ~9,5 ms (2 ms → 11,5,
+>   4 ms → 14, 8 ms → 17,5 ms); frei laufend 121,3 fps bis 8,3 ms Belichtung.
+>   Heute (0,5 ms bei 10 ms) liegt genau an der Grenze.
+> - M1, kurze Blitze bei 8 ms frei laufend mit Raumlicht
+>   (`2026-12-06_m1_short_pulse/`, `278b209`): Ball +11,6 / +25,0 / +38,4 /
+>   +63,0 / +120,4 Grau bei 10 / 20 / 30 / 50 / 100 µs; Schwelle +30 bei
+>   ≤ 30 µs erfüllt bei 30 µs. Marken ab 20 µs sichtbar, ab 30 µs sauber;
+>   Markenlesen 340–440 ms pro Bild (nie optimiert).
+> - Langsame Bälle unter einem frei laufenden 1,4-ms-Zug
+>   (`2026-12-06_slow_balls_train/`, `58e0289`): Chips verschmelzen zu einer
+>   Wurst von 1,6–1,7 Balldurchmessern, Putts zu einer Scheibe; Marken nicht
+>   lesbar. Bestätigt die Beobachtung des Besitzers; Putts bleiben im
+>   Triggermuster.
+> **Entwurf** (`docs/superpowers/specs/2026-12-06-flash-patterns-per-shot-design.md`,
+> `de570b6`, `278b209`): Putt = beide Kameras auf einer Flanke, ein Blitz;
+> kurz = Versatz 1 ms (wie bisher); voll = frei laufend 8 ms mit einem
+> codierten Zug aus 30-µs-Blitzen, Abstände je Schlägergruppe (Driver
+> 0,8–1,2, Eisen 1,0–1,6, Wedges/unbekannt 1,4–1,7 ms). IR-Recherche:
+> `Hardware/ir_upgrade_research_2026-12-06.md`.
+> **Plan 1** (`docs/superpowers/plans/2026-12-06-flash-patterns-plan1-patterns-and-tools.md`,
+> `4d365d1`), ausgeführt mit Subagenten und Review je Aufgabe:
+> - `flash_code` (`e8b3ebe`), `flash_patterns` + `sync_schedule` (`2828165`);
+>   Fensterprüfung mit **relativer** 3-%-Toleranz — absolut 0,03 ließe für
+>   Driver, Eisen und Wedges keinen Code zu.
+> - Kurzspiel nach Entfernung für jeden Schläger (< 44 yd), Python und C++
+>   (`6c8eaa2`).
+> - `LiveCameras.arm` wählt das Muster und schaltet die Kameras um (`93883e4`,
+>   `d30bcd8`); `live_shots` armiert neu, wenn sich das Muster ändert
+>   (`1c0d71f`); der Zug ist live noch aus (`FULL_TRAIN_LIVE = False`, voll →
+>   Versatzmuster).
+> - `strobe_shot --pattern full|throw` (`6df83d2`); Probelauf auf dem Jetson:
+>   254 / 253 Bilder in 2 s, 382 Blitze, Teensy stoppt selbst, ein bis zwei
+>   30-µs-Blitze pro 8-ms-Bild.
+> - Markenlesen 373 → 49 ms pro Bild, Ergebnisse gleich auf den M1-Bildern
+>   (`0556c71`, `35dacde`; 316 weitere Eingaben laut Bericht, das
+>   Vergleichsskript ist nicht eingecheckt); `fit_spin` über 20
+>   Posen 280–340 ms ist der nächste Engpass. Gleichmäßig verteilte Posen
+>   (1,5 ms) lassen die Drehrate mehrdeutig — der unregelmäßige Zug hilft auch
+>   dem Spin.
+> - Gesamtreview mit Korrekturen (`cce6e46`): Neu-Armieren wartet, solange
+>   ein Kandidat verfolgt wird; ein früher READY bleibt still; ein
+>   Keepalive-Faden je Armierung.
+> - Hardwareprobe: Putt- und Kurzmuster je 100 fps pro Kamera, beide Kameras
+>   sehen ihren Blitz gleich hell (Branch-Stand `cce6e46`).
+> **Offen:** Putts und Chips auf den neuen Mustern live abnehmen (≥ 13/17,
+> ≥ 9/10 wie am 2026-12-04) und die Zeit READY → READY nach einem
+> Neu-Armieren messen (Ziel ≤ 1 s) — erst danach in den Live-Dienst
+> (`~/JetsonLM` läuft auf `schlag-waehrend-animation`); M2 Strahlhöhe, M3/M4
+> Würfe für Plan 2 (Auswertung des Zugs).
 
 \---
 

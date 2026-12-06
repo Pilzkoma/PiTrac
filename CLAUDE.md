@@ -214,7 +214,8 @@ So (2026-11-28, owner: software only, no covering the lenses):
 Part 1 of the flash patterns (`docs/superpowers/specs/2026-11-29-shot-mode-design.md`):
 the simulator's GSPro Code 201 carries the club code and `DistanceToTarget`
 (yards); `pitrac_lm` (it holds the port-921 connection, `shot_mode.cpp`) turns
-them into `putt` / `short` (wedge under 44 yd or no distance) / `full` and
+them into `putt` / `short` (any club under 44 yd, or a wedge without a
+distance; until 2026-12-06 wedges only) / `full` and
 writes `/tmp/jetson_lm_shot_mode.json` (`connected: false` and `full` when the
 simulator goes); raw 201s in `~/.jetsonlm/player_info.log`.
 `sp1_vision/shot_mode.read_shot_mode()` reads it for the dashboard pill and
@@ -242,6 +243,27 @@ putts rejected by the centre check, SIGTERM hangs the service (90 s), live
 latency above the replay's. Record in LOGBOOK.md, SP1 2026-11-30 to 12-05.
 The thesis built on this repo treats the UE simulator (Golfinator) as a
 side matter: the launch monitor works with other simulators too.
+
+## Flash patterns per shot (2026-12-06, branch `flash-patterns` from `fast-live`, not merged, not deployed)
+Design `docs/superpowers/specs/2026-12-06-flash-patterns-per-shot-design.md`,
+plan 1 `docs/superpowers/plans/2026-12-06-flash-patterns-plan1-patterns-and-tools.md`.
+`flash_patterns.pattern_for(sim)` picks the pattern: **putt** = trigger, both
+camera edges at t = 0, one 100 µs flash at 900 µs; **short** = cam2 1 ms late
+(unchanged); **full** = free-running 8 ms with a coded train of 30 µs flashes,
+gaps by club group (`flash_code`; driver 0.8-1.2, irons 1.0-1.6, wedges and
+unknown 1.4-1.7 ms) - **switched off live** (`FULL_TRAIN_LIVE = False`, full
+arms the short pattern) until plan 2 (train analysis, from M3/M4 throws) and
+plan 3 (live full, slow-ball switch, live spin). `LiveCameras.arm` switches
+trigger/free-running and exposure; `live_shots` re-arms when the pattern key
+changes (not while a candidate is tracked). Offline train recording:
+`strobe_shot --pattern full|throw [--club DR]` (built-in analysis skipped, it
+needs gigabytes on room-lit 8 ms frames). Mark reading 373 -> 49 ms per image.
+Before deploying: putt/chip re-acceptance live (>= 13/17, >= 9/10) and the
+READY -> READY time after a re-arm (target <= 1 s). Measured facts: trigger
+mode follows every edge only at period >= exposure + ~9.5 ms
+(`2026-12-06_trigger_exposure/`); 30 µs gives +38 grey at 8 ms with room
+light (`2026-12-06_m1_short_pulse/`); slow balls smear under a dense train
+(`2026-12-06_slow_balls_train/`).
 
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the

@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-06-flash-patterns-per-shot-design.md`
 
-**Status:** draft written while the owner was away ("do everything you can"); the design and this plan await the owner's review before execution.
+**Status:** approved by the owner 2026-12-06 and executed the same day on branch `flash-patterns` (Tasks 1-7, final review with fixes `cce6e46`); Task 8 is open (owner at the mat).
 
 **Later plans (not here):** plan 2 — the full-swing analysis offline (copies per frame, matching copies to flashes by the code, stereo per flash, `ball_track` fit, replay judge), built on the M3/M4 recordings; plan 3 — live `full` (switch `FULL_TRAIN_LIVE` on), the slow-ball switch, measured spin live for `short` and `full`.
 
@@ -336,3 +336,4 @@ Not code; listed so the plan's order is visible. Needs Tasks 2, 4, 5, 6 deployed
 - [ ] **M3 — thrown ball:** `python3 -m sp1_vision.strobe_shot --pattern throw --seconds 8 --out sp1_vision/strobe_runs/<date>_m3_throws/NN`, throws across the view onto a blanket (~10–15 m/s). Recordings for plan 2.
 - [ ] **M4 — thrown marked ball:** as M3 with a marked ball.
 - [ ] **Putts and chips on the new patterns:** live, then `python3 -m sp1_vision.live_replay RECDIR --fast --mode putt|short`. Acceptance (design): putts ≥ 13/17, chips ≥ 9/10 as on 2026-12-04.
+- [ ] **Re-arm time** (added after the final review): READY → READY after a pattern change (putt ↔ short in the simulator with the ball lying), target ≤ 1 s (design). Hardware already checked 2026-12-06 on the branch: `live_capture --check 5 --mode putt|short` 100 fps per camera, both cameras see their flash.
