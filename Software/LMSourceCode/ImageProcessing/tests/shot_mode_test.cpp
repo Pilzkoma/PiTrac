@@ -57,7 +57,10 @@ BOOST_AUTO_TEST_CASE(rule_table) {
     BOOST_TEST((ModeFor("PW", 43.9) == Mode::kShort));
     BOOST_TEST((ModeFor("LW", 44.0) == Mode::kFull));
     BOOST_TEST((ModeFor("GW", 150.0) == Mode::kFull));
-    BOOST_TEST((ModeFor("DR", 10.0) == Mode::kFull));
+    BOOST_TEST((ModeFor("DR", 10.0) == Mode::kShort));  // changed: any club under 44 yd is short
+    BOOST_TEST((ModeFor("I7", 20.0) == Mode::kShort));
+    BOOST_TEST((ModeFor("H4", 43.9) == Mode::kShort));
+    BOOST_TEST((ModeFor("DR", 44.0) == Mode::kFull));
     BOOST_TEST((ModeFor("I7", {}) == Mode::kFull));
     BOOST_TEST((ModeFor("", {}) == Mode::kFull));
     BOOST_TEST(ModeName(Mode::kPutt) == "putt");
@@ -68,8 +71,8 @@ BOOST_AUTO_TEST_CASE(rule_table) {
 BOOST_AUTO_TEST_CASE(club_case_and_unknown) {
     BOOST_TEST((ModeFor("sw", 20.0) == Mode::kShort));
     BOOST_TEST((ModeFor("pt", {}) == Mode::kPutt));
-    BOOST_TEST((ModeFor("7i", 20.0) == Mode::kFull));
-    BOOST_TEST((ModeFor("XX", 20.0) == Mode::kFull));
+    BOOST_TEST((ModeFor("7i", 20.0) == Mode::kShort));  // changed
+    BOOST_TEST((ModeFor("XX", 20.0) == Mode::kShort));  // changed
 }
 
 BOOST_AUTO_TEST_CASE(reason_text) {

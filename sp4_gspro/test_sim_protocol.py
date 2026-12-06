@@ -37,15 +37,18 @@ class Rule(unittest.TestCase):
         self.assertEqual(sp.mode_for("PW", 43.9), "short")
         self.assertEqual(sp.mode_for("LW", 44.0), "full")
         self.assertEqual(sp.mode_for("GW", 150.0), "full")
-        self.assertEqual(sp.mode_for("DR", 10.0), "full")
+        self.assertEqual(sp.mode_for("DR", 10.0), "short")  # changed: any club under 44 yd is short
+        self.assertEqual(sp.mode_for("I7", 20.0), "short")
+        self.assertEqual(sp.mode_for("H4", 43.9), "short")
+        self.assertEqual(sp.mode_for("DR", 44.0), "full")
         self.assertEqual(sp.mode_for("I7", None), "full")
         self.assertEqual(sp.mode_for("", None), "full")
 
     def test_club_case_and_unknown(self):
         self.assertEqual(sp.mode_for("sw", 20.0), "short")
         self.assertEqual(sp.mode_for("pt", None), "putt")
-        self.assertEqual(sp.mode_for("7i", 20.0), "full")
-        self.assertEqual(sp.mode_for("XX", 20.0), "full")
+        self.assertEqual(sp.mode_for("7i", 20.0), "short")  # changed
+        self.assertEqual(sp.mode_for("XX", 20.0), "short")  # changed
 
     def test_reason_text(self):
         self.assertEqual(sp.mode_reason("SW", 31.5), "SW at 31.5 yd -> short")

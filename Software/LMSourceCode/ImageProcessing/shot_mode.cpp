@@ -103,7 +103,8 @@ std::string ModeName(Mode mode) {
 Mode ModeFor(const std::string& club, std::optional<double> distance_yd) {
     const std::string code = Upper(club);
     if (code == "PT") return Mode::kPutt;
-    if (IsWedge(code) && (!distance_yd || *distance_yd < kShortGameMaxYd)) return Mode::kShort;
+    if (distance_yd && *distance_yd < kShortGameMaxYd) return Mode::kShort;
+    if (IsWedge(code) && !distance_yd) return Mode::kShort;
     return Mode::kFull;
 }
 

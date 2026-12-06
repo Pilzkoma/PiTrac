@@ -103,7 +103,9 @@ def mode_for(club, distance_yd):
     code = (club or "").upper()
     if code == "PT":
         return "putt"
-    if code in WEDGES and (distance_yd is None or distance_yd < SHORT_GAME_MAX_YD):
+    if distance_yd is not None and distance_yd < SHORT_GAME_MAX_YD:
+        return "short"
+    if code in WEDGES and distance_yd is None:
         return "short"
     return "full"
 
