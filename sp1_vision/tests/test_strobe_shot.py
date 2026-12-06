@@ -117,5 +117,52 @@ class ParseArgs(unittest.TestCase):
         self.assertEqual(ss.parse_args(["--out", "x"]).exposure, 80)
 
 
+class PatternArgs(unittest.TestCase):
+    def test_pattern_choices_and_exposure_default(self):
+        a = ss.parse_args(["--out", "x", "--pattern", "full", "--club", "DR"])
+        self.assertEqual((a.pattern, a.club, a.exposure), ("full", "DR", 80))
+        self.assertIsNone(ss.parse_args(["--out", "x", "--pattern", "throw"]).club)
+        self.assertIsNone(ss.parse_args(["--out", "x"]).pattern)
+        with self.assertRaises(SystemExit):
+            ss.parse_args(["--out", "x", "--pattern", "putt"])
+
+    def test_pattern_with_trigger_or_offset_refused(self):
+        with self.assertRaises(SystemExit):
+            ss.parse_args(["--out", "x", "--pattern", "full", "--trigger"])
+        with self.assertRaises(SystemExit):
+            ss.parse_args(["--out", "x", "--pattern", "full", "--offset-us", "1000"])
+
+    def test_unknown_club_gives_wedge_band(self):
+        from sp1_vision import flash_patterns as fp
+        p = ss.build_pattern(ss.parse_args(["--out", "x", "--pattern", "full"]))
+        self.assertEqual(p.name, "full")
+        self.assertEqual(p.gaps_ms, fp.pattern_for({"mode": "full", "club": None}, live=False).gaps_ms)
+        self.assertEqual(ss.build_pattern(ss.parse_args(["--out", "x", "--pattern", "throw"])).name, "throw")
+
+
+class PatternStart(unittest.TestCase):
+    def test_start_sequence_order(self):
+        from unittest import mock
+        from sp1_vision import flash_patterns as fp
+        calls = []
+
+        class T:
+            def cmd(self, line, expect="OK"):
+                calls.append(("teensy", line))
+        caps = {1: (object(), "/dev/video0"), 2: (object(), "/dev/video2")}
+        p = fp.throw_pattern()
+        with mock.patch.object(ss.sc, "set_trigger_mode", lambda c, on: calls.append(("trigger", on))),                 mock.patch.object(ss.sc, "set_gamma", lambda c, g: calls.append(("gamma", g))),                 mock.patch.object(ss, "set_manual_exposure", lambda d, e: calls.append(("exposure", d, e))),                 mock.patch.object(ss.time, "sleep", lambda s: calls.append(("sleep",))):
+            ss.start_pattern(T(), caps, p, 72, 80, 4000)
+        kinds = [c[0] for c in calls]
+        self.assertEqual(calls[0], ("teensy", "TRIG_DISARM"))
+        self.assertEqual(calls[1], ("trigger", False))
+        self.assertEqual(calls[2], ("gamma", 72))
+        self.assertEqual([c for c in calls if c[0] == "exposure"],
+                         [("exposure", "/dev/video0", 80), ("exposure", "/dev/video2", 80)])
+        self.assertLess(kinds.index("sleep"), kinds.index("teensy", 1))
+        self.assertEqual([c[1] for c in calls[kinds.index("sleep") + 1:]], fp.teensy_lines(p, max_ms=4000))
+        self.assertEqual(calls[-1], ("teensy", "RUN,4000"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sp1_vision import flash_patterns  # noqa: E402
 from sp1_vision import frame_analysis  # noqa: E402
 from sp1_vision import shot_mode  # noqa: E402
 from sp1_vision import strobe_capture as sc  # noqa: E402
@@ -88,6 +89,27 @@ def trigger_info(period_ms, delay_us, pulse_us, exposure_units, offset_us, shot_
             "cam_flash_us": {"1": delay_us, "2": off + delay_us},
             "gain": FIXED_GAIN,
             "shot_mode": shot_mode.read_shot_mode() if shot_mode_state is None else shot_mode_state}
+
+
+def build_pattern(args):
+    """The flash pattern --pattern asks for (offline: club missing -> wedges)."""
+    if args.pattern == "throw":
+        return flash_patterns.throw_pattern()
+    return flash_patterns.pattern_for({"mode": "full", "club": args.club}, live=False)
+
+
+def start_pattern(teensy, caps, p, gamma, exposure, max_ms):
+    """Start the coded train free-running: trigger mode off, gamma, exposure,
+    settle, then the pattern's Teensy lines (RUN is capped at max_ms, so no
+    keepalive is needed)."""
+    teensy.cmd("TRIG_DISARM")
+    sc.set_trigger_mode(caps, False)
+    sc.set_gamma(caps, gamma)
+    for _, dev in caps.values():
+        set_manual_exposure(dev, exposure)
+    time.sleep(sc.SETTLE_S)
+    for line in flash_patterns.teensy_lines(p, max_ms=max_ms):
+        teensy.cmd(line)
 
 
 def status_led(mode):
@@ -260,11 +282,18 @@ def parse_args(argv=None):
     ap.add_argument("--offset-us", type=int, default=None,
                     help="with --trigger: edge cam2 this much after cam1, each camera "
                          "its own flash (firmware v0.4; 1000 = part 3 of the spin design)")
+    ap.add_argument("--pattern", choices=("full", "throw"), default=None,
+                    help="record the coded full-swing flash train free-running (8 ms exposure); "
+                         "the pattern sets interval and pulse, --interval-ms/--pulse-us are ignored")
+    ap.add_argument("--club", default=None,
+                    help="with --pattern full: club code picking the gap band (default: wedges)")
     ap.add_argument("--gamma", type=int, default=sc.MEASURE_GAMMA)
     ap.add_argument("--out", required=True)
     ap.add_argument("--analyse", action="store_true",
                     help="analyse the recording already in --out, record nothing")
     args = ap.parse_args(argv)
+    if args.pattern and (args.trigger or args.offset_us is not None):
+        ap.error("--pattern cannot be combined with --trigger or --offset-us")
     if args.exposure is None:
         args.exposure = 5 if args.trigger else 80
     if args.offset_us is not None and not args.trigger:
@@ -289,20 +318,28 @@ def main(argv=None):
     got = {n: [] for n in caps}
     stop = threading.Event()
     try:
-        if args.trigger:
+        if args.pattern:
+            pattern = build_pattern(args)
+            mode_at_start = shot_mode.read_shot_mode()
+            start_pattern(teensy, caps, pattern, args.gamma, args.exposure,
+                          int((args.seconds + 2) * 1000))
+        elif args.trigger:
             teensy.cmd("TRIG_ARM")
         else:
             teensy.cmd("PULSES_FAST,{:g}".format(args.interval_ms))
             teensy.cmd("ON_BITS,{}".format(int(round(args.pulse_us / 100.0))))
             teensy.cmd("BAUD,10000")
             teensy.cmd("MODE,FAST")
-        sc.set_gamma(caps, args.gamma)
-        for _, dev in caps.values():
-            set_manual_exposure(dev, args.exposure)
-        time.sleep(sc.SETTLE_S)
-        mode_at_start = shot_mode.read_shot_mode()   # the mode the shots are played in (review I3)
+        if not args.pattern:
+            sc.set_gamma(caps, args.gamma)
+            for _, dev in caps.values():
+                set_manual_exposure(dev, args.exposure)
+            time.sleep(sc.SETTLE_S)
+            mode_at_start = shot_mode.read_shot_mode()   # the mode the shots are played in (review I3)
         max_ms = int((args.seconds + 2) * 1000)
-        if args.trigger:
+        if args.pattern:
+            pass                       # started above by start_pattern
+        elif args.trigger:
             sc.set_trigger_mode(caps, True)
             for line in trigger_run_commands(args.trigger_period_ms, args.trigger_delay_us,
                                              args.pulse_us, max_ms, args.offset_us):
@@ -340,6 +377,13 @@ def main(argv=None):
         teensy.close()
 
     save_raw(args.out, got, t0)
+    if args.pattern:
+        with open(os.path.join(args.out, "trigger.json"), "w") as fh:
+            json.dump(flash_patterns.record(pattern, mode_at_start), fh, indent=1)
+        print("raw frames in %s/raw, trigger.json in %s; analyse later with "
+              "--analyse --out %s (not run here: it needs gigabytes on room-lit 8 ms frames)"
+              % (args.out, args.out, args.out), flush=True)
+        return 0
     if args.trigger:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:
             json.dump(trigger_info(args.trigger_period_ms, args.trigger_delay_us, args.pulse_us,
