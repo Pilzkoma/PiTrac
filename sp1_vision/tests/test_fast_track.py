@@ -537,6 +537,27 @@ class TrackerScenes(unittest.TestCase):
         self.assertEqual(tr.verdict[0], "track", tr.verdict)
         self.assertGreaterEqual(len(got), 6)
 
+    def test_a_very_hard_putt_is_seeded_in_putt_mode(self):
+        # 2026-12-06 tape session, putts at 6.3-8.5 m/s (long uphill putts on
+        # big greens, owner): 210135 confirmed its seed at 8.35 m/s, over the
+        # 8 m/s top speed; 210300 (7.3 m/s) left the 300 px seek crop one
+        # period after leaving the spot, so no seed was ever confirmed
+        for speed in (8.5, 11.0):
+            path = self.roll(speed)
+            tr, got, _ = self.run_tracker(path, 30, mode="putt")
+            self.assertEqual(tr.verdict[0], "track", (speed, tr.verdict))
+            self.assertGreaterEqual(len(got), 4, speed)
+
+    def test_the_wide_seek_crop_is_for_putts_only(self):
+        tr = fast_track.Tracker(self.rig, self.rest, self.info, "putt", self.t_of(0, 1))
+        late = 8
+        x0, _, x1, _ = tr.boxes(late)[1]
+        self.assertGreater(x1 - x0, 2 * 300 + 2)
+        for mode in ("short", "full"):
+            tr = fast_track.Tracker(self.rig, self.rest, self.info, mode, self.t_of(0, 1))
+            x0, _, x1, _ = tr.boxes(late)[1]
+            self.assertLessEqual(x1 - x0, 2 * 300 + 2, mode)
+
 
 if __name__ == "__main__":
     unittest.main()
