@@ -453,6 +453,32 @@ class ServiceLogic(unittest.TestCase):
             s._poll_sim(now=100.2)          # the simulator still busy: the search goes on
             self.assertEqual(s.state, ls.ARMED)
 
+    def test_ready_while_busy_waits_for_the_search_time(self):
+        # "Schlag waehrend der Animation" (2026-12-05): the simulator accepts a
+        # shot while its ball still moves - the next ball is searched 3 s after
+        # our own shot as before, but then armed as a normal search: its impact
+        # watch is live once the ball is found, without waiting for BallReady
+        from unittest import mock
+        s = service(self.tmp, ls.IDLE)
+        s.search_at = 100.0
+        busy = dict(s.sim, ready=True, ready_while_busy=True)
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=busy):
+            s._poll_sim(now=99.9)
+            self.assertEqual(s.state, ls.IDLE)
+            s._poll_sim(now=100.0)
+            self.assertEqual(s.state, ls.ARMED)
+            self.assertFalse(s.early)
+            self.assertIsNone(s.search_at)
+
+    def test_ready_while_busy_without_a_shot_of_ours_arms_at_once(self):
+        from unittest import mock
+        s = service(self.tmp, ls.IDLE)
+        busy = dict(s.sim, ready=True, ready_while_busy=True)
+        with mock.patch.object(ls.shot_mode, "read_shot_mode", return_value=busy):
+            s._poll_sim(now=5.0)
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertFalse(s.early)
+
     def test_a_not_ready_simulator_still_idles_a_normal_search(self):
         from unittest import mock
         s = service(self.tmp, ls.ARMED)

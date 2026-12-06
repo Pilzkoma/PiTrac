@@ -362,7 +362,13 @@ class LiveService:
             return
         if self.state == OFFLINE:
             self._event("connected")
-        if self.state == IDLE and self.sim.get("ready"):
+        held = (self.sim.get("ready_while_busy") and self.search_at is not None
+                and now < self.search_at)
+        if self.state == IDLE and self.sim.get("ready") and not held:
+            # "Schlag waehrend der Animation": ready while the simulator's ball still
+            # moves - the next ball is still searched only SEARCH_AFTER_SHOT_S after
+            # our own shot (the hit ball may lie in view), but then with the impact
+            # watch live at once instead of the early search's wait
             self.search_at = None
             self._event("sim_ready")
         elif self.state == IDLE and self.search_at is not None and now >= self.search_at:

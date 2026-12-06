@@ -180,6 +180,24 @@ class DashboardApiTest(unittest.TestCase):
         self.assertEqual(d["device"], "JetsonLM")
         self.assertTrue(d["can_power_off"])
 
+    # docs/superpowers/specs/2026-12-05-shots-during-animation-design.md
+    def test_settings_default_and_switch(self):
+        p = os.path.join(tempfile.mkdtemp(), "sub", "settings.json")
+        with mock.patch.object(dashboard, "SETTINGS_PATH", p):
+            self.assertEqual(self.client.get("/api/settings").get_json(),
+                             {"shots_during_animation": False})
+            r = self.client.post("/api/settings", json={"shots_during_animation": True})
+            self.assertEqual(r.status_code, 403)
+            r = self.client.post("/api/settings", json={"shots_during_animation": "ja"},
+                                 headers={"X-JetsonLM": "1"})
+            self.assertEqual(r.status_code, 400)
+            r = self.client.post("/api/settings", json={"shots_during_animation": True},
+                                 headers={"X-JetsonLM": "1"})
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.get_json()["ok"])
+            self.assertEqual(self.client.get("/api/settings").get_json(),
+                             {"shots_during_animation": True})
+
     def test_shutdown_needs_header(self):
         with mock.patch.object(system_control, "power_off") as off:
             r = self.client.post("/api/system/shutdown")
