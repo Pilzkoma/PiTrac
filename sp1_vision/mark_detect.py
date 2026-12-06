@@ -88,20 +88,35 @@ def _fill_invalid_locally(img, valid, reach_px):
     closing of a valid pixel and keep the brightest valid grey. A local fill,
     not one global value: under a brightness gradient a global maximum would
     lift the estimate by a dim frame cut and turn the ball there into ink.
+
+    Computed without the front-by-front loop: an invalid pixel s chessboard
+    steps from the valid region gets, in that loop, the brightest valid grey
+    within s steps (every valid pixel s steps away is reached through a
+    neighbour s - 1 steps away, and none is nearer), which is the s-th 3x3
+    dilation of the valid image at that pixel. So one distance transform
+    sorts the pixels into fronts and one dilation per front fills each
+    (test_orientation_speed checks it against the loop).
     """
     out = img.copy()
-    known = valid.copy()
-    ker = np.ones((3, 3), np.uint8)
-    for _ in range(int(reach_px)):
-        if known.all():
-            break
-        grown = cv2.dilate(np.where(known, out, 0).astype(np.uint8), ker)
-        new = cv2.dilate(known.astype(np.uint8), ker).astype(bool) & ~known
-        if not new.any():
-            break
-        out[new] = grown[new]
-        known |= new
-    out[~known] = img[valid].max()
+    reach = int(reach_px)
+    if valid.all():
+        return out
+    vmax = img[valid].max()
+    dist = cv2.distanceTransform((~valid).astype(np.uint8), cv2.DIST_C, 3).ravel()
+    flat = out.reshape(-1)
+    front = np.flatnonzero((dist >= 1) & (dist <= reach))
+    if front.size:
+        steps = dist[front].astype(np.uint16)       # 16 bits: numpy's radix sort
+        order = np.argsort(steps, kind="stable")
+        front, steps = front[order], steps[order]
+        bounds = np.searchsorted(steps, np.arange(1, int(steps[-1]) + 2))
+        grown = np.where(valid, img, 0).astype(np.uint8)
+        ker = np.ones((3, 3), np.uint8)
+        for s in range(1, int(steps[-1]) + 1):
+            grown = cv2.dilate(grown, ker)
+            idx = front[bounds[s - 1]:bounds[s]]
+            flat[idx] = grown.reshape(-1)[idx]
+    flat[dist > reach] = vmax
     return out
 
 
@@ -213,9 +228,13 @@ def _frame_cut(u):
     return cv2.dilate(cut.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
 
 
-def detect_marks(u, mmap):
-    """All dark blobs >= MIN_AREA_MM2 centred within EVAL_DEG, classified."""
-    dark = dark_mask(u)
+def detect_marks(u, mmap, dark=None):
+    """All dark blobs >= MIN_AREA_MM2 centred within EVAL_DEG, classified.
+
+    dark: dark_mask(u) if the caller already has it (orient_image passes
+    the one identify uses too)."""
+    if dark is None:
+        dark = dark_mask(u)
     opened = cv2.morphologyEx(dark, cv2.MORPH_OPEN, _disc(OPEN_MM * PX_PER_MM))
     n, lab, stats, cents = cv2.connectedComponentsWithStats(opened, connectivity=8)
     near_cut = _frame_cut(u)
@@ -225,7 +244,10 @@ def detect_marks(u, mmap):
     for i in range(1, n):
         if stats[i, cv2.CC_STAT_AREA] < MIN_AREA_MM2 * _PX2_PER_MM2 * 0.5:
             continue                       # cannot reach MIN_AREA_MM2 even weighted up
-        ys, xs = np.nonzero(lab == i)
+        x0, y0 = stats[i, cv2.CC_STAT_LEFT], stats[i, cv2.CC_STAT_TOP]
+        ys, xs = np.nonzero(lab[y0:y0 + stats[i, cv2.CC_STAT_HEIGHT],
+                                x0:x0 + stats[i, cv2.CC_STAT_WIDTH]] == i)
+        ys, xs = ys + y0, xs + x0           # same pixels, same order as the whole frame
         cx, cy = float(xs.mean()), float(ys.mean())
         theta_deg = math.degrees(math.hypot(cx - c0, cy - c0) / R_OUT_PX)
         if theta_deg > EVAL_DEG:

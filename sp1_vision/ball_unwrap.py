@@ -68,27 +68,104 @@ def _normals(basis, x, y):
             + (st * np.sin(phi))[..., None] * e2), theta
 
 
+def _grid():
+    """The output grid's constant part, computed once: theta (rad) and the
+    three coefficients of n = a w + b e1 + c e2 at every pixel (the same
+    expressions as _normals, so the normals are bit for bit the same), and
+    the flat indices of the cap (theta <= MAX_DEG), the only pixels that are
+    ever projected."""
+    c = float(CENTRE_PX)
+    ys, xs = np.mgrid[0:_SIZE, 0:_SIZE].astype(np.float64)
+    x, y = xs - c, ys - c
+    theta = np.hypot(x, y) / R_OUT_PX
+    phi = np.arctan2(y, x)
+    st = np.sin(theta)
+    theta_deg = np.degrees(theta)
+    cap = np.flatnonzero(theta_deg <= MAX_DEG)
+    coeff = (np.cos(theta), st * np.cos(phi), st * np.sin(phi))
+    return theta_deg, cap, tuple(np.ascontiguousarray(q.ravel()[cap]) for q in coeff)
+
+
+_THETA_DEG, _CAP_IDX, _CAP_COEFF = _grid()
+
+
+def _project(X, Y, Z, K, dist):
+    """cv2.projectPoints of the points (X, Y, Z) (1-D arrays) with rvec =
+    tvec = 0, in numpy: the same pinhole + distortion model (k1, k2, p1,
+    p2[, k3[, k4, k5, k6[, s1..s4]]]; no tilt) with the operations in the
+    same order. Terms whose coefficient is zero are left out, which changes
+    no bit (they add 0.0 or divide by 1.0). From Python, projectPoints also
+    fills its 2N x 15 Jacobian, which was most of its 0.15 s per unwrap on
+    the Jetson."""
+    K = np.asarray(K, float)
+    k = np.zeros(14)
+    d = np.asarray(dist, float).ravel()
+    if d.size not in (4, 5, 8, 12):
+        raise ValueError("distortion vector of %d coefficients is not supported" % d.size)
+    k[:d.size] = d
+    if np.all(Z != 0):
+        z = 1.0 / Z
+    else:
+        z = np.where(Z != 0, 1.0 / np.where(Z != 0, Z, 1.0), 1.0)
+    x = X * z
+    y = Y * z
+    r2 = x * x + y * y
+    r4 = r2 * r2
+    r6 = r4 * r2
+    a1 = 2 * x * y
+    a2 = r2 + 2 * x * x
+    a3 = r2 + 2 * y * y
+    cdist = 1 + k[0] * r2 + k[1] * r4 + k[4] * r6
+    xd = x * cdist
+    yd = y * cdist
+    if k[5] or k[6] or k[7]:
+        icdist2 = 1.0 / (1 + k[5] * r2 + k[6] * r4 + k[7] * r6)
+        xd = xd * icdist2
+        yd = yd * icdist2
+    xd = xd + k[2] * a1 + k[3] * a2
+    yd = yd + k[2] * a3 + k[3] * a1
+    if k[8] or k[9] or k[10] or k[11]:
+        xd = xd + k[8] * r2 + k[9] * r4
+        yd = yd + k[10] * r2 + k[11] * r4
+    return xd * K[0, 0] + K[0, 2], yd * K[1, 1] + K[1, 2]
+
+
+# Points per chunk of the projection. Whole-cap temporaries (47k doubles,
+# 375 kB) cost more in page faults than in arithmetic on the Jetson: glibc
+# hands blocks that size out by mmap or trims them off the heap top on free,
+# and _project took 25 ms instead of 4 (2026-12-06). 96 kB blocks stay on
+# the heap.
+_CHUNK = 12000
+
+
 def unwrap(gray, K, dist, centre_cam_m):
     centre = np.asarray(centre_cam_m, float).reshape(3)
     basis = _basis(centre)
-    c = float(CENTRE_PX)
-    ys, xs = np.mgrid[0:_SIZE, 0:_SIZE].astype(np.float64)
-    n, theta = _normals(basis, xs - c, ys - c)
-    pts = centre + (BALL_RADIUS_MM / 1000.0) * n.reshape(-1, 3)
-    uv, _ = cv2.projectPoints(pts.reshape(-1, 1, 3), np.zeros(3), np.zeros(3),
-                              np.asarray(K, float), np.asarray(dist, float))
-    uv = uv.reshape(_SIZE, _SIZE, 2)
-    mx = uv[..., 0].astype(np.float32)
-    my = uv[..., 1].astype(np.float32)
-    img = cv2.remap(gray, mx, my, cv2.INTER_CUBIC,
+    r = BALL_RADIUS_MM / 1000.0
+    h, wd = gray.shape[:2]
+    # pixels off the cap map far outside the frame: border value 0, and
+    # they are invalid (zeroed) anyway
+    mx = np.full(_SIZE * _SIZE, -1000.0, np.float32)
+    my = np.full(_SIZE * _SIZE, -1000.0, np.float32)
+    valid = np.zeros(_SIZE * _SIZE, bool)
+    for i0 in range(0, len(_CAP_IDX), _CHUNK):
+        a, b, c = (q[i0:i0 + _CHUNK] for q in _CAP_COEFF)
+        # n = a w + b e1 + c e2 and centre + r n, one component at a time
+        # (the same operations as the (N,3) form, without numpy's slow
+        # 3-long inner loops)
+        X, Y, Z = (centre[i] + r * (a * basis[0, i] + b * basis[1, i] + c * basis[2, i])
+                   for i in range(3))
+        u, v = _project(X, Y, Z, K, dist)
+        idx = _CAP_IDX[i0:i0 + _CHUNK]
+        mx[idx] = u
+        my[idx] = v
+        valid[idx] = ((u >= _MARGIN_PX) & (u <= wd - 1 - _MARGIN_PX)
+                      & (v >= _MARGIN_PX) & (v <= h - 1 - _MARGIN_PX))
+    img = cv2.remap(gray, mx.reshape(_SIZE, _SIZE), my.reshape(_SIZE, _SIZE), cv2.INTER_CUBIC,
                     borderMode=cv2.BORDER_CONSTANT, borderValue=0)
-    h, w = gray.shape[:2]
-    inside = ((uv[..., 0] >= _MARGIN_PX) & (uv[..., 0] <= w - 1 - _MARGIN_PX)
-              & (uv[..., 1] >= _MARGIN_PX) & (uv[..., 1] <= h - 1 - _MARGIN_PX))
-    theta_deg = np.degrees(theta)
-    valid = (theta_deg <= MAX_DEG) & inside
+    valid = valid.reshape(_SIZE, _SIZE)
     img = np.where(valid, img, 0).astype(np.uint8)
-    return Unwrapped(img, valid, theta_deg, basis, centre, black_level(gray))
+    return Unwrapped(img, valid, _THETA_DEG.copy(), basis, centre, black_level(gray))
 
 
 def normal_at(u, x, y):
