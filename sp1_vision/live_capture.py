@@ -127,6 +127,9 @@ class LiveCameras:
         self._feeding = threading.Event()
         self._accept_from = float("inf")
         self.armed = False
+        self.pattern = None             # the armed flash_patterns.Pattern; kept after disarm
+        self._trigger_on = True         # cameras' state, set by open()
+        self._exposure_units = EXPOSURE_UNITS
 
     def open(self):
         from sp1_vision import strobe_capture as sc
@@ -139,6 +142,8 @@ class LiveCameras:
         for _, dev in self.caps.values():
             set_manual_exposure(dev, EXPOSURE_UNITS)
         sc.set_trigger_mode(self.caps, True)
+        self._trigger_on = True
+        self._exposure_units = EXPOSURE_UNITS
         self.teensy.cmd("TRIG_ARM")
         self._stop.clear()
         self._readers = [threading.Thread(target=self._read, args=(n, cap), daemon=True,
@@ -163,20 +168,43 @@ class LiveCameras:
                 pass
             time.sleep(FEED_S)
 
+    def _switch_cameras(self, p):
+        """Bring trigger mode and exposure to what the pattern needs (only what
+        differs), in the order that never leaves a camera waiting for an edge
+        nobody sends."""
+        from sp1_vision import strobe_capture as sc
+        from sp1_vision.calibration_capture import set_manual_exposure
+        if p.trigger != self._trigger_on:
+            if p.trigger:
+                self.teensy.cmd("TRIG_ARM")
+                sc.set_trigger_mode(self.caps, True)
+            else:
+                self.teensy.cmd("TRIG_DISARM")
+                sc.set_trigger_mode(self.caps, False)
+            self._trigger_on = p.trigger
+        if p.exposure_units != self._exposure_units:
+            for _, dev in self.caps.values():
+                set_manual_exposure(dev, p.exposure_units)
+            self._exposure_units = p.exposure_units
+
     def arm(self, mode_state=None):
-        """Start the offset pattern (no cap, keepalive); returns trigger.json's dict."""
-        from sp1_vision import strobe_shot
+        """Start the pattern the shot mode asks for (flash_patterns.pattern_for;
+        keepalive, no cap); returns trigger.json's dict (flash_patterns.record)."""
+        from sp1_vision import flash_patterns
+        p = flash_patterns.pattern_for(mode_state or {})
         self.teensy.cmd("KEEP,%d" % KEEPALIVE_MS)
         self._feeding.set()
         self._feeder = threading.Thread(target=self._feed, daemon=True, name="keepalive")
         self._feeder.start()
         self.ring.clear()
-        self._accept_from = time.monotonic() + ARM_SETTLE_S
-        for line in strobe_shot.trigger_run_commands(PERIOD_MS, DELAY_US, PULSE_US, 0, OFFSET_US):
+        self._accept_from = float("inf")
+        self._switch_cameras(p)
+        self._accept_from = time.monotonic() + ARM_SETTLE_S     # after the last switch
+        for line in flash_patterns.teensy_lines(p, PERIOD_MS):
             self.teensy.cmd(line)
+        self.pattern = p
         self.armed = True
-        return strobe_shot.trigger_info(PERIOD_MS, DELAY_US, PULSE_US, EXPOSURE_UNITS, OFFSET_US,
-                                        mode_state)
+        return flash_patterns.record(p, mode_state)
 
     def disarm(self):
         if self.teensy is None:

@@ -109,5 +109,113 @@ class OpenTurnsTriggerModeOff(unittest.TestCase):
         cams._stop.set()
 
 
+class ArmSetsPattern(unittest.TestCase):
+    """Task 4 (flash patterns plan 1): arm(mode_state) picks the pattern, switches
+    the cameras between trigger mode (0.5 ms) and free-running (8 ms) only when
+    needed, and opens the ring after the last switch."""
+
+    def setUp(self):
+        from unittest import mock
+        from sp1_vision import strobe_capture as sc
+        self.log = []
+        log = self.log
+
+        class FakeTeensy(object):
+            def cmd(self, line, expect=None):
+                log.append(("teensy", line))
+
+            def feed(self):
+                pass
+
+        self.cams = live_capture.LiveCameras(live_capture.RingBuffer())
+        self.cams.caps = {1: (None, "/dev/v1"), 2: (None, "/dev/v2")}
+        self.cams.teensy = FakeTeensy()
+        self.cams._trigger_on = True
+        self.cams._exposure_units = live_capture.EXPOSURE_UNITS
+        patches = [
+            mock.patch.object(sc, "set_trigger_mode",
+                              lambda caps, on: log.append(("trigger_mode", on))),
+            mock.patch("sp1_vision.calibration_capture.set_manual_exposure",
+                       lambda dev, units: log.append(("exposure", dev, units))),
+        ]
+        for pt in patches:
+            pt.start()
+            self.addCleanup(pt.stop)
+        self.addCleanup(self.cams.disarm)
+
+    def teensy_lines(self):
+        return [x[1] for x in self.log if x[0] == "teensy"]
+
+    def test_putt_arms_sync_seq(self):
+        from sp1_vision import flash_patterns
+        self.cams.arm({"mode": "putt"})
+        want = flash_patterns.teensy_lines(flash_patterns.pattern_for({"mode": "putt"}))
+        self.assertEqual(self.teensy_lines(), ["KEEP,%d" % live_capture.KEEPALIVE_MS] + want)
+        self.assertEqual([x for x in self.log if x[0] != "teensy"], [])   # no switch needed
+        self.assertTrue(self.cams.armed)
+        self.assertEqual(self.cams.pattern.name, "putt")
+
+    def test_short_arms_offset_seq(self):
+        from sp1_vision import flash_patterns
+        self.cams.arm({"mode": "short"})
+        want = flash_patterns.teensy_lines(flash_patterns.pattern_for({"mode": "short"}))
+        self.assertEqual(self.teensy_lines(), ["KEEP,%d" % live_capture.KEEPALIVE_MS] + want)
+        self.assertEqual(self.cams.pattern.name, "short")
+
+    def test_no_mode_state_still_arms(self):
+        info = self.cams.arm(None)
+        self.assertEqual(info["pattern"], "short")      # FULL_TRAIN_LIVE is off
+        self.assertEqual(self.cams.pattern.name, "short")
+
+    def test_record_names_the_pattern(self):
+        info = self.cams.arm({"mode": "putt"})
+        self.assertEqual(info["pattern"], "putt")
+        self.assertEqual(info["shot_mode"], {"mode": "putt"})
+
+    def test_pattern_none_before_arm(self):
+        self.assertIsNone(self.cams.pattern)
+
+    def test_full_then_putt_restores_trigger_and_exposure(self):
+        from unittest import mock
+        from sp1_vision import flash_patterns as fp
+        with mock.patch.object(fp, "FULL_TRAIN_LIVE", True):
+            self.cams.arm({"mode": "full", "club": "DR"})
+        self.assertEqual(self.cams.pattern.name, "full")
+        self.assertFalse(self.cams._trigger_on)
+        log = self.log
+        i_dis = log.index(("teensy", "TRIG_DISARM"))
+        i_mode = log.index(("trigger_mode", False))
+        i_exp = log.index(("exposure", "/dev/v1", fp.EXPOSURE_FULL))
+        i_run = [k for k, x in enumerate(log) if x[0] == "teensy" and x[1].startswith("RUN")][0]
+        self.assertLess(i_dis, i_mode)
+        self.assertLess(i_mode, i_exp)
+        self.assertLess(i_exp, i_run)
+        self.assertIn(("exposure", "/dev/v2", fp.EXPOSURE_FULL), log)
+        self.assertGreater(self.cams._accept_from, time.monotonic() - 1.0)
+
+        self.cams.disarm()
+        del log[:]
+        before = time.monotonic()
+        self.cams.arm({"mode": "putt"})
+        i_arm = log.index(("teensy", "TRIG_ARM"))
+        i_mode = log.index(("trigger_mode", True))
+        i_exp = log.index(("exposure", "/dev/v1", fp.EXPOSURE_TRIGGER))
+        i_seq = [k for k, x in enumerate(log) if x[0] == "teensy" and x[1].startswith("SEQ")][0]
+        self.assertLess(i_arm, i_mode)
+        self.assertLess(i_mode, i_exp)
+        self.assertLess(i_exp, i_seq)
+        self.assertTrue(self.cams._trigger_on)
+        self.assertEqual(self.cams._exposure_units, fp.EXPOSURE_TRIGGER)
+        self.assertGreaterEqual(self.cams._accept_from, before + live_capture.ARM_SETTLE_S)
+
+    def test_same_state_does_not_switch_again(self):
+        self.cams.arm({"mode": "putt"})
+        self.cams.disarm()
+        del self.log[:]
+        self.cams.arm({"mode": "short"})
+        self.assertEqual([x for x in self.log if x[0] != "teensy"], [])
+        self.assertNotIn("TRIG_ARM", self.teensy_lines())
+
+
 if __name__ == "__main__":
     unittest.main()
