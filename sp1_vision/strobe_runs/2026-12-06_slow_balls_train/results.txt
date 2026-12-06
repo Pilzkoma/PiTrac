@@ -1,0 +1,34 @@
+Slow balls under a free-running flash train (flash-pattern design, "slow balls in full mode").
+2026-12-06 ~15:08-15:10, Jetson; owner at the mat, room lights on.
+
+Recording: python3 -m sp1_vision.strobe_shot --exposure 80 --interval-ms 1.3 --pulse-us 100
+--seconds 75 --out /tmp/slowballs_2026-12-06 (free-running, 8.0 ms exposure, one 100 us flash
+every 1.4 ms = 1.3 ms off + 0.1 ms on, i.e. the wedge band's spacing at today's pulse; gain 50).
+9065 / 9064 frames (cam1 / cam2), raw JPEGs kept on the Jetson under /tmp (not in the repo).
+strobe_shot's own analyse() was stopped: it runs Hough on every moving frame and had grown to
+4.9 GB RSS of 6.8 GB on room-lit 8 ms frames (frame-wide motion from the flash count per frame).
+
+Shots (rest-ball patch at cam1 (385,610), slow_rest.py): chips leave at 11.12, 22.19, 35.25 s;
+putts at 53.79 and 62.66 s; the ball placed at 66.3 s was not hit before the end.
+
+What the balls look like (slow_sheet.py; chip22_cam1.png, putt53_cam1.png every frame from
+impact; chip22_crop.png, putt53_crop.png at full resolution):
+- Chip (~4 m/s from the smear: ~50 px of elongation over ~5 gaps at ~0.57 mm/px, a rough
+  reading): the ~6 copies per frame merge into one sausage ~1.6-1.7 ball diameters long. No
+  separated copies; the marks are smeared to a few dark smudges, not readable.
+  Its floor shadow is a comb of 5-6 separate stripes, one per flash (sharp shadow edge).
+- Putt (~1-1.5 m/s): one round, slightly widened white disc per frame; the marks are gone
+  entirely. The centre is still measurable, but it is a mean over the 8 ms exposure, not a
+  flash instant, and gives no spin.
+- The chipped ball stays lit up to the top of the view at this height.
+- Rest frames flicker ~6 % in the ball patch with a ~0.11 s beat (5 or 6 flashes per 8.24 ms
+  frame at a 1.4 ms spacing).
+
+Consequences for the design:
+- Confirms what the owner saw before: slow balls under a full-swing train smear. Putts stay
+  on the trigger pattern (putt mode by club), chips under 44 yd go short by the new distance
+  rule (plan 1, Task 3).
+- A slow ball that still lands in full mode (a mishit, no simulator) is recognisable: one
+  blob per frame, elongated along the path (chip) or a disc without copies (putt), against
+  separated round copies for a fast ball. That is the cue for the design's reactive switch to
+  a sparse train; speed is roughly readable from the smear length, spin is not.
