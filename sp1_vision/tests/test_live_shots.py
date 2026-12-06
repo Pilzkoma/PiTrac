@@ -243,6 +243,9 @@ class FakeTracker:
     def boxes(self, k):
         return {1: None, 2: None}
 
+    def fit_boxes(self):
+        return {1: None, 2: None}
+
     def update(self, k, cands):
         self.k0 = k if self.k0 is None else self.k0
         n = k - self.k0

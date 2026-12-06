@@ -26,6 +26,9 @@ MIN_TRACKED = 3
 SEEK_MAX_HALF_PX = {"putt": 700, "short": 300, "full": 300}  # seek crops are capped at this half-size
 # (putt 300 -> 700 2026-12-06: at 300 a putt above ~6 m/s had one period in the crop after leaving
 # the spot and a seed needs two; 7.3 m/s putt 210300 was lost that way)
+SEEK_FIT_HALF_PX = 300      # a wider seek crop takes its positive image's fit and scale from this
+# box round the rest ball (2026-12-06 A/B: fitted over the whole 700 px crop, feet and putter moved
+# the scale and the circles of ordinary putts 3-6 px; 3 putts lost, 2 directions off by 2-5 deg)
 NOISE_CIRCLES = 40          # more circles than this in one crop: the scene changed, the tracker
                             # ends (real shots <= 13 on 23 chips and putts; a foot or club gave
                             # 49 then 100+ and 14.6 s of Hough and pairs, 2026-12-02)
@@ -143,49 +146,78 @@ class CropReference(object):
             setattr(self, name, x)
         self._ii = None
 
-    def positive(self, img, box):
+    def positive(self, img, box, fit_box=None):
         """uint8 positive image of the box: img minus the best fit
         ca * a + cb * b over the box, clipped at 0, scaled to 220 at the
         99.9th percentile (at least POSITIVE_MIN_TOP), as
         PositiveReference.positive does over the whole frame (the
         percentile from every second pixel in both directions - it only
-        sets the scale)."""
+        sets the scale).
+
+        fit_box (inside box): the fit and the scale are those of fit_box
+        instead, so fit_box's pixels are positive(img, fit_box)'s and what
+        else lies in the box (feet, the putter) does not move them."""
+        if fit_box is None:
+            ca, cb = self._fit(img, box)
+            return self._scaled(img, box, ca, cb)[0]
+        ca, cb = self._fit(img, fit_box)
+        top = self._scaled(img, fit_box, ca, cb)[1]
+        return self._scaled(img, box, ca, cb, top)[0]
+
+    def _fit(self, img, box):
         x0, y0, x1, y1 = box
         a = self.a[y0:y1, x0:x1]
         b = self.b[y0:y1, x0:x1]
-        f8 = img[y0:y1, x0:x1]
-        f = f8.astype(np.float32)
+        f = img[y0:y1, x0:x1].astype(np.float32)
         aa, ab, bb = (self._box_sum(ii, box) for ii in self._integrals())
         inv = np.linalg.pinv(np.array([[aa, ab], [ab, bb]], dtype=np.float64))
         fr = f.ravel()
         ca, cb = inv @ np.array([float(fr @ a.ravel()), float(fr @ b.ravel())])
-        got = native_lib.positive(f8, a, b, ca, cb, strobe_event.POSITIVE_MIN_TOP)
-        return got if got is not None else _scaled_positive(f, a, b, ca, cb)
+        return ca, cb
+
+    def _scaled(self, img, box, ca, cb, top=None):
+        """(uint8 positive image of the box with fit ca, cb, top used): the
+        box's own percentile when top is None."""
+        x0, y0, x1, y1 = box
+        a = self.a[y0:y1, x0:x1]
+        b = self.b[y0:y1, x0:x1]
+        f8 = img[y0:y1, x0:x1]
+        got = native_lib.positive_ex(f8, a, b, ca, cb, strobe_event.POSITIVE_MIN_TOP,
+                                     0.0 if top is None else top)
+        if got is not None:
+            return got
+        return _scaled_positive(f8.astype(np.float32), a, b, ca, cb, top, with_top=True)
 
 
-def _scaled_positive(f, a, b, ca, cb):
+def _scaled_positive(f, a, b, ca, cb, top=None, with_top=False):
     """f - (ca a + cb b) clipped at 0, scaled to 220 at the 99.9th percentile
-    of every second pixel (at least POSITIVE_MIN_TOP), uint8. native_lib's
-    positive is this, compiled and bit for bit (2026-12-05: it was 60 % of a
-    crop on the Jetson)."""
+    of every second pixel (at least POSITIVE_MIN_TOP) or at top when given,
+    uint8 (with with_top: (image, top used)). native_lib's positive /
+    positive_ex is this, compiled and bit for bit (2026-12-05: it was 60 %
+    of a crop on the Jetson)."""
     d = f - np.float32(ca) * a
     d -= np.float32(cb) * b
     np.maximum(d, 0, out=d)
-    top = max(float(np.percentile(d[::2, ::2], 99.9)), strobe_event.POSITIVE_MIN_TOP)
+    if top is None:
+        top = max(float(np.percentile(d[::2, ::2], 99.9)) if d.size else 0.0,
+                  strobe_event.POSITIVE_MIN_TOP)
     d *= np.float32(220.0 / top)
     np.minimum(d, 255, out=d)
-    return d.astype(np.uint8)
+    out = d.astype(np.uint8)
+    return (out, top) if with_top else out
 
 
-def crop_candidates(ref, img, box, low, high):
+def crop_candidates(ref, img, box, low, high, fit_box=None):
     """frame_analysis.ball_candidates on the box's positive image, in
-    full-frame pixels [(u, v, r)]; [] for a box narrower than a ball."""
+    full-frame pixels [(u, v, r)]; [] for a box narrower than a ball.
+    fit_box: the positive image's fit and scale from that box
+    (CropReference.positive; Tracker.fit_boxes)."""
     if box is None:
         return []
     x0, y0, x1, y1 = box
     if x1 - x0 < 2 * low or y1 - y0 < 2 * low:
         return []
-    pos = ref.positive(img, box)
+    pos = ref.positive(img, box, fit_box)
     return [(u + x0, v + y0, r) for u, v, r in frame_analysis.ball_candidates(pos, low, high)]
 
 
@@ -437,8 +469,11 @@ class Tracker(object):
 
     # -- crops ---------------------------------------------------------------
     def boxes(self, k):
-        """{cam: (x0, y0, x1, y1) or None}: where period k's ball can be."""
+        """{cam: (x0, y0, x1, y1) or None}: where period k's ball can be.
+        A seek box wider than SEEK_FIT_HALF_PX gets its fit box (see
+        fit_boxes) beside it."""
         out = {}
+        self._fit = {}
         for cam in (1, 2):
             t = self.t_of(k, cam)
             if self.state == "seeking":
@@ -446,6 +481,8 @@ class Tracker(object):
                 r = _radius_px(self.rig, cam, self.rest)
                 half = min(SEEK_MAX_HALF_PX[self.mode], 2 * r + _focal(self.rig, cam) * self._reach_m(t)
                            / float(np.linalg.norm(self.rest)))
+                if half > SEEK_FIT_HALF_PX:
+                    self._fit[cam] = clip_box(uv[0], uv[1], SEEK_FIT_HALF_PX, (800, 1280))
             else:
                 p = self.predict(t)
                 if p[2] <= 0.05:
@@ -456,6 +493,12 @@ class Tracker(object):
                 half = 2.5 * r + _focal(self.rig, cam) * self._gate_m(t) / float(np.linalg.norm(p))
             out[cam] = clip_box(uv[0], uv[1], half, (800, 1280))
         return out
+
+    def fit_boxes(self):
+        """{cam: box or None} for the last boxes() call: the box round the
+        rest ball a wide seek box takes its positive image's fit and scale
+        from (crop_candidates' fit_box)."""
+        return {cam: getattr(self, "_fit", {}).get(cam) for cam in (1, 2)}
 
     # -- one period -------------------------------------------------------------
     def _pair_ok(self, xyz, c1, c2, uv2, reproj_gate):

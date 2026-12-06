@@ -39,14 +39,22 @@ double percentile_999(std::vector<float>& x) {
 extern "C" {
 
 // f8 / a / b point at the box's first pixel, steps in bytes; out is h x w
-// contiguous. 0 on success.
-int jlm_positive(const uint8_t* f8, long f_step, const float* a, long a_step, const float* b, long b_step,
-                 int h, int w, double ca, double cb, double min_top, uint8_t* out) {
-    if (h <= 0 || w <= 0) return 0;
+// contiguous. fixed_top > 0: the scale's top is given (a wide seek box
+// scaled as its near box was, 2026-12-06) and no percentile is taken;
+// otherwise the percentile rule above. top_out (may be null) gets the top
+// used. 0 on success.
+int jlm_positive_ex(const uint8_t* f8, long f_step, const float* a, long a_step, const float* b, long b_step,
+                    int h, int w, double ca, double cb, double min_top, double fixed_top, uint8_t* out,
+                    double* top_out) {
+    if (h <= 0 || w <= 0) {
+        if (top_out) *top_out = fixed_top > 0.0 ? fixed_top : min_top;
+        return 0;
+    }
+    const bool sampling = !(fixed_top > 0.0);
     const float caf = static_cast<float>(ca), cbf = static_cast<float>(cb);
     std::vector<float> d(static_cast<size_t>(h) * w);
     std::vector<float> sample;
-    sample.reserve(static_cast<size_t>((h + 1) / 2) * ((w + 1) / 2));
+    if (sampling) sample.reserve(static_cast<size_t>((h + 1) / 2) * ((w + 1) / 2));
     for (int y = 0; y < h; ++y) {
         const uint8_t* fr = f8 + y * f_step;
         const float* ar = reinterpret_cast<const float*>(reinterpret_cast<const char*>(a) + y * a_step);
@@ -60,10 +68,11 @@ int jlm_positive(const uint8_t* f8, long f_step, const float* a, long a_step, co
             v = np_maximum(v, 0.0f);
             dr[x] = v;
         }
-        if (y % 2 == 0)
+        if (sampling && y % 2 == 0)
             for (int x = 0; x < w; x += 2) sample.push_back(dr[x]);
     }
-    const double top = std::max(percentile_999(sample), min_top);
+    const double top = sampling ? std::max(percentile_999(sample), min_top) : fixed_top;
+    if (top_out) *top_out = top;
     const float scale = static_cast<float>(220.0 / top);
     for (size_t i = 0; i < d.size(); ++i) {
         float v = d[i] * scale;
@@ -71,6 +80,12 @@ int jlm_positive(const uint8_t* f8, long f_step, const float* a, long a_step, co
         out[i] = static_cast<uint8_t>(v);
     }
     return 0;
+}
+
+// the box scaled by its own percentile (the original entry point)
+int jlm_positive(const uint8_t* f8, long f_step, const float* a, long a_step, const float* b, long b_step,
+                 int h, int w, double ca, double cb, double min_top, uint8_t* out) {
+    return jlm_positive_ex(f8, f_step, a, a_step, b, b_step, h, w, ca, cb, min_top, 0.0, out, nullptr);
 }
 
 }  // extern "C"

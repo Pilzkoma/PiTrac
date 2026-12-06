@@ -71,6 +71,74 @@ class PositiveNativeCases(object):
                       ("saturated", _frame(rs, cls.ref, [(640, 400, 120, 255), (640, 400, 60, 0)]))]
 
 
+# a wide putt seek box round a rest ball and its fit box (fast_track.SEEK_FIT_HALF_PX)
+WIDE, FIT = (0, 100, 1280, 800), (340, 150, 940, 750)
+
+
+def _cluttered(img):
+    """img with a bright foot and putter outside FIT: moved the fit and the
+    scale of the whole wide box (2026-12-06 A/B)."""
+    out = img.copy()
+    out[120:400, 980:1200] = 250
+    out[600:640, 40:300] = 200
+    return out
+
+
+class FitBoxCases(object):
+    def check_fit_box_pixels_are_the_fit_boxes_own(self):
+        for name, img in self.frames:
+            for frame in (img, _cluttered(img)):
+                with self.subTest(name=name):
+                    wide = self.ref.positive(frame, WIDE, FIT)
+                    own = self.ref.positive(frame, FIT)
+                    x0, y0, x1, y1 = FIT
+                    inner = wide[y0 - WIDE[1]:y1 - WIDE[1], x0 - WIDE[0]:x1 - WIDE[0]]
+                    self.assertEqual(int(np.count_nonzero(inner != own)), 0)
+
+    def check_clutter_outside_does_not_move_the_fit_box(self):
+        img = self.frames[0][1]
+        a = self.ref.positive(img, WIDE, FIT)
+        b = self.ref.positive(_cluttered(img), WIDE, FIT)
+        x0, y0, x1, y1 = FIT
+        sl = (slice(y0 - WIDE[1], y1 - WIDE[1]), slice(x0 - WIDE[0], x1 - WIDE[0]))
+        self.assertEqual(int(np.count_nonzero(a[sl] != b[sl])), 0)
+        # ...while without the fit box the clutter does move it (the defect)
+        c = self.ref.positive(img, WIDE)[sl]
+        d = self.ref.positive(_cluttered(img), WIDE)[sl]
+        self.assertGreater(int(np.count_nonzero(c != d)), 0)
+
+
+class FitBoxFallback(PositiveNativeCases, FitBoxCases, unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(native_lib, "lib", lambda: None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_fit_box_pixels_are_the_fit_boxes_own(self):
+        self.check_fit_box_pixels_are_the_fit_boxes_own()
+
+    def test_clutter_outside_does_not_move_the_fit_box(self):
+        self.check_clutter_outside_does_not_move_the_fit_box()
+
+
+@unittest.skipUnless(native_lib.lib() is not None, "native library not built (sp1_vision/native/build.sh)")
+class FitBoxNative(PositiveNativeCases, FitBoxCases, unittest.TestCase):
+    def test_fit_box_pixels_are_the_fit_boxes_own(self):
+        self.check_fit_box_pixels_are_the_fit_boxes_own()
+
+    def test_clutter_outside_does_not_move_the_fit_box(self):
+        self.check_clutter_outside_does_not_move_the_fit_box()
+
+    def test_the_native_fit_box_image_is_pythons_bit_for_bit(self):
+        for name, img in self.frames:
+            for frame in (img, _cluttered(img)):
+                with self.subTest(name=name):
+                    got = self.ref.positive(frame, WIDE, FIT)
+                    with mock.patch.object(native_lib, "lib", lambda: None):
+                        want = self.ref.positive(frame, WIDE, FIT)
+                    self.assertEqual(int(np.count_nonzero(got != want)), 0)
+
+
 class Fallback(PositiveNativeCases, unittest.TestCase):
     def test_without_the_library_it_is_the_python_image(self):
         with mock.patch.object(native_lib, "lib", lambda: None):

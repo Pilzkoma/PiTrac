@@ -38,6 +38,11 @@ def _load():
     lib.jlm_constants.restype = i
     lib.jlm_positive.argtypes = [u8p, li, fp, li, fp, li, i, i, d, d, d, u8p]
     lib.jlm_positive.restype = i
+    # jlm_positive_ex (2026-12-06): optional, a library built before it
+    # still loads and positive_ex falls back to Python
+    if hasattr(lib, "jlm_positive_ex"):
+        lib.jlm_positive_ex.argtypes = [u8p, li, fp, li, fp, li, i, i, d, d, d, d, u8p, dp]
+        lib.jlm_positive_ex.restype = i
     return lib
 
 
@@ -67,3 +72,23 @@ def positive(f8, a, b, ca, cb, min_top):
                           b.ctypes.data_as(fp), b.strides[0], h, w, float(ca), float(cb), float(min_top),
                           out.ctypes.data_as(u8p))
     return out if got == 0 else None
+
+
+def positive_ex(f8, a, b, ca, cb, min_top, fixed_top=0.0):
+    """positive with the scale's top given (fixed_top > 0) or measured as
+    positive does: (uint8 (h, w), top used), or None without the library
+    or its jlm_positive_ex."""
+    lb = lib()
+    if lb is None or not hasattr(lb, "jlm_positive_ex"):
+        return None
+    h, w = f8.shape
+    if (f8.dtype != np.uint8 or a.dtype != np.float32 or b.dtype != np.float32 or a.shape != f8.shape
+            or b.shape != f8.shape or f8.strides[1] != 1 or a.strides[1] != 4 or b.strides[1] != 4):
+        return None
+    out = np.empty((h, w), np.uint8)
+    top = ctypes.c_double(0.0)
+    u8p, fp = ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_float)
+    got = lb.jlm_positive_ex(f8.ctypes.data_as(u8p), f8.strides[0], a.ctypes.data_as(fp), a.strides[0],
+                             b.ctypes.data_as(fp), b.strides[0], h, w, float(ca), float(cb), float(min_top),
+                             float(fixed_top), out.ctypes.data_as(u8p), ctypes.byref(top))
+    return (out, top.value) if got == 0 else None

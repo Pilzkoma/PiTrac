@@ -226,6 +226,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
         arrival = max(win[n][i][0] for n, i in idx.items() if i is not None)
         w0 = time.perf_counter()
         boxes = tr.boxes(k)
+        fits = tr.fit_boxes()
 
         def work(cam):
             # one camera's frame, in its own thread as the live service does
@@ -234,7 +235,7 @@ def fast_shot(rig, floor, info, got, prep, t_cand, mode, cone_executor=None):
             a = time.perf_counter()
             img = sc.decode(win[cam][idx[cam]][1])
             b = time.perf_counter()
-            c = fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high)
+            c = fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high, fits[cam])
             return cam, img, c, b - a, time.perf_counter() - b
         cands = {}
         for cam, img, c, t_dec, t_crop in threads.map(work, (1, 2)):

@@ -227,7 +227,7 @@ class TrackerScenes(unittest.TestCase):
                                    cv2.IMREAD_GRAYSCALE)
                 truth[(cam, k)] = rest_ball._project(self.rig, cam, pos)[0]
                 cands[cam] = fast_track.crop_candidates(self.refs[cam], img, boxes[cam],
-                                                        self.low, self.high)
+                                                        self.low, self.high, tr.fit_boxes()[cam])
             for cam, kk, t, c in tr.update(k, cands):
                 got[(cam, kk)] = c
                 self.cone_back(tr, cam, kk, t, c, path)
@@ -553,10 +553,15 @@ class TrackerScenes(unittest.TestCase):
         late = 8
         x0, _, x1, _ = tr.boxes(late)[1]
         self.assertGreater(x1 - x0, 2 * 300 + 2)
+        # its positive image is fitted and scaled on the old 300 px box
+        fx0, fy0, fx1, fy1 = tr.fit_boxes()[1]
+        self.assertLessEqual(fx1 - fx0, 2 * fast_track.SEEK_FIT_HALF_PX + 2)
+        self.assertTrue(x0 <= fx0 and fx1 <= x1)
         for mode in ("short", "full"):
             tr = fast_track.Tracker(self.rig, self.rest, self.info, mode, self.t_of(0, 1))
             x0, _, x1, _ = tr.boxes(late)[1]
             self.assertLessEqual(x1 - x0, 2 * 300 + 2, mode)
+            self.assertEqual(tr.fit_boxes(), {1: None, 2: None}, mode)
 
 
 if __name__ == "__main__":

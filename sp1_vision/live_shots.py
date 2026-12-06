@@ -634,6 +634,7 @@ class LiveService:
     def _period(self, ctx, k, frames):
         tr, prep = ctx["tr"], ctx["prep"]
         boxes = tr.boxes(k)
+        fits = tr.fit_boxes()
         low, high = self.bounds
 
         def work(cam):
@@ -641,7 +642,7 @@ class LiveService:
             if f is None:
                 return cam, None, None
             img = _decode(f[1])
-            return cam, img, fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high)
+            return cam, img, fast_track.crop_candidates(prep.ref(cam), img, boxes[cam], low, high, fits[cam])
         results = list(self.threads.map(work, (1, 2))) if self.threads else [work(1), work(2)]
         cands = {}
         for cam, img, c in results:

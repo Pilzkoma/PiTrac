@@ -44,7 +44,7 @@ class Rendered(unittest.TestCase):
                                                     [path(self.t_of(k, cam))])),
                                          cv2.IMREAD_GRAYSCALE)
                 cands[cam] = fast_track.crop_candidates(self.refs[cam], imgs[cam], boxes[cam],
-                                                        self.low, self.high)
+                                                        self.low, self.high, tr.fit_boxes()[cam])
             for cam, kk, t, c in tr.update(k, cands):
                 # a confirmed seed returns the previous period's circles too
                 gray = imgs[cam] if kk == k else cv2.imdecode(
