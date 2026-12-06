@@ -521,14 +521,27 @@ def across_residuals_m(track, obs):
     return _across_arrays(track, _ObsArrays(obs))
 
 
-def _across_arrays(track, a):
+def across_vectors_m(track, obs):
+    """(n, 3): from each ray to the track's point at its instant, the part
+    across the ray (across_residuals_m are their lengths)."""
+    obs = list(obs)
+    if not obs:
+        return np.zeros((0, 3))
+    return _across_vector_arrays(track, _ObsArrays(obs))
+
+
+def _across_vector_arrays(track, a):
     taus = a.t - track.t0
     pos = _bases(track.model, track.floor, taus, track.free) + np.einsum(
         "nik,k->ni", _designs(track.model, track.floor, taus, track.tau_switch, track.free),
         track.params)
     r = pos - a.origins
     d = a.dirs
-    return np.linalg.norm(r - np.einsum("ni,ni->n", r, d)[:, None] * d, axis=1)
+    return r - np.einsum("ni,ni->n", r, d)[:, None] * d
+
+
+def _across_arrays(track, a):
+    return np.linalg.norm(_across_vector_arrays(track, a), axis=1)
 
 
 def loo_across_m(obs, model, t0, floor, t_switch=None, free=False):

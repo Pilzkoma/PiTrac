@@ -305,6 +305,80 @@ class RenderedShots(unittest.TestCase):
             true = float(np.linalg.norm(v_true(la["t_s"])))
             self.assertLess(abs(la["speed_mps"] / true - 1.0), 0.01)
 
+    def moved(self, obs, i, offset_m):
+        """obs with ray i re-aimed at its point 0.45 m out moved by offset_m."""
+        o = obs[i]
+        p = o.origin + o.direction * 0.45 + np.asarray(offset_m, float)
+        obs = list(obs)
+        obs[i] = bt.Obs(o.t, o.cam, o.origin, p - o.origin, k=o.k)
+        return obs
+
+    def test_a_ball_off_its_path_in_both_cameras_does_not_cost_the_shot(self):
+        # 2026-12-06 mat putts: hard putts lost to the centre check had their
+        # flagged images in pairs - both cameras off the track at the same
+        # instant by the same amount (2.4 / 2.5 mm), the neighbours clean.
+        # Two instants here (4 of 14 images, over MAX_FLAGGED_SHARE), the
+        # ball 2.5 mm above its path: the images are right, the ball is off,
+        # and the shot stays, the instants left out as "off path".
+        obs, rest, v_true = self.chip_rays(0.00025)
+        up = self.floor.up
+        hop = [i for i, o in enumerate(obs) if o.k in (2, 4)]
+        self.assertEqual(len(hop), 4)
+        for i in hop:
+            obs = self.moved(obs, i, 0.0025 * up)
+        images, fine, passing, rms, la, why = self.through_trajectory(obs, rest)
+        self.assertIsNone(why)
+        self.assertEqual([images[i]["status"] for i in hop], ["off path"] * 4)
+        self.assertEqual([im["status"] for i, im in enumerate(images) if i not in hop],
+                         [None] * 10)
+        self.assertEqual(len(passing), 10)
+        self.assertLess(rms, 0.4)
+        true = float(np.linalg.norm(v_true(la["t_s"])))
+        self.assertLess(abs(la["speed_mps"] / true - 1.0), 0.01)
+
+    def test_bad_centres_in_one_camera_still_fail_the_shot(self):
+        # the same number of bad images, but each in one camera only (the
+        # other camera's image of the instant clean): bad centres, not the
+        # ball - over MAX_FLAGGED_SHARE the shot is rejected as before
+        obs, rest, _v = self.chip_rays(0.00025)
+        bad = [i for i, o in enumerate(obs) if (o.k, o.cam) in ((1, 1), (2, 2), (3, 1), (5, 2))]
+        self.assertEqual(len(bad), 4)
+        for i in bad:
+            a = np.cross(obs[i].direction, [0.0, 0.0, 1.0])
+            obs = self.moved(obs, i, 0.003 * a / np.linalg.norm(a))
+        images, _f, _p, _r, _la, why = self.through_trajectory(obs, rest)
+        self.assertIsNotNone(why)
+        self.assertIn("fail the centre check", why)
+        self.assertNotIn("off path", [im["status"] for im in images])
+
+    def test_both_cameras_off_in_different_directions_is_not_off_path(self):
+        # both images of an instant flagged, but each displaced its own way:
+        # two bad centres, which the pair rule must not excuse
+        obs, rest, _v = self.chip_rays(0.00025)
+        up = self.floor.up
+        for k in (2, 4):
+            i1, i2 = [i for i, o in enumerate(obs) if o.k == k]
+            obs = self.moved(obs, i1, 0.0025 * up)
+            obs = self.moved(obs, i2, -0.0025 * up)
+        images, _f, _p, _r, _la, why = self.through_trajectory(obs, rest)
+        self.assertIsNotNone(why)
+        self.assertNotIn("off path", [im["status"] for im in images])
+
+    def test_off_path_instants_are_limited(self):
+        # a track the ball leaves at most instants is not the ball's path:
+        # off-path pairs plus bad images at most MAX_REMOVED_SHARE of the rays
+        # (the two off-path instants of the case above, 4 of 14 rays, under
+        # a limit of 3)
+        obs, rest, _v = self.chip_rays(0.00025)
+        up = self.floor.up
+        for i, o in enumerate(obs):
+            if o.k in (2, 4):
+                obs = self.moved(obs, i, 0.0025 * up)
+        with mock.patch.object(strobe_spin, "MAX_REMOVED_SHARE", 0.25):
+            images, _f, passing, _r, _la, why = self.through_trajectory(obs, rest)
+        self.assertIsNotNone(why)
+        self.assertEqual(passing, [])
+
     def test_one_failing_shot_does_not_end_the_run(self):
         # R19: shot 1 raises, shot 2 is still analysed
         calls = []

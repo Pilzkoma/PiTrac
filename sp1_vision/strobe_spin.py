@@ -77,6 +77,13 @@ MIN_TRACK_OBS = strobe_event.MIN_INLIERS
 LAUNCH_EDGE_S = ball_track.LAUNCH_WINDOW_S - 0.001
 MAX_TRACK_RMS_MM = 0.8      # R20: kept rays' across rms, the scale of CENTRE_FLAG_MM
 MAX_FLAGGED_SHARE = 0.25    # R21: share of a track's images its fit may leave out
+# 2026-12-06 mat putts: an instant whose two images are both off the track
+# the same way is the ball off its path (a hop while a hard putt slides),
+# not two bad centres. Agreeing to this across the rays, the pair leaves the
+# fit as "off path", outside MAX_FLAGGED_SHARE; bad images and off-path
+# pairs together at most MAX_REMOVED_SHARE.
+PAIR_AGREE_MM = 0.8         # the scale of CENTRE_FLAG_MM
+MAX_REMOVED_SHARE = 0.5
 
 
 # ---- analysis ---------------------------------------------------------------
@@ -176,6 +183,22 @@ def launch_track(track, rays):
         return track
 
 
+def _off_path_mate(rays, loo, i, fit, flag_m):
+    """Index of the other camera's ray of ray i's instant (same k) when it is
+    flagged too and both lie off the fit the same way (across vectors within
+    PAIR_AGREE_MM): the ball off its path, not two bad centres. Else None."""
+    o = rays[i]
+    if o.k is None:
+        return None
+    for j, r in enumerate(rays):
+        if j != i and r.k == o.k and r.cam != o.cam and loo[j] > flag_m:
+            e = ball_track.across_vectors_m(fit, [o, r])
+            if 1000.0 * float(np.linalg.norm(e[0] - e[1])) <= PAIR_AGREE_MM:
+                return j
+            return None
+    return None
+
+
 def trajectory(images, rays, track, floor):
     """The fine track and the rays it rests on (controller ruling R21).
 
@@ -195,6 +218,11 @@ def trajectory(images, rays, track, floor):
     the limit is reached, or fewer than MIN_KEPT would remain, passing is
     empty and the shot fails the gate.
 
+    An instant whose two images are both above the flag and off the fit the
+    same way (_off_path_mate) goes as one, the ball off its path ("off
+    path", 2026-12-06): outside MAX_FLAGGED_SHARE and n_flagged, with the
+    bad images at most MAX_REMOVED_SHARE of the rays.
+
     The flagged images stay listed ("centre flagged"); images without a
     residual are "centre unchecked" (too few cone rays, or a rank-deficient
     refit); neither is in the fit. Fills loo_mm, across_mm (about the
@@ -205,7 +233,8 @@ def trajectory(images, rays, track, floor):
     fine, passing, loo_of = track, [], {}
     flag_m = orientation_check.CENTRE_FLAG_MM / 1000.0
     budget = int(MAX_FLAGGED_SHARE * len(rays))
-    current = list(rays)
+    removable = int(MAX_REMOVED_SHARE * len(rays))
+    current, n_bad, off_path = list(rays), 0, set()
     while len(current) >= ball_track.MIN_KEPT:
         try:
             fit = _fit(current, track.model, track.t0, floor)
@@ -219,9 +248,17 @@ def trajectory(images, rays, track, floor):
         if loo[worst] <= flag_m:
             passing = current
             break
-        if len(rays) - len(current) >= budget:
+        mate = _off_path_mate(current, loo, worst, fit, flag_m)
+        gone = (worst,) if mate is None else (worst, mate)
+        if mate is None and n_bad >= budget:
             break               # the limit: not one track with a bad image
-        current = current[:worst] + current[worst + 1:]
+        if len(rays) - len(current) + len(gone) > removable:
+            break               # nor one the ball leaves at most instants
+        if mate is None:
+            n_bad += 1
+        else:
+            off_path.update(id(current[i]) for i in gone)
+        current = [r for i, r in enumerate(current) if i not in gone]
     n_flagged = 0
     for im in images:
         ray = im["_ray"]
@@ -232,7 +269,9 @@ def trajectory(images, rays, track, floor):
             im["status"] = "centre unchecked"
             continue
         im["loo_mm"] = 1000.0 * float(loo_of[id(ray)])
-        if im["loo_mm"] > orientation_check.CENTRE_FLAG_MM:
+        if id(ray) in off_path:
+            im["status"] = "off path"
+        elif im["loo_mm"] > orientation_check.CENTRE_FLAG_MM:
             im["status"] = "centre flagged"
             n_flagged += 1
     rms = None
