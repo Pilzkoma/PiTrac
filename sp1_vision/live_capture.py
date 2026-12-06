@@ -8,12 +8,12 @@ design 2026-11-30).
   a reader longer than a list copy.
 - LiveCameras: both cameras opened manual (strobe_capture.open_cameras: never
   auto exposure), gamma 72, 0.5 ms exposure, in trigger mode, one reader
-  thread each; arm() starts the offset pattern of part 3 on the Teensy
-  without a cap but with the v0.5 keepalive (fed every FEED_S), disarm()
+  thread each; arm() starts the pattern of the shot mode on the Teensy
+  (putt: both cameras on one edge; short: cam2 1 ms late) without a cap but with the v0.5 keepalive (fed every FEED_S), disarm()
   stops it. Frames arriving before arm time + ARM_SETTLE_S are dropped (in
   trigger mode a read can return a frame from before; 2026-11-13).
 
-    python3 -m sp1_vision.live_capture --check 5      # frames per camera while armed
+    python3 -m sp1_vision.live_capture --check 5 [--mode putt|short]   # frames per camera while armed
     python3 -m sp1_vision.live_capture --kill-test    # the strobe stops without the feed
 """
 
@@ -159,8 +159,10 @@ class LiveCameras:
             if ok and buf is not None and t >= self._accept_from:
                 self.ring.append(n, t, buf.copy().reshape(-1))
 
-    def _feed(self):
-        while self._feeding.is_set():
+    def _feed(self, feeding):
+        """Feeds the keepalive while this arm's own event is set; a later
+        arm gets a new event, so an old feeder always ends."""
+        while feeding.is_set():
             try:
                 self.teensy.feed()
             except Exception:       # noqa: BLE001 - a dead serial line: the Teensy stops itself
@@ -193,8 +195,11 @@ class LiveCameras:
         self._accept_from = float("inf")
         self._switch_cameras(p)         # may raise: before KEEP and the feeder start
         self.teensy.cmd("KEEP,%d" % KEEPALIVE_MS)
-        self._feeding.set()
-        self._feeder = threading.Thread(target=self._feed, daemon=True, name="keepalive")
+        self._feeding.clear()           # an earlier arm's feeder ends
+        self._feeding = feeding = threading.Event()
+        feeding.set()
+        self._feeder = threading.Thread(target=self._feed, args=(feeding,), daemon=True,
+                                        name="keepalive")
         self._feeder.start()
         self.ring.clear()
         self._accept_from = time.monotonic() + ARM_SETTLE_S     # after the last switch
@@ -238,12 +243,12 @@ class LiveCameras:
         self.caps = self.teensy = None
 
 
-def _check(seconds):
+def _check(seconds, mode="short"):
     ring = RingBuffer(seconds=seconds + 1.0)
     cams = LiveCameras(ring)
     cams.open()
     try:
-        cams.arm()
+        cams.arm({"mode": mode})
         time.sleep(seconds)
         status = cams.teensy.cmd("STATUS", expect=None)
         cams.disarm()
@@ -283,12 +288,14 @@ def _kill_test():
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python3 -m sp1_vision.live_capture")
     ap.add_argument("--check", type=float, default=None, metavar="SECONDS")
+    ap.add_argument("--mode", choices=("putt", "short"), default="short",
+                    help="flash pattern --check arms (putt: both cameras on one edge)")
     ap.add_argument("--kill-test", action="store_true")
     args = ap.parse_args(argv)
     if args.kill_test:
         _kill_test()
     else:
-        _check(args.check or 5.0)
+        _check(args.check or 5.0, args.mode)
     return 0
 
 

@@ -537,6 +537,7 @@ class ServiceLogic(unittest.TestCase):
         self.assertEqual(s.cams.calls, [])
         self.assertIs(s.ball, ball)
         self.assertEqual(s.mode, "short")
+        self.assertEqual(s.info["shot_mode"]["mode"], "short")
 
     def test_full_and_short_share_a_pattern(self):
         s = service(self.tmp, ls.READY)
@@ -546,6 +547,36 @@ class ServiceLogic(unittest.TestCase):
         s.cams.calls[:] = []
         self._poll_with(s, mode="full", club="D")
         self.assertEqual((s.state, s.cams.calls, s.mode), (ls.READY, [], "full"))
+        self.assertEqual(s.info["shot_mode"]["mode"], "full")
+
+    def test_pattern_change_while_a_candidate_is_tracked_waits(self):
+        # final review F1: re-arming now would reset the ball and lose the hit
+        s = service(self.tmp, ls.READY)
+        s.tracking = object()
+        info = s.info
+        self._poll_with(s, mode="short", club="SW")
+        self.assertEqual((s.cams.calls, s.state, s.info), ([], ls.READY, info))
+        self.assertIsNotNone(s.tracking)
+        s.tracking = None                       # the shot ended unseeded
+        self._poll_with(s, mode="short", club="SW")
+        self.assertEqual(s.cams.calls, ["disarm", "arm"])
+        self.assertEqual(s.info["pattern"], "short")
+
+    def test_pattern_change_while_ready_early_announces_nothing(self):
+        # final review F2: an early READY never told the player True, so the
+        # re-arm must not tell False (nor blink the LED slow)
+        from unittest import mock
+        leds = []
+        s = service(self.tmp, ls.READY)
+        s.early = True
+        with mock.patch.object(ls, "led", lambda m: leds.append(m)):
+            self._poll_with(s, mode="short", club="SW", ready=True)
+        self.assertEqual(s.cams.calls, ["disarm", "arm"])
+        self.assertEqual(s.state, ls.ARMED)
+        self.assertFalse(s.early)
+        self.assertEqual(s.info["pattern"], "short")
+        self.assertFalse([m for m in self.sent if m.get("type") == "ball_detected"], self.sent)
+        self.assertNotIn("slow", leds)
 
     def test_caught_up_with_other_pattern_rearms(self):
         s = service(self.tmp, ls.ARMED)

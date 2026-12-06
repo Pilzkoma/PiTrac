@@ -239,6 +239,20 @@ class ArmSetsPattern(unittest.TestCase):
         self.assertFalse(self.cams.armed)
         self.assertNotIn("KEEP,%d" % live_capture.KEEPALIVE_MS, self.teensy_lines())
 
+    def test_back_to_back_arms_leave_one_feeder(self):
+        olds = []
+        for _ in range(6):
+            self.cams.arm({"mode": "putt"})
+            olds.append(self.cams._feeder)
+            self.cams.disarm()
+        self.cams.arm({"mode": "putt"})
+        olds.append(self.cams._feeder)
+        for th in olds[:-1]:
+            th.join(timeout=live_capture.FEED_S + 2.0)
+            self.assertFalse(th.is_alive())
+        self.assertTrue(olds[-1].is_alive())
+        self.assertEqual(sum(1 for th in olds if th.is_alive()), 1)
+
     def test_same_state_does_not_switch_again(self):
         self.cams.arm({"mode": "putt"})
         self.cams.disarm()

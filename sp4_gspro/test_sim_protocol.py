@@ -32,6 +32,7 @@ class Rule(unittest.TestCase):
     def test_rule_table(self):
         self.assertEqual(sp.mode_for("PT", None), "putt")
         self.assertEqual(sp.mode_for("PT", 120.0), "putt")
+        self.assertEqual(sp.mode_for("PT", 10.0), "putt")
         self.assertEqual(sp.mode_for("SW", 31.5), "short")
         self.assertEqual(sp.mode_for("SW", None), "short")
         self.assertEqual(sp.mode_for("PW", 43.9), "short")

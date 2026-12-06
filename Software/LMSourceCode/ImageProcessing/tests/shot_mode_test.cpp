@@ -52,6 +52,7 @@ PlayerInfo Info(const std::string& handed, const std::string& club, std::optiona
 BOOST_AUTO_TEST_CASE(rule_table) {
     BOOST_TEST((ModeFor("PT", {}) == Mode::kPutt));
     BOOST_TEST((ModeFor("PT", 120.0) == Mode::kPutt));
+    BOOST_TEST((ModeFor("PT", 10.0) == Mode::kPutt));
     BOOST_TEST((ModeFor("SW", 31.5) == Mode::kShort));
     BOOST_TEST((ModeFor("SW", {}) == Mode::kShort));
     BOOST_TEST((ModeFor("PW", 43.9) == Mode::kShort));

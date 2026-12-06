@@ -140,6 +140,17 @@ class PatternArgs(unittest.TestCase):
         self.assertEqual(ss.build_pattern(ss.parse_args(["--out", "x", "--pattern", "throw"])).name, "throw")
 
 
+class PatternRecord(unittest.TestCase):
+    def test_trigger_json_carries_the_exposure_the_cameras_got(self):
+        from sp1_vision import flash_patterns as fp
+        a = ss.parse_args(["--out", "x", "--pattern", "throw", "--exposure", "30"])
+        rec = ss.pattern_record(ss.build_pattern(a), {"mode": "full"}, a.exposure)
+        self.assertEqual(rec["exposure_units"], 30)
+        a = ss.parse_args(["--out", "x", "--pattern", "throw"])
+        rec = ss.pattern_record(ss.build_pattern(a), None, a.exposure)
+        self.assertEqual(rec["exposure_units"], fp.EXPOSURE_FULL)
+
+
 class PatternStart(unittest.TestCase):
     def test_start_sequence_order(self):
         from unittest import mock

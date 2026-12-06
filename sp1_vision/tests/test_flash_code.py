@@ -18,6 +18,11 @@ class ClubGroup(unittest.TestCase):
         for c in ("PW", "GW", "SW", "LW", "", None, "XX", "PT"):
             self.assertEqual(fc.club_group(c), "wedges")
 
+    def test_numbers_and_padded_codes_do_not_raise_or_misread(self):
+        self.assertEqual(fc.club_group(5), "wedges")
+        self.assertEqual(fc.club_group(" dr"), "driver")
+        self.assertEqual(fc.club_group(" i7 "), "irons")
+
 
 class Code(unittest.TestCase):
     def test_every_band_code_is_valid(self):

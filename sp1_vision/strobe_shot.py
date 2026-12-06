@@ -98,6 +98,14 @@ def build_pattern(args):
     return flash_patterns.pattern_for({"mode": "full", "club": args.club}, live=False)
 
 
+def pattern_record(p, sim, exposure):
+    """trigger.json for a pattern recording: flash_patterns.record with the
+    exposure the cameras actually got (--exposure may differ from the pattern's)."""
+    rec = flash_patterns.record(p, sim)
+    rec["exposure_units"] = exposure
+    return rec
+
+
 def start_pattern(teensy, caps, p, gamma, exposure, max_ms):
     """Start the coded train free-running: trigger mode off, gamma, exposure,
     settle, then the pattern's Teensy lines (RUN is capped at max_ms, so no
@@ -379,10 +387,10 @@ def main(argv=None):
     save_raw(args.out, got, t0)
     if args.pattern:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:
-            json.dump(flash_patterns.record(pattern, mode_at_start), fh, indent=1)
-        print("raw frames in %s/raw, trigger.json in %s; analyse later with "
-              "--analyse --out %s (not run here: it needs gigabytes on room-lit 8 ms frames)"
-              % (args.out, args.out, args.out), flush=True)
+            json.dump(pattern_record(pattern, mode_at_start, args.exposure), fh, indent=1)
+        print("raw frames in %s/raw, trigger.json in %s; the train analysis comes with plan 2 "
+              "(not run here: the old whole-frame search of --analyse needs gigabytes on "
+              "room-lit 8 ms frames)" % (args.out, args.out), flush=True)
         return 0
     if args.trigger:
         with open(os.path.join(args.out, "trigger.json"), "w") as fh:

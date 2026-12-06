@@ -54,7 +54,7 @@ def pattern_for(sim, live=True):
     mode = (sim or {}).get("mode") or "full"
     if mode == "putt":
         return Pattern("putt", None, None, True, EXPOSURE_TRIGGER)
-    if mode == "short" or (mode == "full" and live and not FULL_TRAIN_LIVE):
+    if mode == "short" or (live and not FULL_TRAIN_LIVE):    # full, and any unknown mode
         return Pattern("short", None, None, True, EXPOSURE_TRIGGER)
     group = flash_code.club_group((sim or {}).get("club"))
     return _train("full", group, flash_code.GAP_BANDS_MS[group])

@@ -188,6 +188,24 @@ class TrackerScenes(unittest.TestCase):
             return self.rest + speed * max(0.0, t - t_l) * e1
         return path
 
+    def test_putt_on_the_same_edge_is_tracked(self):
+        # the putt pattern (flash_patterns): both cameras on one edge, one flash
+        # each at 900 us; the same outcome as the offset scenes
+        from sp1_vision import flash_patterns
+        self.info = flash_patterns.record(flash_patterns.pattern_for({"mode": "putt"}),
+                                          {"mode": "putt"})
+        self.assertEqual((self.info["offset_us"], self.info["cam_flash_us"]),
+                         (0, {"1": 900, "2": 900}))
+        self.assertEqual(self.t_of(5, 1), self.t_of(5, 2))
+        path = self.roll(0.30)
+        tr, got, _ = self.run_tracker(path, 80, mode="putt")
+        self.assertEqual(tr.verdict[0], "track", tr.verdict)
+        self.assertTrue(any(c == 1 for c, _ in got) and any(c == 2 for c, _ in got))
+        first = min(k for _, k in got)
+        self.assertLessEqual(self.t_of(first, 1) - self.t_of(0, 1), 0.15)
+        tr2, _, _ = self.run_tracker(path, 30, mode="short")
+        self.assertEqual(tr2.verdict, ("no shot", "no ball left the rest spot"))
+
     def run_tracker(self, path, n, mode="short", extra=None, drop=None):
         """Feed n periods; extra(cam, k, img) draws clutter; drop = {(cam, k)}
         periods without a frame. Returns (tracker, {(cam, k): circle},

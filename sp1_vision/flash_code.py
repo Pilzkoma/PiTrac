@@ -26,7 +26,7 @@ _TRIES = 20000
 def club_group(club):
     """Gap band name for a club code: woods/hybrids driver, I<n> irons,
     anything else (wedges, putter, unknown, empty) wedges."""
-    c = (club or "").upper()
+    c = str(club or "").strip().upper()
     if c == "DR" or c.startswith(("W", "H")):
         return "driver"
     if len(c) == 2 and c[0] == "I" and c[1].isdigit():

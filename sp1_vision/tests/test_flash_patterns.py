@@ -21,6 +21,10 @@ class PatternFor(unittest.TestCase):
         self.assertEqual((p.name, p.group, p.trigger, p.exposure_units), ("full", "irons", False, 80))
         self.assertTrue(all(1.0 - 1e-9 <= g <= 1.6 + 1e-9 for g in p.gaps_ms))
 
+    def test_unknown_mode_is_gated_like_full(self):
+        self.assertEqual(fp.pattern_for({"mode": "chip", "club": "DR"}, live=True).name, "short")
+        self.assertEqual(fp.pattern_for({"mode": "chip", "club": "DR"}, live=False).name, "full")
+
     def test_missing_mode_is_full(self):
         self.assertEqual(fp.pattern_for({}, live=False).name, "full")
 

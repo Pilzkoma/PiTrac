@@ -8,7 +8,9 @@ fast path of the fast live analysis design 2026-12-01).
 States (transition()):
     offline   - no simulator (sim_link's state file says disconnected); cameras released
     idle      - simulator connected but not ready; cameras open, no strobe
-    armed     - simulator ready; strobe + trigger running in the offset pattern, no ball yet
+    armed     - simulator ready; strobe + trigger running in the pattern of the shot mode
+                (putt: both cameras on the same edge; short/full: cam2 1 ms after
+                cam1), no ball yet
     ready     - a ball lies still in both cameras and its pre-impact work (crop
                 references, refined rest: fast_analysis.prepare, renewed every
                 PREP_REFRESH_S) is done (LED slow blink, ball_detected to the
@@ -113,9 +115,10 @@ def send_request(socket_path, msg, timeout_s=8.0):
 
 def newest_pair(ring, max_dt_s=0.006):
     """(t1, buf1, buf2) of the newest stereo pair in the ring, or None. Taken
-    from cam2's newest frame: cam2 exposes 1 ms after cam1 (offset pattern),
-    so when its frame is there, its cam1 partner is too; the other way round
-    the partner is often not there yet."""
+    from cam2's newest frame: in the short/full patterns cam2 exposes 1 ms
+    after cam1, so when its frame is there, its cam1 partner is too; the other
+    way round the partner is often not there yet (putt: both cameras expose on
+    the same edge)."""
     t2 = ring.newest(2)
     if t2 is None:
         return None
@@ -314,6 +317,7 @@ class LiveService:
         old, self.state = self.state, new
         if old == new:
             return
+        announced = not self.early      # a READY made early never told the player
         print("[live] %s -> %s %s" % (old, new, why), flush=True)
         if new == OFFLINE:
             self.early, self.search_at = False, None
@@ -326,7 +330,7 @@ class LiveService:
                 self.cams.disarm()
             self._led("on")
         elif new == ARMED:
-            if old == READY:
+            if old == READY and announced:
                 self._ball_detected(False)
             if not self.cams.armed:
                 self.mode = self.sim.get("mode") or "full"
@@ -340,7 +344,7 @@ class LiveService:
         elif new == ANALYSING:
             self._ball_detected(False)
             self._led("fast")
-        if old == READY and new in (IDLE, OFFLINE):
+        if old == READY and new in (IDLE, OFFLINE) and announced:
             self._ball_detected(False)
         self._publish()
 
@@ -383,6 +387,10 @@ class LiveService:
         same pattern keeps the strobe and the ready ball, the shot is recorded
         with the new mode. Runs before _sim_caught_up, so a ball made ready
         early is never announced on a pattern that is about to be replaced."""
+        if self.tracking is not None:
+            # a candidate is being tracked: the shot finishes on the info it was
+            # armed with, the next poll after it ended re-arms
+            return
         mode = self.sim.get("mode") or "full"
         if self.info is not None and flash_patterns.pattern_for(self.sim).key() != self._armed_pattern_key():
             print("[live] flash pattern %s -> %s (mode %s -> %s): re-arm" % (
