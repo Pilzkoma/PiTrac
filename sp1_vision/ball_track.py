@@ -615,6 +615,11 @@ CHORD_SEARCH_S = 1.0
 # dozens of images) and the reference said 3.0 / 1.6 - the path's start, not
 # the rest ball, was off. 6 mm still refuses the 10 mm case above.
 CHORD_MAX_MISS_M = 0.006
+# 2026-12-06 (owner: the direction from the whole path): a rolling path's
+# direction is the floor-plane line from its start to the end of what was
+# tracked, when that is at least PATH_MIN_M long - over 0.15-0.45 m a few mm
+# of stereo depth cost a fraction of a degree, over the 80 mm chord 2-4 deg.
+PATH_MIN_M = 0.10
 
 
 def _positions(model, floor, params, taus, tau_switch=None, free=False):
@@ -957,7 +962,32 @@ def _rolling_chord(track, rest, t_l, v_l):
     return off[i]
 
 
-def launch(track, rest_xyz, chord=True):
+def _rolling_path(track, t_l, t_end, v_l):
+    """The floor-plane offset of the path from t_l to t_end when it is at
+    least PATH_MIN_M long and the path runs the way it started all along
+    (sampled every LAUNCH_STEP_S); None otherwise."""
+    if t_end is None or t_end <= t_l:
+        return None
+    up = track.floor.up
+    taus = np.append(np.arange(t_l, t_end, LAUNCH_STEP_S), t_end) - track.t0
+
+    def at(tt):
+        return _positions(track.model, track.floor, track.params, tt,
+                          track.tau_switch, track.free)
+
+    h_step = 1e-6
+    vel = (at(taus + h_step) - at(taus - h_step)) / (2 * h_step)
+    if np.any(vel @ v_l <= 0.0):
+        return None
+    ends = at(taus[[0, -1]])
+    off = ends[1] - ends[0]
+    off = off - (off @ up) * up
+    if np.linalg.norm(off) < PATH_MIN_M:
+        return None
+    return off
+
+
+def launch(track, rest_xyz, chord=True, t_end=None):
     """Launch time, speed, angle and direction from the fitted path.
 
     Time: the start, the instant the path comes closest to the rest
@@ -978,7 +1008,12 @@ def launch(track, rest_xyz, chord=True):
     velocity, and so does one that passes the rest ball more than
     CHORD_MAX_MISS_M away, and every path when chord is False (the caller's
     rest ball is only the coarse one). Flights keep the velocity.
-    direction_from says which: "chord" or "velocity".
+    Since 2026-12-06 a rolling path tracked to t_end (the last image the
+    track rests on) takes the line from its start to t_end instead, when
+    that is at least PATH_MIN_M and runs one way (_rolling_path): the rest
+    ball, which carries the stereo depth error into the chord, then plays no
+    part; the chord and the velocity stay for shorter paths.
+    direction_from says which: "path", "chord" or "velocity".
     direction_deg is positive to the right seen from behind the ball
     (provisional zero, spec section 3). A motionless path: speed 0, angles 0."""
     rest = np.asarray(rest_xyz, float).reshape(3)
@@ -1001,14 +1036,20 @@ def launch(track, rest_xyz, chord=True):
     speed = float(np.linalg.norm(v))
     up = floor.up
     direction_from = "velocity"
-    if (chord and track.model == "rolling" and speed > 0.0
-            and float(np.linalg.norm(track.position(t_l) - rest)) <= CHORD_MAX_MISS_M):
-        h = _rolling_chord(track, rest, t_l, v)
+    h = None
+    if track.model == "rolling" and speed > 0.0:
+        h = _rolling_path(track, t_l, t_end, v)
         if h is not None:
-            vv = float(v @ up)
-            vh_len = float(np.linalg.norm(v - vv * up))
-            v = vh_len * h / float(np.linalg.norm(h)) + vv * up
-            direction_from = "chord"
+            direction_from = "path"
+        elif (chord and float(np.linalg.norm(track.position(t_l) - rest))
+                <= CHORD_MAX_MISS_M):
+            h = _rolling_chord(track, rest, t_l, v)
+            if h is not None:
+                direction_from = "chord"
+    if h is not None:
+        vv = float(v @ up)
+        vh_len = float(np.linalg.norm(v - vv * up))
+        v = vh_len * h / float(np.linalg.norm(h)) + vv * up
     launch_deg = 0.0 if speed == 0.0 else math.degrees(
         math.asin(float(v @ up) / speed))
     vh = v - (v @ up) * up

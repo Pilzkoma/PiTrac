@@ -166,6 +166,12 @@ def _fit(rays, model, t0, floor):
     return ball_track.fit_track(rays, model, t0, floor, w)
 
 
+def path_end(rays):
+    """The last instant the track rests on (ball_track.launch's t_end), None
+    without rays."""
+    return max(o.t for o in rays) if rays else None
+
+
 def launch_track(track, rays):
     """The track the launch is read from. A rolling track fitted free of the
     floor plane is refitted on the plane from the same rays (owner
@@ -384,7 +390,7 @@ def analyse_shot(rig, mmap, frames, grid, info, rest_xyz, t_imp, floor, max_rpm=
     fine, passing, rms, n_flagged = trajectory(images, rays, track, track.floor)
     out.update(track=fine, info=ainfo, images=images, _rays=passing,
                launch=ball_track.launch(launch_track(fine, passing), rest_xyz,
-                                        chord=rest_refined),
+                                        chord=rest_refined, t_end=path_end(passing)),
                across_rms_mm=rms,
                fine_fit=fine is not track, n_track_rays=len(passing))
     why = shot_rejection(len(passing), out["launch"], t_imp, rms, n_flagged, len(rays))

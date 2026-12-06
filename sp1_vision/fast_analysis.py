@@ -213,7 +213,8 @@ def finish(rays, n_refused, rest_xyz, rest_refined, t_imp, floor, tracker_verdic
     fine, passing, rms, n_flagged = strobe_spin.trajectory(images, [im["_ray"] for im in images],
                                                            track, track.floor)
     t2 = time.monotonic()
-    launch = ball_track.launch(strobe_spin.launch_track(fine, passing), rest, chord=rest_refined)
+    launch = ball_track.launch(strobe_spin.launch_track(fine, passing), rest, chord=rest_refined,
+                               t_end=strobe_spin.path_end(passing))
     t3 = time.monotonic()
     out.update(track=fine, launch=launch, n_track_rays=len(passing), across_rms_mm=rms,
                images=images, model=info["model"], landed_at=info["landed_at"])
