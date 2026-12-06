@@ -55,6 +55,18 @@ unless noted.
    (~100 mm below the image top, CLAUDE.md 2026-11-13).
 7. Dimples do not give spin on this hardware; marked balls do (CLAUDE.md,
    Known issues 1). Unmarked balls keep the estimate.
+8. **M1 done the same night** (`sp1_vision/strobe_runs/2026-12-06_m1_short_pulse/results.txt`):
+   free-running at 8 ms, room lights on, static marked ball: +11.6 / +25 /
+   +38 / +63 / +120 grey at 10 / 20 / 30 / 50 / 100 µs, both cameras alike,
+   patch noise ~0.2. **Gate passed at 30 µs.** Marks visible from 20 µs,
+   clean from 30 µs; with the centre fixed the mark reader gives full poses
+   at 30 µs in both cameras (0.15° from the 100 µs pose); refusals occur at
+   other widths too (50 µs), i.e. the limb misclassification, not the light.
+   4 ms free-running catches only about half the flashes per camera. The
+   whole-frame ball search (`find_ball`) is unusable on ambient-lit 8 ms
+   frames (110–165 circles); crops round the expected ball are needed, as
+   the live path does. Mark reading costs 0.34–0.44 s per image in Python
+   (40 % one `projectPoints` of the unwrap grid).
 
 Typical shot values (web sources, secondary: TrackMan 2024 tour averages as
 quoted by topshelfgolf.com and golfgaim.com; wedge figures from SkyTrak,
@@ -180,8 +192,8 @@ its `trigger.json` names.
 
 ### The full-swing train
 
-- **Pulse width:** the shortest that gives enough contrast at 8 ms exposure,
-  from measurement M1. Target 20–30 µs (smear 1.5–2.3 mm at 75 m/s; marks
+- **Pulse width: 30 µs** (M1: +38 grey at 8 ms with room light, marks read).
+  The shortest that gives enough contrast at 8 ms exposure; target was 20–30 µs (smear 1.5–2.3 mm at 75 m/s; marks
   are ~3 mm wide). If M1 shows today's arrays too weak at ≤ 30 µs, the pulse
   is lengthened and the smear accepted for speed/launch while spin is
   limited to slower clubs (no hardware change).
@@ -269,10 +281,16 @@ budget: "if calculation takes long i wonder why cause other lms can measure
 it fast". Agreed: the work per shot is small (per copy a few marks matched
 against 20 known sites in `ball_mark_map.json`, then one fit over ≤ ~20
 poses). Today's mark reading (`ball_orientation`, `orientation_check`,
-`spin_fit`) was built offline for accuracy and has **never been timed**, as
+`spin_fit`) was built offline for accuracy and had never been timed, as
 the first live analysis was 13–60 s before the fast-live restructuring and
-compiled hot paths (`2026-12-01-fast-live-analysis-design.md`). So:
-- Phase 1 times the spin chain per stage on the Jetson on recorded shots.
+compiled hot paths (`2026-12-01-fast-live-analysis-design.md`). First
+timing (M1, fact 8): `orient_image` 0.34–0.44 s per image — `unwrap` 0.23 s
+(of which `cv2.projectPoints` of the sphere grid 0.18 s), `identify` 0.14 s
+(pose triads, `numpy.cross` in loops), `dark_mask` 0.07 s. ~20 poses would
+be ~8 s; the 2 s budget needs ~10–20×. So:
+- Phase 1 times the whole spin chain per stage (with `spin_fit`) on recorded
+  shots and makes the mark reading fast first (precomputed or smaller
+  projection grid, vectorised hypotheses, native code where it pays).
 - Whatever stage is slow gets the fast-live treatment (crops only, work
   while the ball flies, native code in `sp1_vision/native/` where it pays).
 - Live, spin is part of the shot, not a later message. The estimate is used
@@ -307,6 +325,8 @@ speed split later; not in this design.
 **Phase 0 — measurements, owner at the mat (one evening):**
 - M1: static ball, free-running 8 ms, pulses 10/20/30/50 µs, room lights on
   and off: ball minus surround and background noise per pulse → pulse width.
+  **Done 2026-12-06 with room lights on (fact 8): passed, 30 µs.** Lights
+  off not run (not needed: lights on is the harder case).
 - M2: beam vertical coverage: ball at heights 0–40 cm along the path → the
   usable flight window for 25–30° launch.
 - M3: thrown ball with a slow code variant (gaps suited to 10–15 m/s):

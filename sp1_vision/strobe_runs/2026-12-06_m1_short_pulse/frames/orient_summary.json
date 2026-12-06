@@ -1,0 +1,218 @@
+[
+ {
+  "pulse_us": 100,
+  "kind": "raw",
+  "rise": [
+   117.10879999999999,
+   119.25280000000001
+  ],
+  "cam1": "5 marks rms 1.55",
+  "cam2": "5 marks rms 1.56",
+  "agree_deg": 2.018284415695736,
+  "vs_100us_deg": 0.0,
+  "find_ms": 1688.8705719975405,
+  "orient_ms": 855.4114389989991
+ },
+ {
+  "pulse_us": 100,
+  "kind": "diff",
+  "rise": [
+   117.10879999999999,
+   119.25280000000001
+  ],
+  "cam1": "5 marks rms 1.73",
+  "cam2": "REFUSED (ambiguous: one misread mark from another pose (3 marks))",
+  "agree_deg": null,
+  "vs_100us_deg": 0.0,
+  "find_ms": 105.57306100236019,
+  "orient_ms": 522.5843570005964
+ },
+ {
+  "pulse_us": 100,
+  "kind": "raw",
+  "rise": [
+   117.16159999999999,
+   119.68799999999999
+  ],
+  "cam1": "5 marks rms 1.59",
+  "cam2": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "agree_deg": null,
+  "vs_100us_deg": 1.9081353193700192,
+  "find_ms": 1031.7532099943492,
+  "orient_ms": 481.2394060063525
+ },
+ {
+  "pulse_us": 100,
+  "kind": "diff",
+  "rise": [
+   117.16159999999999,
+   119.68799999999999
+  ],
+  "cam1": "5 marks rms 1.62",
+  "cam2": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "agree_deg": null,
+  "vs_100us_deg": 0.933072428220272,
+  "find_ms": 89.28237699728925,
+  "orient_ms": 477.46729599748505
+ },
+ {
+  "pulse_us": 100,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 120 x 165 circles; 2 pair(s) were the right distance but the wrong size for it"
+ },
+ {
+  "pulse_us": 100,
+  "kind": "diff",
+  "rise": [
+   117.52480000000001,
+   119.6848
+  ],
+  "cam1": "5 marks rms 1.75",
+  "cam2": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "agree_deg": null,
+  "vs_100us_deg": 0.8331909413566718,
+  "find_ms": 81.99431899993215,
+  "orient_ms": 468.15004800009774
+ },
+ {
+  "pulse_us": 50,
+  "kind": "raw",
+  "rise": [
+   61.491200000000006,
+   0.1872000000000007
+  ],
+  "cam1": "REFUSED (best pose matches only 2 of 4 classified marks)",
+  "cam2": "REFUSED (ambiguous: one misread mark from another pose (3 marks))",
+  "agree_deg": null,
+  "vs_100us_deg": null,
+  "find_ms": 987.9933129996061,
+  "orient_ms": 374.0780529988115
+ },
+ {
+  "pulse_us": 50,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 50,
+  "kind": "raw",
+  "rise": [
+   61.601600000000005,
+   63.10879999999999
+  ],
+  "cam1": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "cam2": "5 marks rms 2.21",
+  "agree_deg": null,
+  "vs_100us_deg": null,
+  "find_ms": 952.3785260025761,
+  "orient_ms": 453.98689300054684
+ },
+ {
+  "pulse_us": 50,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 50,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 119 x 156 circles"
+ },
+ {
+  "pulse_us": 50,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 30,
+  "kind": "raw",
+  "rise": [
+   38.089600000000004,
+   38.4704
+  ],
+  "cam1": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "cam2": "REFUSED (ambiguous: one misread mark from another pose (3 marks))",
+  "agree_deg": null,
+  "vs_100us_deg": null,
+  "find_ms": 9386.74333399831,
+  "orient_ms": 362.9691850001109
+ },
+ {
+  "pulse_us": 30,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 30,
+  "kind": "raw",
+  "rise": [
+   36.753600000000006,
+   38.8912
+  ],
+  "cam1": "REFUSED (best pose leaves a dot where a cross belongs)",
+  "cam2": "REFUSED (ambiguous: one misread mark from another pose (3 marks))",
+  "agree_deg": null,
+  "vs_100us_deg": null,
+  "find_ms": 9095.707748005225,
+  "orient_ms": 353.967682000075
+ },
+ {
+  "pulse_us": 30,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 30,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 111 x 152 circles"
+ },
+ {
+  "pulse_us": 30,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 116 x 163 circles"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 112 x 151 circles"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "raw",
+  "ball": null,
+  "reason": "no ball-consistent pair among 119 x 158 circles"
+ },
+ {
+  "pulse_us": 20,
+  "kind": "diff",
+  "ball": null,
+  "reason": "no circle at all in cam1 and cam2 (0 / 0 candidates)"
+ }
+]

@@ -1,0 +1,63 @@
+M1 of the flash-pattern design (docs/superpowers/specs/2026-12-06-flash-patterns-per-shot-design.md):
+short flashes on a static marked ball, cameras FREE-RUNNING at long exposure, room lights on.
+2026-12-06, ~02:30-03:15, Jetson; owner placed the ball and switched the light on, then left.
+
+Setup: 1280x800 MJPG, 121 fps, gain 50 (FIXED_GAIN), gamma 72 (MEASURE_GAMMA), manual
+exposure 8.0 ms (and 4.0 ms), trigger mode off. One flash per run, fired by TEST_FIRE over
+USB (not Pin 29), pulse set with ON_BITS 1 + BAUD 1e6/pulse (strobe_capture's single_pulse
+only has 100 us steps). Ball: marked ball (dots/bars/crosses) on the mat, ~0.44 m from cam1
+(stereo centre (-0.064, 0.103, 0.438) m), image centre cam1 (503,606), cam2 (686,617).
+Scene: scene_ambient_vs_100us.png (left ambient, right 100 us flash; room, monitor on).
+
+1. strobe_capture's own "lit" test (m1_pulse_free.py) MISSES 10-30 us: it judges a frame by
+   the 99th percentile of the whole difference image, and the ball is ~0.5 % of the frame.
+   Not a property of the flash; m1b measures at the ball instead.
+
+2. Flash on the ball (m1b_patch.py; 25x25 px patch at the ball centre, flash frame minus the
+   median of the frames before the fire; 4 runs each; frames/patch_summary.json):
+
+   exposure  ambient   10 us   20 us   30 us   50 us   100 us     patch noise (std)
+   8.0 ms    22 grey   +11.6   +25.0   +38.4   +63.0   +120.4     ~0.2 grey
+   4.0 ms    18 grey   same rises when the flash lands, but in only ~half the frames
+                       per camera (4.0 / 8.24 ms), once split (+11 at 50 us)
+   cam1 and cam2 within ~1-3 grey of each other at every pulse. ~1.25 grey per us.
+   For comparison, 2026-11-13 (trigger, 0.5 ms, ball minus surround): +17/+34/+50/+75/+123.
+   The 8 ms rises are 25-30 % lower at short pulses (different measure and a brighter
+   background on the compressive tone curve), equal at 100 us.
+
+   Gate M1 (ball +30 grey at <= 30 us with room light): PASSED at 30 us (+38).
+   20 us (+25) is visible but under the gate. 4 ms free-running loses half the flashes:
+   approach 3 would need trigger mode, as designed.
+
+3. Marks (marks_sheet.png: ambient, then 10/20/30/50/100 us, cam1 top, cam2 bottom;
+   marks_sheet_diff.png: flash minus ambient, stretched): dots, bars, crosses visible from
+   20 us, clean from 30 us; 10 us drowns in MJPEG block noise. The top of the ball (room
+   light from above) is noisiest in the difference.
+
+4. Mark reading (orientation_check / ball_orientation, one frame per pulse):
+   a) whole-frame ball search (find_ball) on 8 ms frames: 110-165 Hough circles per frame
+      in the ambient-lit room, 1-10 s per search, often "no ball"; on difference images
+      no circle at all below 100 us (thresholds made for dark-room 0.5 ms frames). The
+      live path searches crops round the expected ball; this search is not the test.
+   b) ball centre held fixed (m1d_fixed.py, found once on the 100 us pair):
+        raw 100 us  cam1 5 marks rms 1.55   cam2 5 marks rms 1.56
+        raw  50 us  cam1 refused (dot where a cross belongs)   cam2 refused (no ink where a bar)
+        raw  30 us  cam1 6 marks rms 1.42 (0.15 deg from the 100 us pose)   cam2 5 marks rms 1.58
+        raw  20 us  cam1 refused (dot where a cross belongs)   cam2 5 marks rms 1.66
+        diff 100/50/30 us cam1 5/5/6 marks (0.14/0.34/0.99 deg from 100 us raw); cam2 mixed
+      Refusals do not follow pulse width (50 us refused, 30 us read): the limit is the
+      known misclassification of marks near the limb (crosses read as dots), not the light.
+      One frame per pulse - a small sample.
+
+5. Time per image of the mark reading on the Jetson (Python, ball_orientation.orient_image):
+   340-440 ms per image (cam1 + cam2 ~0.7-0.8 s per pair). cProfile, 3 calls, 0.43 s each:
+     unwrap (ball_unwrap)      0.23 s, of which cv2.projectPoints 0.18 s (the sphere grid
+                               projected through the lens model on every call)
+     identify (hypotheses)     0.14 s (pose triads, numpy.cross in Python loops)
+     dark_mask (mark_detect)   0.07 s
+   Never optimised. A full swing with ~20 poses would take ~8 s this way; the design's 2 s
+   needs ~10-20x, which the profile makes look reachable (precomputed/smaller projection
+   grid, vectorised hypotheses, native code, work while the ball flies).
+
+Cameras left at 8 ms manual exposure, gain 50, gamma back to the default; live_capture sets
+its own exposure on open.
