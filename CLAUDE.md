@@ -275,6 +275,23 @@ mode follows every edge only at period >= exposure + ~9.5 ms
 light (`2026-12-06_m1_short_pulse/`); slow balls smear under a dense train
 (`2026-12-06_slow_balls_train/`).
 
+## Hard putts and putt direction (2026-12-06, `fast-live` `887ebca`, live since 23:55)
+Pair rule in the centre check (`4a0f979`). Putts up to 12 m/s (owner: long
+uphill putts): putt seek crop 700 px (`SEEK_MAX_HALF_PX`), its positive
+image fitted and scaled on the 300 px box round the rest ball
+(`SEEK_FIT_HALF_PX`, native `jlm_positive_ex` - **rebuild
+`sp1_vision/native/build.sh` after pulling**, an old library falls back to
+Python). Rolling direction from the line of the whole tracked path first,
+then the 80 mm chord, then the velocity: the chord rests on the rest
+ball's depth (stereo's weak axis, across the roll) and moved 0.9-6.8 deg
+on 2-6 px of circle, the path at most 0.2. A/B on 119 recordings: 0 lost,
+5 won, latency p90 +0.20 s. Record: `2026-12-06_mat_putts_chips/results.txt`
+and `ab_fast_putts/` (A/B tooling: `rerun2.py` + `abcmp.py`; a replay copy
+needs `Software/` linked, golf_sim_config.json lives there). Open: live
+check of hard putts and direction along the tape, two fast putts rejected
+for too few images, a false impact (21:01:15), READY latency, the 90 s
+stop hang. Owner: move hot paths to C++ wherever profiling shows a gain.
+
 ## Current task
 Done since 2026-09-24: the strobe circuit is soldered on the perfboard in the
 finished enclosure (bypass test passed 2026-11, both arrays fire); the Jetson

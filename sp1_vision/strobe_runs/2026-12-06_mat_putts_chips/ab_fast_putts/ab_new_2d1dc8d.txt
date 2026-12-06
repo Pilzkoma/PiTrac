@@ -1,0 +1,357 @@
+2026-12-04/161536_putt
+   live   rolling: no spin for a rolling ball            v  1.43 hla   0.88
+   replay rolling: no spin for a rolling ball            v  1.43 hla  -0.80  off-path 0  (1 cand) lat 2.32 crop 1.08
+2026-12-04/161606_putt
+   live   rolling: no spin for a rolling ball            v  3.13 hla  -0.96
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/161630_putt
+   live   rolling: no spin for a rolling ball            v  0.79 hla  -0.02
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/161734_putt
+   live   rolling: no spin for a rolling ball            v  2.20 hla  -1.72
+   replay rolling: no spin for a rolling ball            v  2.20 hla  -1.68  off-path 0  (1 cand) lat 1.84 crop 0.73
+2026-12-04/161759_putt
+   live   rolling: no spin for a rolling ball            v  2.46 hla  -0.50
+   replay rolling: no spin for a rolling ball            v  2.47 hla  -1.17  off-path 0  (1 cand) lat 1.45 crop 0.82
+2026-12-04/161823_putt
+   live   rolling: no spin for a rolling ball            v  1.05 hla   0.42
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/161903_short
+   live   no spin: estimated (fast path)                 v  4.39 hla   3.42
+   replay no spin: estimated (fast path)                 v  4.40 hla   3.72  off-path 0  (1 cand) lat 1.19 crop 0.50
+2026-12-04/161919_short
+   live   no spin: estimated (fast path)                 v  5.04 hla   3.04
+   replay no spin: estimated (fast path)                 v  5.04 hla   2.95  off-path 0  (1 cand) lat 1.08 crop 0.58
+2026-12-04/161948_short
+   live   no spin: estimated (fast path)                 v  6.35 hla   2.28
+   replay no spin: estimated (fast path)                 v  6.35 hla   2.22  off-path 0  (1 cand) lat 1.05 crop 0.42
+2026-12-04/162005_short
+   live   rejected: lost before 6 images                 v     - hla      -
+   replay rejected: lost before 6 images                 v     - hla      -  off-path 0  (1 cand) lat 0.91 crop 0.35
+2026-12-04/162021_short
+   live   no spin: estimated (fast path)                 v  5.74 hla  -0.57
+   replay no spin: estimated (fast path)                 v  5.75 hla  -0.20  off-path 0  (1 cand) lat 1.13 crop 0.43
+2026-12-04/163055_putt
+   live   rejected: 6 of 14 images fail the centre check v  4.40 hla  -0.40
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/163131_putt
+   live   rolling: no spin for a rolling ball            v  6.90 hla   1.49
+   replay rejected: 4 of 9 images fail the centre check  v  6.93 hla   7.08  off-path 0  (1 cand) lat 1.02 crop 0.59
+2026-12-04/163221_putt
+   live   rolling: no spin for a rolling ball            v  2.68 hla   0.08
+   replay rolling: no spin for a rolling ball            v  2.63 hla  -0.40  off-path 0  (1 cand) lat 1.21 crop 0.46
+2026-12-04/163244_putt
+   live   rolling: no spin for a rolling ball            v  2.55 hla   1.45
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/163304_putt
+   live   rejected: 6 of 20 images fail the centre check v  3.52 hla   0.93
+   replay rolling: no spin for a rolling ball            v  3.56 hla  -0.61  off-path 2  (1 cand) lat 1.25 crop 0.73
+2026-12-04/164332_putt
+   live   rolling: no spin for a rolling ball            v  4.50 hla   2.54
+   replay rolling: no spin for a rolling ball            v  4.52 hla   2.22  off-path 0  (1 cand) lat 0.98 crop 0.35
+2026-12-04/164359_putt
+   live   rejected: 7 of 19 images fail the centre check v  2.58 hla   4.52
+   replay rolling: no spin for a rolling ball            v  2.69 hla   3.47  off-path 2  (1 cand) lat 1.38 crop 0.71
+2026-12-04/164425_putt
+   live   rolling: no spin for a rolling ball            v  2.45 hla   2.70
+   replay rolling: no spin for a rolling ball            v  2.46 hla   1.95  off-path 0  (1 cand) lat 1.41 crop 0.59
+2026-12-04/164445_putt
+   live   rejected: 11 of 28 images fail the centre chec v  2.19 hla   3.16
+   replay rejected: 0 images on the track pass the centr v  2.25 hla   4.64  off-path 0  (1 cand) lat 1.44 crop 0.83
+2026-12-04/164513_putt
+   live   rolling: no spin for a rolling ball            v  2.22 hla   2.27
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/164535_putt
+   live   rolling: no spin for a rolling ball            v  1.10 hla   1.16
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/164603_short
+   live   no spin: estimated (fast path)                 v  4.90 hla   7.11
+   replay no spin: estimated (fast path)                 v  4.90 hla   7.52  off-path 0  (1 cand) lat 0.96 crop 0.31
+2026-12-04/164616_short
+   live   no spin: estimated (fast path)                 v  5.44 hla  -1.08
+   replay no spin: estimated (fast path)                 v  5.44 hla  -1.10  off-path 0  (1 cand) lat 1.20 crop 0.52
+2026-12-04/164635_short
+   live   no spin: estimated (fast path)                 v  5.22 hla   0.82
+   replay no spin: estimated (fast path)                 v  5.22 hla   0.95  off-path 0  (1 cand) lat 1.02 crop 0.35
+2026-12-04/170507_full
+   live   no spin: estimated (fast path)                 v  5.62 hla   2.77
+   replay no spin: estimated (fast path)                 v  5.63 hla   2.93  off-path 0  (1 cand) lat 1.09 crop 0.59
+2026-12-04/170644_full
+   live   no spin: estimated (fast path)                 v  4.78 hla   2.91
+   replay no spin: estimated (fast path)                 v  4.77 hla   2.95  off-path 0  (1 cand) lat 1.01 crop 0.31
+2026-12-04/171432_putt
+   live   rolling: no spin for a rolling ball            v  1.56 hla   3.27
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/171518_putt
+   live   rolling: no spin for a rolling ball            v  1.97 hla   3.03
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/171623_putt
+   live   rolling: no spin for a rolling ball            v  2.36 hla  -1.86
+   replay rolling: no spin for a rolling ball            v  2.42 hla  -1.71  off-path 0  (1 cand) lat 1.68 crop 0.68
+2026-12-04/171659_putt
+   live   rolling: no spin for a rolling ball            v  2.48 hla   1.15
+   replay rolling: no spin for a rolling ball            v  2.49 hla  -0.28  off-path 0  (1 cand) lat 1.37 crop 0.60
+2026-12-04/171736_putt
+   live   rolling: no spin for a rolling ball            v  3.75 hla   3.97
+   replay rejected: 6 of 17 images fail the centre check v  3.79 hla  -0.82  off-path 0  (1 cand) lat 1.29 crop 0.73
+2026-12-04/171809_putt
+   live   rolling: no spin for a rolling ball            v  3.87 hla   2.13
+   replay rolling: no spin for a rolling ball            v  3.86 hla   0.72  off-path 0  (1 cand) lat 1.08 crop 0.42
+2026-12-04/171906_putt
+   live   rejected: 7 of 11 images fail the centre check v  5.30 hla   1.67
+   replay rejected: 8 of 11 images fail the centre check v  5.31 hla   0.39  off-path 0  (1 cand) lat 1.11 crop 0.63
+2026-12-04/180837_putt
+   live   rolling: no spin for a rolling ball            v  1.53 hla   3.60
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/180902_putt
+   live   rejected: 13 of 35 images fail the centre chec v  1.88 hla   1.25
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/180921_putt
+   live   rolling: no spin for a rolling ball            v  1.62 hla   1.00
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/180938_putt
+   live   rolling: no spin for a rolling ball            v  1.81 hla   0.97
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-04/180955_putt
+   live   rolling: no spin for a rolling ball            v  1.88 hla  -0.17
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-05/015203_putt
+   live   rolling: no spin for a rolling ball            v  1.91 hla   0.79
+   replay rolling: no spin for a rolling ball            v  1.89 hla   0.34  off-path 0  (1 cand) lat 1.79 crop 0.75
+2026-12-05/015220_putt
+   live   rolling: no spin for a rolling ball            v  2.97 hla   1.47
+   replay rejected: 7 of 24 images fail the centre check v  2.98 hla  -1.10  off-path 0  (1 cand) lat 1.38 crop 0.72
+2026-12-05/015236_putt
+   live   rolling: no spin for a rolling ball            v  0.78 hla   3.31
+   replay rolling: no spin for a rolling ball            v  0.78 hla   4.24  off-path 0  (1 cand) lat 1.87 crop 0.84
+2026-12-05/015251_putt
+   live   rolling: no spin for a rolling ball            v  3.02 hla  -2.31
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-05/015311_putt
+   live   rejected: lost before 6 images                 v     - hla      -
+   replay rolling: no spin for a rolling ball            v  1.27 hla   0.28  off-path 0  (1 cand) lat 2.27 crop 1.17
+2026-12-05/015344_putt
+   live   rolling: no spin for a rolling ball            v  1.60 hla   1.37
+   replay rolling: no spin for a rolling ball            v  1.59 hla   0.81  off-path 0  (1 cand) lat 1.92 crop 0.84
+2026-12-05/015412_putt
+   live   rolling: no spin for a rolling ball            v  0.97 hla   3.09
+   replay rolling: no spin for a rolling ball            v  0.96 hla   4.08  off-path 0  (1 cand) lat 2.06 crop 1.11
+2026-12-05/142020_full
+   live   no spin: estimated (fast path)                 v  7.31 hla   3.28
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-05/142031_full
+   live   rejected: tracked images scatter (median acros v     - hla      -
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/173006_putt
+   live   rolling: no spin for a rolling ball            v  1.44 hla   2.10
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/173022_putt
+   live   rejected: 7 of 22 images fail the centre check v  2.57 hla  -0.87
+   replay rolling: no spin for a rolling ball            v  2.60 hla   0.69  off-path 2  (1 cand) lat 1.40 crop 0.61
+2026-12-06/173040_putt
+   live   rolling: no spin for a rolling ball            v  3.44 hla  -0.39
+   replay rejected: 6 of 23 images fail the centre check v  3.41 hla  -1.05  off-path 0  (1 cand) lat 1.41 crop 0.78
+2026-12-06/173102_putt
+   live   rolling: no spin for a rolling ball            v  1.26 hla  -1.01
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/173120_putt
+   live   rolling: no spin for a rolling ball            v  1.13 hla   1.53
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/173134_putt
+   live   rejected: 9 of 23 images fail the centre check v  3.24 hla  -0.91
+   replay rolling: no spin for a rolling ball            v  3.33 hla   2.29  off-path 4  (1 cand) lat 1.17 crop 0.44
+2026-12-06/173231_short
+   live   no spin: estimated (fast path)                 v  4.59 hla   2.86
+   replay no spin: estimated (fast path)                 v  4.59 hla   2.91  off-path 0  (1 cand) lat 1.15 crop 0.65
+2026-12-06/173245_short
+   live   no spin: estimated (fast path)                 v  4.58 hla  -0.01
+   replay no spin: estimated (fast path)                 v  4.58 hla  -0.01  off-path 0  (1 cand) lat 1.16 crop 0.50
+2026-12-06/173300_short
+   live   no spin: estimated (fast path)                 v  5.77 hla  -0.84
+   replay no spin: estimated (fast path)                 v  5.77 hla  -0.88  off-path 0  (1 cand) lat 1.07 crop 0.59
+2026-12-06/173322_short
+   live   no spin: estimated (fast path)                 v  4.74 hla  -0.66
+   replay no spin: estimated (fast path)                 v  4.74 hla  -0.59  off-path 0  (1 cand) lat 1.09 crop 0.35
+2026-12-06/173338_short
+   live   no spin: estimated (fast path)                 v  6.46 hla   2.29
+   replay no spin: estimated (fast path)                 v  6.47 hla   2.15  off-path 0  (1 cand) lat 1.01 crop 0.60
+2026-12-06/173355_short
+   live   no spin: estimated (fast path)                 v  5.32 hla   2.36
+   replay no spin: estimated (fast path)                 v  5.31 hla   2.42  off-path 0  (1 cand) lat 1.01 crop 0.33
+2026-12-06/175309_putt
+   live   rolling: no spin for a rolling ball            v  2.93 hla   3.28
+   replay rolling: no spin for a rolling ball            v  2.93 hla   4.10  off-path 0  (1 cand) lat 1.38 crop 0.76
+2026-12-06/175339_putt
+   live   rolling: no spin for a rolling ball            v  1.50 hla   2.06
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175400_putt
+   live   rolling: no spin for a rolling ball            v  0.66 hla   1.37
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175434_putt
+   live   rolling: no spin for a rolling ball            v  2.54 hla   0.49
+   replay rolling: no spin for a rolling ball            v  2.53 hla   2.11  off-path 0  (1 cand) lat 1.56 crop 0.65
+2026-12-06/175506_putt
+   live   rolling: no spin for a rolling ball            v  2.08 hla   1.33
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175523_putt
+   live   rolling: no spin for a rolling ball            v  0.66 hla   1.33
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175548_putt
+   live   rejected: 9 of 25 images fail the centre check v  3.10 hla  -0.20
+   replay rejected: 7 of 24 images fail the centre check v  3.10 hla  -0.67  off-path 0  (1 cand) lat 1.44 crop 0.62
+2026-12-06/175619_putt
+   live   rolling: no spin for a rolling ball            v  4.06 hla   3.64
+   replay rolling: no spin for a rolling ball            v  4.05 hla   4.36  off-path 2  (1 cand) lat 1.30 crop 0.59
+2026-12-06/175642_putt
+   live   rolling: no spin for a rolling ball            v  3.11 hla   0.34
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175701_putt
+   live   rolling: no spin for a rolling ball            v  1.18 hla   3.79
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175717_putt
+   live   rolling: no spin for a rolling ball            v  3.98 hla  -4.47
+   replay rolling: no spin for a rolling ball            v  4.08 hla   1.92  off-path 4  (1 cand) lat 1.30 crop 0.73
+2026-12-06/175736_putt
+   live   rolling: no spin for a rolling ball            v  1.86 hla   1.21
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175754_putt
+   live   rolling: no spin for a rolling ball            v  2.96 hla  -1.03
+   replay rolling: no spin for a rolling ball            v  2.94 hla   2.34  off-path 0  (1 cand) lat 1.56 crop 0.56
+2026-12-06/175817_putt
+   live   rolling: no spin for a rolling ball            v  1.87 hla  -0.16
+   replay rolling: no spin for a rolling ball            v  1.87 hla   2.56  off-path 0  (1 cand) lat 1.95 crop 0.86
+2026-12-06/175840_putt
+   live   rolling: no spin for a rolling ball            v  0.97 hla   3.88
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175858_putt
+   live   rolling: no spin for a rolling ball            v  0.90 hla  -0.49
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/175926_putt
+   live   rejected: 9 of 20 images fail the centre check v  3.58 hla   0.75
+   replay rolling: no spin for a rolling ball            v  3.76 hla   3.90  off-path 6  (1 cand) lat 1.36 crop 0.55
+2026-12-06/175951_putt
+   live   rejected: 7 of 22 images fail the centre check v  3.68 hla  -1.22
+   replay rolling: no spin for a rolling ball            v  3.68 hla   1.97  off-path 4  (1 cand) lat 1.39 crop 0.62
+2026-12-06/180014_putt
+   live   rejected: 6 of 19 images fail the centre check v  4.18 hla   0.09
+   replay rolling: no spin for a rolling ball            v  4.16 hla   0.82  off-path 0  (1 cand) lat 1.08 crop 0.39
+2026-12-06/180035_putt
+   live   rolling: no spin for a rolling ball            v  4.04 hla  -2.48
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/180123_putt
+   live   rolling: no spin for a rolling ball            v  1.45 hla  -4.86
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/180201_putt
+   live   rolling: no spin for a rolling ball            v  1.67 hla  -1.26
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190447_putt
+   live   rolling: no spin for a rolling ball            v  0.54 hla  -1.85
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190457_putt
+   live   rolling: no spin for a rolling ball            v  0.52 hla  -3.36
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190517_putt
+   live   rolling: no spin for a rolling ball            v  0.57 hla  -2.47
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190532_putt
+   live   rolling: no spin for a rolling ball            v  0.60 hla  -3.83
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190800_putt
+   live   rolling: no spin for a rolling ball            v  1.65 hla  -1.61
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190818_putt
+   live   rolling: no spin for a rolling ball            v  1.61 hla   0.19
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190835_putt
+   live   rolling: no spin for a rolling ball            v  1.44 hla  -0.81
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190854_putt
+   live   rolling: no spin for a rolling ball            v  1.63 hla  -3.37
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190916_putt
+   live   rolling: no spin for a rolling ball            v  1.61 hla  -1.03
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190931_putt
+   live   rolling: no spin for a rolling ball            v  1.54 hla  -1.60
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/190958_putt
+   live   rolling: no spin for a rolling ball            v  1.58 hla  -0.33
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/191016_putt
+   live   rolling: no spin for a rolling ball            v  1.43 hla  -1.25
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/191035_putt
+   live   rolling: no spin for a rolling ball            v  1.53 hla  -0.34
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/191054_putt
+   live   rolling: no spin for a rolling ball            v  1.43 hla  -1.32
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/191105_putt
+   live   rolling: no spin for a rolling ball            v  1.55 hla  -0.88
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/210021_putt
+   live   rejected: 5 of 14 images fail the centre check v  7.08 hla  -1.89
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/210040_putt
+   live   rolling: no spin for a rolling ball            v  6.26 hla  -9.25
+   replay rolling: no spin for a rolling ball            v  6.26 hla  -0.63  off-path 0  (1 cand) lat 1.13 crop 0.48
+2026-12-06/210101_putt
+   live   rolling: no spin for a rolling ball            v  6.55 hla  -3.44
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/210149_putt
+   live   rejected: 3 of 9 images fail the centre check  v  7.37 hla   4.83
+   replay rejected: 6 of 8 images fail the centre check  v  7.43 hla   2.39  off-path 0  (1 cand) lat 0.97 crop 0.46
+2026-12-06/210200_putt
+   live   rolling: no spin for a rolling ball            v  6.56 hla   0.43
+   replay rolling: no spin for a rolling ball            v  6.57 hla  -0.81  off-path 0  (1 cand) lat 1.14 crop 0.46
+2026-12-06/210224_putt
+   live   rolling: no spin for a rolling ball            v  7.15 hla  -6.42
+   replay rolling: no spin for a rolling ball            v  7.14 hla  -3.76  off-path 0  (1 cand) lat 1.12 crop 0.48
+2026-12-06/212245_putt
+   live   rolling: no spin for a rolling ball            v  2.81 hla  -1.36
+   replay rolling: no spin for a rolling ball            v  2.75 hla  -2.28  off-path 0  (1 cand) lat 1.57 crop 0.65
+2026-12-06/212313_putt
+   live   rolling: no spin for a rolling ball            v  2.78 hla  -3.45
+   replay rolling: no spin for a rolling ball            v  2.75 hla  -2.91  off-path 0  (1 cand) lat 1.41 crop 0.48
+2026-12-06/212332_putt
+   live   rolling: no spin for a rolling ball            v  2.39 hla   0.54
+   replay rolling: no spin for a rolling ball            v  2.41 hla  -1.48  off-path 2  (1 cand) lat 1.48 crop 0.62
+2026-12-06/212353_putt
+   live   rolling: no spin for a rolling ball            v  2.43 hla   1.22
+   replay rolling: no spin for a rolling ball            v  2.48 hla   0.27  off-path 0  (1 cand) lat 1.53 crop 0.70
+2026-12-06/212456_putt
+   live   rolling: no spin for a rolling ball            v  2.66 hla   2.29
+   replay rolling: no spin for a rolling ball            v  2.65 hla   1.22  off-path 0  (1 cand) lat 1.48 crop 0.79
+2026-12-04/170631_full_candidate
+   live   candidate: scene changed (60 circles in a crop v     - hla      -
+   replay rejected: scene changed (48 circles in a crop) v     - hla      -  off-path 0  (1 cand) lat 0.77 crop 0.37
+2026-12-04/171848_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay rejected: 7 of 9 images fail the centre check  v  7.34 hla  16.21  off-path 2  (1 cand) lat 1.09 crop 0.49
+2026-12-04/180847_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-05/141952_full_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay rejected: no ball left the rest spot           v     - hla      -  off-path 0  (1 cand) lat 0.81 crop 0.58
+2026-12-05/142037_full_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay rejected: no ball left the rest spot           v     - hla      -  off-path 0  (1 cand) lat 0.93 crop 0.49
+2026-12-06/175250_putt_candidate
+   live   candidate: scene changed (59 circles in a crop v     - hla      -
+   replay rejected: scene changed (70 circles in a crop) v     - hla      -  off-path 0  (1 cand) lat 0.75 crop 0.56
+2026-12-06/175256_putt_candidate
+   live   candidate: scene changed (57 circles in a crop v     - hla      -
+   replay rejected: scene changed (67 circles in a crop) v     - hla      -  off-path 0  (1 cand) lat 0.77 crop 0.55
+2026-12-06/210115_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay -                                              v     - hla      -  off-path 0  (0 cand) lat - crop -
+2026-12-06/210121_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay rolling: no spin for a rolling ball            v  7.64 hla  -3.60  off-path 0  (1 cand) lat 1.07 crop 0.51
+2026-12-06/210135_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay no spin: estimated (fast path)                 v  8.51 hla   1.64  off-path 0  (1 cand) lat 1.07 crop 0.44
+2026-12-06/210300_putt_candidate
+   live   candidate: no ball left the rest spot (ended b v     - hla      -
+   replay rolling: no spin for a rolling ball            v  7.35 hla  -1.87  off-path 2  (1 cand) lat 1.07 crop 0.46

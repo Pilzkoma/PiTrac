@@ -84,3 +84,55 @@ differs from the same line on the live fit by up to 3.5 deg (175309: chord
 tracks is not determined to better than ~2-4 deg by any of the estimators,
 and without a reference it is not known which is right. Needs putts along
 a taped line of known direction.
+
+=== Evening 2026-12-06: tape test, hard putts, fast-putts (live 23:55) ===
+
+Pair rule live from 20:59 (fast-live 96b292b). Tape test 19:04-19:11
+(rests A/B on the taped line, tape -1.73 deg; 11 putts 1.4-1.65 m/s sent from A,
+two rest_lost between the series): chord rms 1.08 deg, line of the whole path 1.03, svd 1.18 - mostly
+real aim scatter.
+
+Hard putts 21:00-21:03 (owner asked for >= 3 m/s, played 6.3-8.5 m/s,
+long uphill putts on big greens are wanted): 10 balls, 4 sent, 2 rejected
+at the centre check (9 and 14 images - the ball crosses the image in
+~60 ms), 3 lost at the seek ("no ball left the rest spot (ended by start
+window)"), 1 false impact (210115, ball never moved; cause not found).
+The 3 seek losses (candidates/2026-12-06/2101xx, 2103xx; dbg.py, dbg2.py):
+  210135 (8.5 m/s): seed confirmed at 8.35 m/s, over TOP_SPEED putt 8.0;
+  210300 (7.3 m/s): the 300 px seek crop ended at x 494, the ball was at
+    370 one period after leaving the spot and past 494 the next - a seed
+    needs two periods; the cap had undone much of the 3 -> 8 m/s raise;
+  210121 (7.6 m/s): at the crop's edge, depends on timing.
+  Prep age does not separate sent from lost (1.4-5.1 s vs 1.6-2.9 s).
+
+Fix, branch fast-putts: 01415db (putt TOP_SPEED 8 -> 12, putt seek crop
+300 -> 700 px), 8be7c7a (wide crop fitted and scaled on the 300 px box,
+native jlm_positive_ex), 43fd695 + fd01185 (path rule, cherry-picked),
+2d1dc8d (direction: whole path first), 887ebca (test fakes).
+A/B on the Jetson, 119 recordings 12-04..12-06 (ab_fast_putts/, rerun2.py,
+abcmp.py; the old code reproduces itself exactly):
+  01415db: 7 won, 3 lost (163304 3.6 m/s, 175717 4.1 m/s at 6/21 flagged,
+    210121 on a wrong 8.48 m/s seed); latency +0.02 median, +0.19 p90.
+    Cause: the positive image's fit and scale over the whole 700 px crop -
+    feet and putter moved ordinary putts' circles 3-6 px.
+  8be7c7a: 0 lost, 5 won (175619, 175926, 210135, 210224, 210300); but
+    sent directions of ordinary putts jumped 0.9-6.8 deg (pathrep.py):
+      175951  sent +1.73 -> -5.11, whole path -0.87 -> -0.72
+      175309  sent -1.25 -> +3.14, whole path +1.10 -> +1.02
+      163304  sent -4.28 -> -3.42, whole path -0.36 -> -0.19
+      210121  sent -6.98 -> -11.75, whole path +0.87 -> +0.97
+    The 80 mm chord rests on the rest ball's depth (stereo's weak axis,
+    across the roll; live refinements moved it up to 6.6 mm = 4-5 deg),
+    chord vs velocity fallback flips on 2-6 px; the whole path held 0.2.
+  2d1dc8d (path first): 0 lost, 5 won against 96b292b; latency median
+    -0.02 s, p90 +0.20, max +0.41; tape putts 21:22-21:24 (5, 2.4-2.8 m/s,
+    replay): old rms 2.36 deg, new 1.70 (19:0x tape putts give no
+    candidate in the replay). A curve fitted to the ~0.3 m in view
+    (tape3.py) gave a start direction with sd 4 deg and bends changing
+    sign: no measurable slope bend in view; the path line is the estimator.
+Suite (no camera tests) on the Jetson: 746, 2 errors in test fakes, fixed
+in 887ebca. Pushed to fast-live, ~/JetsonLM at 887ebca, native rebuilt,
+service restarted 23:55:27 (stop hung 90 s, SIGKILL - known defect).
+Mid-speed putts 21:22-21:24 (old code): 5/5 sent, 1.2-1.8 s.
+Open: live check of hard putts and direction; the 2 high-speed centre
+check rejections (few images); 210115 false impact; READY latency.

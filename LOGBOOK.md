@@ -506,6 +506,7 @@ PiTrac's key techniques:
 |2026-12-06|M1: short flashes at 8 ms free-running, room light|Static marked ball, 10–100 µs, patch rise at the ball, mark reading|✅ PASS at 30 µs|+38.4 grey at 30 µs (gate +30); marks clean from 30 µs; reading 340–440 ms per image (`2026-12-06_m1_short_pulse/`).|
 |2026-12-06|Slow balls under a free-running 1.4 ms train|3 chips, 2 putts, 100 µs, 8 ms|ℹ️ Observation|Chips merge into a 1.6–1.7-diameter sausage, putts into a disc; marks unreadable (`2026-12-06_slow_balls_train/`).|
 |2026-12-06|Mark reading speed-up|Golden M1 frames, 316 extra inputs, Jetson timing|✅ PASS|373 → 49 ms per image, results unchanged (`35dacde`).|
+|2026-12-06|Hard putts and putt direction (fast-putts)|A/B on 119 recordings 12-04..12-06, old code reproduces itself; tape putts|✅ PASS|0 putts lost, 5 won (3 at 7.1-8.5 m/s); latency median −0.02 s, p90 +0.20 s; direction from the whole path 1.70° rms vs 2.36° against the tape (`2026-12-06_mat_putts_chips/ab_fast_putts/`, `887ebca`).|
 
 \---
 
@@ -2457,6 +2458,37 @@ PiTrac's key techniques:
 > ~60 ms kaum) sind eine Vermutung, nicht belegt. Abnahme offen: sechs
 > Putts reichen für ≥ 13/17 nicht; READY → READY nach Neu-Armieren nicht
 > sauber gemessen.
+>
+> **Nachtrag, Abend (17:52–23:55):** Zweite Serie 17:52–18:02: 18/22 Putts
+> gesendet. Paarregel der Zentrumsprüfung (`4a0f979`: ein Moment, in dem
+> beide Kameras den Ball gleich weit neben der Bahn sehen, ist der Ball
+> neben seiner Bahn, nicht zwei schlechte Mittelpunkte) per A/B auf
+> denselben Aufnahmen geprüft (72/85 gleich, 6 abgelehnte Putts gesendet,
+> keiner verloren) und ab 20:59 live (`fast-live` `96b292b`). Tape-Test
+> 19:04–19:11 (11 Putts, 1,4–1,65 m/s, Tape −1,73°): Anfangsstück 1,08° rms,
+> ganze Bahn 1,03° — überwiegend echte Zielstreuung.
+> Harte Putts 21:00–21:03 mit 6,3–8,5 m/s (Besitzer: lange Putts bergauf
+> auf großen Grüns sollen gehen): 4 von 10 gesendet. Drei gingen bei der
+> Startsuche verloren — einer über der Höchstgeschwindigkeit 8 m/s, zwei
+> weil das auf 300 px begrenzte Suchfenster den Ball nur eine Periode nach
+> dem Verlassen der Ruhelage enthielt (ein Startpunkt braucht zwei). Branch
+> `fast-putts`: Höchstgeschwindigkeit 12 m/s, Suchfenster 700 px (`01415db`),
+> Anpassung und Skala des Differenzbilds aus dem 300-px-Bereich
+> (`8be7c7a`, neue C++-Funktion `jlm_positive_ex`), Richtung rollender
+> Putts aus der ganzen Bahn (`2d1dc8d`). Die drei A/B-Läufe auf 119
+> Aufnahmen (`2026-12-06_mat_putts_chips/ab_fast_putts/`) zeigten unterwegs
+> den eigentlichen Befund zur Richtung: Das 80-mm-Anfangsstück hängt an der
+> Tiefe der Ruhelage (die schwache Stereoachse liegt quer zur Rollrichtung,
+> live bis 6,6 mm zwischen zwei Verfeinerungen); 2–6 px an einem Kreis
+> verschoben die gesendete Richtung um 0,9–6,8°, die der ganzen Bahn um
+> höchstens 0,2°. Endstand gegen `96b292b`: kein Putt verloren, 5 gewonnen,
+> Latenz im Median −0,02 s, im 90-%-Quantil +0,20 s; Tape-Putts 21:22–21:24
+> (5, 2,4–2,8 m/s): 2,36° → 1,70° rms. Eine Krümmung durch Bodengefälle war
+> in den ~0,3 m im Bild nicht messbar. Live seit 23:55:27 (`887ebca`,
+> C++-Bibliothek neu gebaut). **Offen:** Live-Probe harter Putts und der
+> Richtung am Tape; zwei schnelle Putts an der Zentrumsprüfung (zu wenige
+> Bilder); Fehlauslösung 21:01:15 (Ball lag still); Zeit bis READY;
+> der Dienst hängt beim Beenden 90 s.
 
 \---
 
